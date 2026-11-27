@@ -1,8 +1,8 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
-import csv, functools, operator, zlib, base64
-RESOURCE_DIR = Path(__file__).resolve().parent.parent / 'resources'
+import csv, functools, operator, zlib, base64, sys
+RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
 SIZE=16384
 REGIONS=((0x200,0x280),(0x500,0x2200))
@@ -584,4 +584,12 @@ def main():
     animate()
     for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('Records',records),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
     root.mainloop()
-if __name__=='__main__':main()
+if __name__=='__main__':
+    if '--self-test' in sys.argv:
+        assert len(roster()) == 64
+        assert (RESOURCE_DIR / 'moveset_presets.bin').stat().st_size == 64 * 310
+        assert (RESOURCE_DIR / 'costume_presets.bin').stat().st_size == 64 * 4 * 246
+        for name in ('WCW_costume_unlock_table.csv', 'group_mapping.csv', 'menu_choices.csv', 'menu_groups.csv', 'default_parameters.bin'):
+            assert (RESOURCE_DIR / name).stat().st_size > 0
+    else:
+        main()
