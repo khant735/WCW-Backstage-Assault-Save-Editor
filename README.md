@@ -25,7 +25,7 @@ A standard PS1 memory card is **128 KiB (131,072 bytes)**, while game saves occu
 | PS1 memory-card image (`.mcd`) | 128 KiB | Complete virtual memory card containing multiple save slots |
 | One-block game save | 8 KiB | Individual save extracted from one block |
 | Two-block game save | 16 KiB | Individual save extracted from two blocks |
-| WCW Backstage Assault raw save | 16 KiB | Format expected by this editor (two blocks) |
+| `WCWBackstageAssault.sav` (raw save) | 16 KiB | Format expected by this editor (two blocks) |
 
 ### Extracting a WCW save with MemcardRex
 
@@ -33,7 +33,7 @@ A standard PS1 memory card is **128 KiB (131,072 bytes)**, while game saves occu
 2. Open the card in [MemcardRex](https://github.com/ShendoXT/memcardrex), a separate PS1 memory-card editor.
 3. Locate **WCW BACKSTAGE ASSAULT SAVE DATA** (game identifier `BASLUS-01274WCWBSA` / `SLUS-01274`). The known WCW save uses **two blocks**.
 4. Select that save and use MemcardRex's **export save** function. Choose **RAW single save** rather than exporting the complete memory-card image or a headered single-save container.
-5. Confirm that the extracted WCW save is exactly **16,384 bytes (16 KiB)**, then open it with the WCW Backstage Assault Save Editor. Use a distinct filename such as `WCWBackstageAssault.bin` to avoid confusion with a full memory-card image.
+5. Confirm that the extracted WCW save is exactly **16,384 bytes (16 KiB)**, then open it with the WCW Backstage Assault Save Editor. Export it as a single file named `WCWBackstageAssault.sav`. This is the raw game save, not a complete memory-card image.
 6. Keep the original `.mcd` and an untouched copy of the raw save. After editing, the raw save must be imported into a compatible memory-card image before using it in a setup that expects `.mcd` files.
 
 **Important:** This editor currently expects the extracted **two-block, 16 KiB raw save**, not a 128 KiB `.mcd` or a generic one-block file. The mention of one-block saves describes the PS1 format generally; it is not a claim that this WCW editor accepts an 8 KiB save. File extensions such as `.bin` or `.sav` are not enough to identify the file format—verify the actual file size and contents.
