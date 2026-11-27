@@ -1,0 +1,586 @@
+import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog, ttk
+from pathlib import Path
+import csv, functools, operator, zlib, base64
+START=0x200
+SIZE=16384
+REGIONS=((0x200,0x280),(0x500,0x2200))
+def crc16(data):
+    crc=0xFBEA
+    for value in data:
+        crc ^= value
+        for _ in range(8):
+            crc=(crc>>1) ^ (0xA001 if crc&1 else 0)
+    return crc
+
+def checksums(data):
+    return [(a,int.from_bytes(data[a:a+2],'little'),crc16(data[a+2:z])) for a,z in REGIONS]
+
+def repair(data):
+    out=bytearray(data)
+    for a,_,crc in checksums(out):out[a:a+2]=crc.to_bytes(2,'little')
+    return bytes(out)
+
+def set_setting(data, index, value):
+    if not 0 <= index < 4 or not 0 <= value <= 16: raise ValueError("Invalid setting")
+    data[0x208+index]=value
+    data[0x204+index]=value*127//16
+
+def set_option(data, index, enabled):
+    if index not in (0,1): raise ValueError("Invalid option")
+    word=int.from_bytes(data[0x20C:0x210],"little")
+    word=(word & ~(1<<index)) | (int(bool(enabled))<<index)
+    data[0x20C:0x210]=word.to_bytes(4,"little")
+
+def set_wrestler_locked(data, index, locked):
+    if len(data)!=SIZE or not 0<=index<64: raise ValueError("Invalid wrestler ID or save")
+    offset=0x280+index//8
+    mask=1<<(index%8)
+    data[offset]=(data[offset]&~mask)|(mask if locked else 0)
+
+def roster():
+    with open(Path(__file__).with_name("WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
+        return [(int(r["index"]),r["name2"]) for r in csv.DictReader(f)]
+
+def bonus_roster():
+    with open(Path(__file__).with_name("WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
+        return {int(r["index"]):(r["name2"], max(0,70-sum(int(r[f"attribute_{j}"]) for j in range(1,8)))) for r in csv.DictReader(f)}
+
+def set_bonus(data,index,value):
+    if len(data)!=SIZE or index not in range(63): raise ValueError("Invalid or protected ID")
+    cap=bonus_roster()[index][1]
+    if not isinstance(value,int) or not 0<=value<=cap: raise ValueError(f"Allowed range: 0–{cap}")
+    data[0x439+index]=value
+
+def costume_groups():
+    groups={}
+    with open(Path(__file__).with_name("WCW_costume_unlock_table.csv"),newline="",encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            i=int(r["wrestler_id"])
+            groups.setdefault(i,(r["name"],[]))[1].append(int(r["costume_id"]))
+    return groups
+
+def set_costume_locked(data,index,locked):
+    if len(data)!=SIZE or index not in costume_groups(): raise ValueError("Unknown costume group or invalid save")
+    offset=0x288+index//8
+    mask=1<<(index%8)
+    data[offset]=(data[offset]&~mask)|(mask if locked else 0)
+
+ARENAS = ("Truck Arena", "Bathrooms", "Block", "Media Center", "Locker Rooms", "Loading Bay", "Parking Garage")
+def unlock_arena(data,index):
+    if len(data)!=SIZE or not 0<=index<7: raise ValueError("Invalid arena or save")
+    data[0x292] &= ~(1<<index)
+
+def record_info(data):
+    if len(data)!=SIZE: raise ValueError("Invalid save size")
+    return [(i+1, 0x504+i*0x398, int.from_bytes(data[0x534+i*0x398:0x535+i*0x398],"little",signed=True), int.from_bytes(data[0x537+i*0x398:0x538+i*0x398],"little",signed=True)) for i in range(8)]
+
+def caw_values(data,slot):
+    if len(data)!=SIZE or not 0<=slot<8: raise ValueError("Invalid CAW slot or save")
+    base=0x504+slot*0x398
+    word=int.from_bytes(data[base+0x16c:base+0x170],"little")
+    return base, data[base+0x30], data[base+0x33], [(word>>(4*i))&15 for i in range(8)], data[base+0x31], data[base+0x170]&15
+
+def set_caw(data,slot,attrs,points,experimental=False):
+    base,ident,other,old,oldpoints,ninth=caw_values(data,slot)
+    if ident==255 or other==255 or ident>=64: raise ValueError("Empty or uncertain CAW record is protected")
+    limit=15 if experimental else 10
+    if len(attrs)!=8 or any(type(v)!=int or not 0<=v<=limit for v in attrs): raise ValueError("Invalid attribute values")
+    if type(points)!=int or not 0<=points<=70: raise ValueError("Invalid unallocated points")
+    if not experimental and sum(attrs)+points>70: raise ValueError("Combined values exceed conservative 70-point limit")
+    word=sum(v<<(4*i) for i,v in enumerate(attrs))
+    data[base+0x16c:base+0x170]=word.to_bytes(4,"little")
+    data[base+0x31]=points
+
+def caw_names(data,slot):
+    base,*_=caw_values(data,slot)
+    return tuple(bytes(data[base+i:base+i+22]).split(b"\0",1)[0].decode("ascii",errors="backslashreplace") for i in (0,22))
+
+def set_caw_names(data,slot,first,second):
+    base,ident,other,*_=caw_values(data,slot)
+    if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
+    encoded=[]
+    for name in (first,second):
+        if len(name)>21 or any(not 32<=ord(c)<=126 for c in name): raise ValueError("Use at most 21 printable ASCII characters")
+        encoded.append(name.encode("ascii"))
+    for i,name in zip((0,22),encoded):
+        old=bytes(data[base+i:base+i+22])
+        if old.split(b"\0",1)[0]==name: continue
+        data[base+i:base+i+len(name)+1]=name+b"\0"
+
+def appearance_rows(data,slot):
+    base,ident,other,*_=caw_values(data,slot)
+    if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
+    folder=Path(__file__).resolve().parent
+    def read(name):
+        with (folder/name).open(encoding="utf-8",newline="") as f: return list(csv.DictReader(f))
+    groups={int(r['candidate_group']):r for r in read('menu_groups.csv')}
+    choices={(int(r['candidate_group']),int(r['menu_index'])):r['text'] for r in read('menu_choices.csv')}
+    result=[]
+    for r in read('group_mapping.csv'):
+        g=int(r['group']); count=int(r['candidate_count']); n=int(r['parameter_count'])
+        offset=base+int(r['selector_destination'],16); param=base+int(r['parameter_destination'],16)
+        if not (base<=offset<base+0x398 and base<=param<=param+4*n<=base+0x398): raise ValueError('Mapping outside record')
+        v=data[offset]; label=groups.get(g,{}).get('label','Unidentified')
+        choice='Special FF' if v==255 else choices.get((g,v),'Unmapped')
+        result.append((g,label,offset,v,count,choice,param,tuple(bytes(data[param+4*i:param+4*i+4]).hex(' ').upper() for i in range(n))))
+    return result
+
+def appearance_choices(group,count):
+    if group==0: return []
+    with (Path(__file__).resolve().parent/'menu_choices.csv').open(encoding='utf-8',newline='') as f:
+        names={int(r['menu_index']):r['text'] for r in csv.DictReader(f) if int(r['candidate_group'])==group}
+    return [(i, f"{i:03d} — {names.get(i, 'Unmapped (numeric only)')}") for i in range(count)]
+
+def set_colour_parameter(data,slot,group,index,values):
+    """Edit only a mapped four-byte parameter; channel labels remain experimental."""
+    row=next((r for r in appearance_rows(data,slot) if r[0]==group),None)
+    if row is None or group in (0,21,31) or type(index)!=int or not 0<=index<len(row[7]):
+        raise ValueError("Unmapped or protected colour parameter")
+    if not 0<=row[3]<row[4]:
+        raise ValueError("Unmapped appearance selector")
+    if len(values)!=4 or any(type(v)!=int or not 0<=v<=255 for v in values):
+        raise ValueError("Four unsigned bytes required")
+    offset=row[6]+index*4
+    data[offset:offset+4]=bytes(values)
+
+def set_appearance_selector(data,slot,group,value):
+    rows=appearance_rows(data,slot)
+    row=next((r for r in rows if r[0]==group),None)
+    if row is None or type(value)!=int or not 0<=value<row[4]: raise ValueError("Invalid selector")
+    if group==0: raise ValueError("Unidentified group protected")
+    data[row[2]]=value
+
+def set_appearance_with_defaults(data,slot,group,value):
+    # Experimental: ordering of original defaults remains a candidate.
+    rows=appearance_rows(data,slot)
+    row=next((r for r in rows if r[0]==group),None)
+    if row is None or group==0 or type(value)!=int or not 0<=value<row[4]:
+        raise ValueError('Invalid or protected selector')
+    folder=Path(__file__).resolve().parent
+    with (folder/'group_mapping.csv').open(newline='',encoding='utf-8') as f:
+        groups=list(csv.DictReader(f))
+    blob=(folder/'default_parameters.bin').read_bytes()
+    if len(groups)!=40 or len(blob)!=sum(int(r['candidate_count'])*int(r['parameter_count'])*4 for r in groups):
+        raise ValueError('Invalid default parameter database')
+    cursor=0
+    for r in groups:
+        n=int(r['parameter_count']); count=int(r['candidate_count'])
+        if int(r['group'])==group:
+            if int(r['flag']): raise ValueError('Inverted appearance property protected in default mode')
+            if n!=len(row[7]): raise ValueError('Parameter count mismatch')
+            start=cursor+value*n*4
+            params=blob[start:start+n*4]
+            if len(params)!=n*4: raise ValueError('Truncated parameters')
+            data[row[2]]=value
+            data[row[6]:row[6]+n*4]=params
+            return
+        cursor+=count*n*4
+    raise ValueError('Group missing')
+
+def import_costume_preset(data,slot,wrestler,costume):
+    base,ident,other,*_=caw_values(data,slot)
+    if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
+    if type(wrestler)!=int or type(costume)!=int or not 0<=wrestler<64 or not 0<=costume<4: raise ValueError("Invalid preset")
+    folder=Path(__file__).resolve().parent
+    blob=(folder/'costume_presets.bin').read_bytes()
+    if len(blob)!=64*984: raise ValueError("Invalid preset database")
+    start=wrestler*984+costume*246; src=blob[start:start+246]
+    with (folder/'group_mapping.csv').open(newline='',encoding='utf-8') as f: groups=list(csv.DictReader(f))
+    if len(groups)!=40: raise ValueError("Invalid group database")
+    out=bytearray(data[base:base+0x398]); cursor=40
+    special={bytes.fromhex(v) for v in ('94101000','2952d680','05170400')}
+    for i,r in enumerate(groups):
+        dest=int(r['selector_destination'],16); param=int(r['parameter_destination'],16); n=int(r['parameter_count']); v=src[i]
+        if not 0x171<=dest<=0x199 or not 0x1a0<=param<=param+4*n<=0x38c or not 0<=n<=3: raise ValueError("Invalid mapping")
+        if v!=255 and v>=int(r['candidate_count']): raise ValueError("Preset selector outside range")
+        out[dest]=0 if v==255 else v
+        for j in range(n):
+            value=src[cursor:cursor+4]; cursor+=4
+            out[param+4*j:param+4*j+4]=bytes(4) if value in special else value
+    if cursor!=244: raise ValueError("Invalid parameter count")
+    out[0x192]=out[0x194]=10
+    for r in groups:
+        if int(r['flag']):
+            dest=int(r['selector_destination'],16)
+            if dest in (0x192,0x194): out[dest]=(10-src[cursor])&255
+            cursor+=1
+    if cursor!=246: raise ValueError("Invalid trailing fields")
+    data[base:base+0x398]=out
+
+def moveset_base(data,slot):
+    base,ident,other,*_=caw_values(data,slot)
+    if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
+    return base+0x36
+
+def get_moveset(data,slot):
+    start=moveset_base(data,slot)
+    return bytes(data[start:start+310])
+
+def set_moveset(data,slot,payload):
+    start=moveset_base(data,slot)
+    if not isinstance(payload,(bytes,bytearray)) or len(payload) not in (308,310): raise ValueError("Expected 308 or 310 bytes")
+    data[start:start+len(payload)]=payload
+
+def import_moveset(data,slot,wrestler):
+    if type(wrestler)!=int or not 0<=wrestler<64: raise ValueError("Invalid wrestler ID")
+    blob=Path(__file__).with_name('moveset_presets.bin').read_bytes()
+    if len(blob)!=64*310: raise ValueError("Invalid move-set database")
+    set_moveset(data,slot,blob[wrestler*310:(wrestler+1)*310])
+
+def editable(i):
+    return START<=i<0x2200 and i not in (0x200,0x201,0x500,0x501)
+
+NAME=b'BASLUS-01274WCWBSA'
+def load(path):
+    b=Path(path).read_bytes()
+    if len(b)==SIZE and b[:2]==b'SC': return b
+    if len(b)!=131072 or b[:2]!=b'MC': raise ValueError('Unsupported save format')
+    def frame(i):
+        d=b[i*128:(i+1)*128]
+        if functools.reduce(operator.xor,d)!=0: raise ValueError('Invalid directory checksum')
+        return d
+    for i in range(1,16):
+        d=frame(i)
+        if d[0]==0x51 and d[10:30].rstrip(b'\0')==NAME:
+            j=int.from_bytes(d[8:10],'little')+1
+            if int.from_bytes(d[4:8],'little')!=SIZE or not 1<=j<=15 or j==i or frame(j)[0]!=0x53: raise ValueError('Invalid block chain')
+            out=b[i*8192:(i+1)*8192]+b[j*8192:(j+1)*8192]
+            if out[:2]!=b'SC': raise ValueError('Invalid save header')
+            return out
+    raise ValueError('No WCW save found')
+def diff(a,b):
+    return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+def main():
+    root=tk.Tk();root.title('WCW Save Research Editor v20');root.geometry('1100x650');data=None;baseline=None
+    bar=tk.Frame(root);bar.pack(fill='x');status=tk.StringVar(value='Open a WCW save or memory card');tk.Label(root,textvariable=status).pack(fill='x')
+    area=tk.Text(root,font=('Consolas',11),wrap='none');area.pack(fill='both',expand=True)
+    def show():
+        area.config(state='normal');area.delete('1.0','end');area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(START,SIZE,16)));area.config(state='disabled')
+    icon=tk.Label(root);icon.pack();frames=[];frame_index=0
+    def animate():
+        nonlocal frame_index
+        if frames:
+            icon.configure(image=frames[frame_index%len(frames)]);frame_index+=1
+        root.after(250,animate)
+    def decode_icons():
+        frames.clear()
+        palette=[int.from_bytes(data[i:i+2],'little') for i in range(96,128,2)]
+        for n in range(data[2]-0x10 if data[2] in (17,18,19) else 0):
+            im=tk.PhotoImage(width=16,height=16)
+            for y in range(16):
+                for x in range(16):
+                    v=data[128+n*128+y*8+x//2];c=palette[(v>>(4*(x%2)))&15]
+                    if c: im.put('#%02x%02x%02x'%((c&31)*8,((c>>5)&31)*8,((c>>10)&31)*8),(x,y))
+            frames.append(im.zoom(8,8))
+    def op():
+        nonlocal data,baseline
+        p=filedialog.askopenfilename();
+        if not p:return
+        try:data=bytearray(load(p));baseline=bytes(data);decode_icons();show();status.set(p)
+        except Exception as e:messagebox.showerror('Open',str(e))
+    def edit():
+        if data is None:return
+        s=simpledialog.askstring('Edit byte','Hex offset and value, e.g. 0204 FF')
+        if not s:return
+        try:
+            i,v=map(lambda x:int(x,16),s.split())
+            if not editable(i) or not 0<=v<=255: raise ValueError("Protected header or invalid byte")
+            data[i]=v;show()
+        except Exception:messagebox.showerror('Edit','Invalid offset or byte')
+    def settings():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("Unlabelled settings (experimental)")
+        vals=[]
+        for i in range(4):
+            tk.Label(win,text=f"Setting {i+1} (0x{0x208+i:04X})").grid(row=i,column=0)
+            v=tk.StringVar(value=str(data[0x208+i]));vals.append(v)
+            tk.Spinbox(win,from_=0,to=16,textvariable=v,width=6).grid(row=i,column=1)
+        def apply():
+            try:
+                numbers=[int(v.get()) for v in vals]
+                if any(not 0<=v<=16 for v in numbers):raise ValueError()
+                for i,v in enumerate(numbers):
+                    if v!=data[0x208+i]:set_setting(data,i,v)
+                show();win.destroy()
+            except ValueError:messagebox.showerror("Settings","Enter integers 0–16")
+        tk.Button(win,text="Apply",command=apply).grid(row=4,columnspan=2)
+    def options():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("Unlabelled binary options")
+        vals=[tk.BooleanVar(value=bool(data[0x20C] & (1<<i))) for i in range(2)]
+        for i,v in enumerate(vals):
+            tk.Checkbutton(win,text=f"Option {chr(65+i)} (bit {i})",variable=v).pack(anchor="w")
+        def apply():
+            for i,v in enumerate(vals):set_option(data,i,v.get())
+            show();win.destroy()
+        tk.Button(win,text="Apply",command=apply).pack()
+    def wrestlers():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("Wrestler unlocks — experimental");win.transient(root);win.grab_set()
+        tk.Label(win,text="Checked = available candidate. Not yet tested in-game.").pack(pady=5)
+        panel=tk.Frame(win);panel.pack();vals={}
+        for i,name in roster():
+            v=tk.BooleanVar(value=not bool(data[0x280+i//8]&(1<<(i%8))));vals[i]=v
+            tk.Checkbutton(panel,text=f"{i:02d} {name}",variable=v).grid(row=i%16,column=i//16,sticky="w")
+        def all_available():
+            for v in vals.values():v.set(True)
+        def restore():
+            for i,v in vals.items():v.set(not bool(baseline[0x280+i//8]&(1<<(i%8))))
+        def apply():
+            for i,v in vals.items():set_wrestler_locked(data,i,not v.get())
+            show();win.destroy()
+        buttons=tk.Frame(win);buttons.pack(pady=8)
+        for label,fn in [("Unlock all 64 database IDs",all_available),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
+    def costumes():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("Costume unlocks — experimental");win.transient(root);win.grab_set()
+        tk.Label(win,text="Checked = available candidate. All listed costumes share one bit per wrestler.").pack(pady=5)
+        panel=tk.Frame(win);panel.pack();vals={}
+        for i,(name,ids) in sorted(costume_groups().items()):
+            v=tk.BooleanVar(value=not bool(data[0x288+i//8]&(1<<(i%8))));vals[i]=v
+            tk.Checkbutton(panel,text=f"{i:02d} {name} — costume IDs {', '.join(map(str,ids))}",variable=v).pack(anchor="w")
+        def all_available():
+            for v in vals.values():v.set(True)
+        def restore():
+            for i,v in vals.items():v.set(not bool(baseline[0x288+i//8]&(1<<(i%8))))
+        def apply():
+            for i,v in vals.items():set_costume_locked(data,i,not v.get())
+            show();win.destroy()
+        buttons=tk.Frame(win);buttons.pack(pady=8)
+        for label,fn in [("Unlock all listed costumes",all_available),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
+    def arenas():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("Arena unlocks — experimental");win.transient(root);win.grab_set()
+        tk.Label(win,text="Clear primary restrictions only; progression is preserved.").pack(pady=5)
+        vals=[]
+        for i,name in enumerate(ARENAS):
+            v=tk.BooleanVar(value=False);vals.append(v)
+            tk.Checkbutton(win,text=name+ (" — restricted" if data[0x292]&(1<<i) else " — clear"),variable=v).pack(anchor="w")
+        def apply():
+            for i,v in enumerate(vals):
+                if v.get():unlock_arena(data,i)
+            show();win.destroy()
+        def all_available():
+            for v in vals:v.set(True)
+        buttons=tk.Frame(win);buttons.pack(pady=8)
+        for label,fn in [("Select all",all_available),("Apply unlocks",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
+    def bonuses():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("CAW bonus points — experimental");win.transient(root);win.grab_set()
+        tk.Label(win,text="Candidate earned points; ID 63 protected. Caps use original seven attributes.").pack()
+        panel=tk.Frame(win);panel.pack(); vals={}; rows=bonus_roster()
+        for i,(name,cap) in sorted(rows.items()):
+            cell=tk.Frame(panel);cell.grid(row=i%16,column=i//16,sticky="w",padx=5)
+            tk.Label(cell,text=f"{i:02d} {name} ({cap})").pack(side="left")
+            v=tk.StringVar(value=str(data[0x439+i]));vals[i]=v
+            tk.Spinbox(cell,from_=0,to=cap,width=4,textvariable=v,state="disabled" if i==63 else "normal").pack(side="right")
+        def fill():
+            for i in range(63):vals[i].set(str(rows[i][1]))
+        def restore():
+            for i in range(63):vals[i].set(str(baseline[0x439+i]))
+        def apply():
+            trial=bytearray(data)
+            try:
+                for i in range(63):
+                    v=int(vals[i].get())
+                    if v!=data[0x439+i]:
+                        if v==baseline[0x439+i]:trial[0x439+i]=v
+                        else:set_bonus(trial,i,v)
+            except ValueError as e:messagebox.showerror("Bonus points",str(e),parent=win);return
+            data[:]=trial;show();win.destroy()
+        buttons=tk.Frame(win);buttons.pack()
+        for label,fn in [("Max all",fill),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
+    def records():
+        if data is None:return
+        win=tk.Toplevel(root);win.title("CAW records — experimental");win.transient(root);win.grab_set()
+        tk.Label(win,text="Empty or uncertain slots protected. Attribute names and ninth value unresolved.").pack(pady=5)
+        def appearance(slot):
+            try: rows=appearance_rows(data,slot)
+            except (ValueError,OSError,KeyError) as e: messagebox.showerror("Appearance",str(e),parent=win);return
+            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");dlg.geometry('1050x600');dlg.transient(win)
+            tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
+            tk.Label(dlg,text='CRC16: '+ ' | '.join(f'{a:04X}: stored {old:04X}, calculated {new:04X}' for a,old,new in checksums(data))).pack()
+            cols=('Group','Category','Save offset','Value','Count','Candidate item','Parameter offset','Raw parameters')
+            frame=tk.Frame(dlg);frame.pack(fill='both',expand=True)
+            tree=ttk.Treeview(frame,columns=cols,show='headings');scroll=ttk.Scrollbar(frame,orient='vertical',command=tree.yview);tree.configure(yscrollcommand=scroll.set)
+            scroll.pack(side='right',fill='y');tree.pack(side='left',fill='both',expand=True)
+            for c,w in zip(cols,(50,130,85,60,60,180,100,280)):tree.heading(c,text=c);tree.column(c,width=w,stretch=True)
+            for g,label,o,v,count,choice,param,raw in rows:tree.insert('', 'end',values=(g,label,f'{o:04X}',f'{v:02X}',count,choice,f'{param:04X}',' / '.join(raw)))
+            def change_selector():
+                selected=tree.selection()
+                if not selected:return
+                group=int(tree.item(selected[0],'values')[0])
+                row=next(r for r in appearance_rows(data,slot) if r[0]==group)
+                options=appearance_choices(group,row[4])
+                if not options:
+                    messagebox.showinfo('Appearance','Unidentified group is protected.',parent=dlg);return
+                picker=tk.Toplevel(dlg);picker.title(row[1]);picker.transient(dlg);picker.grab_set()
+                tk.Label(picker,text='Candidate original menu names; numeric IDs are authoritative for this editor.').pack(padx=10,pady=5)
+                combo=ttk.Combobox(picker,state='readonly',width=55,values=[label for _,label in options]);combo.pack(padx=10,pady=5)
+                if 0<=row[3]<len(options):combo.current(row[3])
+                mode=tk.BooleanVar(value=False)
+                tk.Checkbutton(picker,text='Apply experimental default parameters',variable=mode).pack()
+                def apply_choice():
+                    idx=combo.current()
+                    if idx<0:return
+                    value=options[idx][0]
+                    try:
+                        if mode.get():set_appearance_with_defaults(data,slot,group,value)
+                        else:set_appearance_selector(data,slot,group,value)
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror('Appearance',str(e),parent=picker);return
+                    picker.destroy();dlg.destroy();show();appearance(slot)
+                tk.Button(picker,text='Apply selection',command=apply_choice).pack(pady=5)
+                tk.Button(picker,text='Cancel',command=picker.destroy).pack(pady=5)
+            tk.Button(dlg,text='Experimental: choose named appearance item',command=change_selector).pack()
+            def edit_colour():
+                selected=tree.selection()
+                if not selected:return
+                group=int(tree.item(selected[0],'values')[0])
+                row=next(r for r in appearance_rows(data,slot) if r[0]==group)
+                if group in (0,21,31) or not row[7] or not 0<=row[3]<row[4]:
+                    messagebox.showinfo('Colour','No safely mapped parameter for this selection.',parent=dlg);return
+                picker=tk.Toplevel(dlg);picker.title('Experimental colour parameters');picker.transient(dlg);picker.grab_set()
+                tk.Label(picker,text='Raw tint swatch only; not an in-game palette preview.').pack(padx=12,pady=5)
+                combo=ttk.Combobox(picker,state='readonly',values=[f'Parameter {i+1}' for i in range(len(row[7]))]);combo.current(0);combo.pack()
+                values=[tk.IntVar(value=0) for _ in range(4)]
+                swatch=tk.Label(picker,width=30,height=3);swatch.pack(pady=6)
+                raw=tk.Label(picker);raw.pack()
+                def refresh(*args):
+                    v=[x.get() for x in values]
+                    swatch.configure(bg='#%02x%02x%02x'%tuple(v[:3]))
+                    raw.configure(text='Raw: '+bytes(v).hex(' ').upper())
+                for label,var in zip(('Red tint (candidate)','Green tint (candidate)','Blue tint (candidate)','Intensity'),values):
+                    tk.Scale(picker,label=label,from_=0,to=255,orient='horizontal',length=320,variable=var,command=refresh).pack()
+                def restore(*args):
+                    for var,v in zip(values,bytes.fromhex(row[7][combo.current()])):var.set(v)
+                    refresh()
+                combo.bind('<<ComboboxSelected>>',restore);restore()
+                def apply():
+                    try:set_colour_parameter(data,slot,group,combo.current(),[v.get() for v in values])
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror('Colour',str(e),parent=picker);return
+                    picker.destroy();dlg.destroy();show();appearance(slot)
+                tk.Button(picker,text='Restore current bytes',command=restore).pack()
+                tk.Button(picker,text='Apply experimental parameter',command=apply).pack()
+                tk.Button(picker,text='Cancel',command=picker.destroy).pack()
+            tk.Button(dlg,text='Experimental: edit colour parameter',command=edit_colour).pack()
+            def import_preset():
+                names=roster()
+                picker=tk.Toplevel(dlg);picker.title('Experimental original costume preset');picker.transient(dlg);picker.grab_set()
+                choice=ttk.Combobox(picker,state='readonly',values=[f'{i:02d} — {name}' for i,name in names],width=38);choice.current(0);choice.pack(padx=10,pady=8)
+                variant=ttk.Combobox(picker,state='readonly',values=['Preset 1','Preset 2','Preset 3','Preset 4']);variant.current(0);variant.pack()
+                def apply():
+                    if not messagebox.askyesno('Experimental import','Replace appearance selectors and associated parameters? In-game compatibility is untested.',parent=picker):return
+                    try:import_costume_preset(data,slot,names[choice.current()][0],variant.current())
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror('Preset',str(e),parent=picker);return
+                    picker.destroy();dlg.destroy();show();appearance(slot)
+                tk.Button(picker,text='Apply preset',command=apply).pack(pady=8)
+            tk.Button(dlg,text='Experimental: import original costume preset',command=import_preset).pack()
+            tk.Button(dlg,text='Close',command=dlg.destroy).pack()
+        def movesets(slot):
+            dlg=tk.Toplevel(win);dlg.title(f"Experimental move-set transfer — slot {slot+1}");dlg.transient(win);dlg.grab_set()
+            original=get_moveset(data,slot)
+            names=roster()
+            sources=[i for i in range(8) if i!=slot and caw_values(data,i)[1]<64 and caw_values(data,i)[2]!=255]
+            choices=[f"Original {i:02d} — {name}" for i,name in names]+[f"CAW slot {i+1}" for i in sources]
+            picker=ttk.Combobox(dlg,state='readonly',values=choices,width=42);picker.current(0);picker.pack(padx=10,pady=8)
+            def apply():
+                if not messagebox.askyesno('Experimental transfer','Replace 310 bytes (including additional motion)? Individual field meanings and in-game compatibility remain unverified.',parent=dlg):return
+                try:
+                    i=picker.current()
+                    if i<len(names):import_moveset(data,slot,names[i][0])
+                    else:set_moveset(data,slot,get_moveset(data,sources[i-len(names)]))
+                    show()
+                except (ValueError,OSError) as e:messagebox.showerror('Move set',str(e),parent=dlg)
+            def backup():
+                path=filedialog.asksaveasfilename(parent=dlg,defaultextension='.moveset')
+                if path:
+                    try:
+                        with open(path,'xb') as out:out.write(get_moveset(data,slot))
+                    except (ValueError,OSError) as e:messagebox.showerror('Backup',str(e),parent=dlg)
+            def restore():
+                set_moveset(data,slot,original);show()
+            def load_backup():
+                path=filedialog.askopenfilename(parent=dlg,filetypes=[('Move-set backup','*.moveset')])
+                if path and messagebox.askyesno('Experimental restore','Replace current region with backup? Legacy 308-byte backups preserve the additional motion.',parent=dlg):
+                    try:set_moveset(data,slot,Path(path).read_bytes());show()
+                    except (ValueError,OSError) as e:messagebox.showerror('Restore',str(e),parent=dlg)
+            for label,fn in [('Apply selected source',apply),('Export backup',backup),('Import backup',load_backup),('Restore opening state',restore),('Close',dlg.destroy)]:tk.Button(dlg,text=label,command=fn).pack(pady=3)
+        def edit_slot(slot):
+            base,ident,other,attrs,points,ninth=caw_values(data,slot)
+            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1}");dlg.transient(win);dlg.grab_set()
+            names=[tk.StringVar(value=n) for n in caw_names(data,slot)]
+            for i,var in enumerate(names):
+                tk.Label(dlg,text=f"Name {i+1}").grid(row=12+i,column=0)
+                tk.Entry(dlg,textvariable=var,width=24).grid(row=12+i,column=1)
+            sync=tk.BooleanVar(value=False)
+            tk.Checkbutton(dlg,text="Synchronise both names",variable=sync).grid(row=14,columnspan=2)
+            def apply_names():
+                try:
+                    set_caw_names(data,slot,names[0].get(),names[0].get() if sync.get() else names[1].get())
+                except ValueError as e:messagebox.showerror("Names",str(e),parent=dlg);return
+                show();dlg.destroy();win.destroy()
+            tk.Button(dlg,text="Apply names only",command=apply_names).grid(row=15,columnspan=2)
+            vals=[]
+            for i,v in enumerate(attrs+[points]):
+                tk.Label(dlg,text=f"Attribute {i+1}" if i<8 else "Unallocated points").grid(row=i,column=0)
+                var=tk.StringVar(value=str(v));vals.append(var)
+                tk.Spinbox(dlg,from_=0,to=15 if i<8 else 70,textvariable=var,width=6).grid(row=i,column=1)
+            tk.Label(dlg,text=f"Ninth value: {ninth} (read only)").grid(row=9,columnspan=2)
+            exp=tk.BooleanVar(value=False)
+            tk.Checkbutton(dlg,text="Experimental: allow 11–15 and exceed combined 70",variable=exp).grid(row=10,columnspan=2)
+            def apply():
+                try:
+                    numbers=[int(v.get()) for v in vals]
+                    if exp.get() and not messagebox.askyesno("Experimental","Gameplay compatibility unknown. Continue?",parent=dlg):return
+                    set_caw(data,slot,numbers[:8],numbers[8],exp.get())
+                except ValueError as e:messagebox.showerror("CAW",str(e),parent=dlg);return
+                show();dlg.destroy();win.destroy()
+            tk.Button(dlg,text="Apply",command=apply).grid(row=11,column=0)
+            tk.Button(dlg,text="Cancel",command=dlg.destroy).grid(row=11,column=1)
+        for slot in range(8):
+            base,ident,other,attrs,points,ninth=caw_values(data,slot)
+            row=tk.Frame(win);row.pack(fill="x")
+            tk.Label(row,text=f"Slot {slot+1} | {base:04X} | IDs {ident:02X}/{other:02X} | {attrs} + {points} | ninth {ninth}").pack(side="left")
+            tk.Button(row,text="Move set",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:movesets(i)).pack(side="right")
+            tk.Button(row,text="Appearance",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:appearance(i)).pack(side="right")
+            tk.Button(row,text="Edit",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:edit_slot(i)).pack(side="right")
+    def save():
+        if data is None:return
+        if data[:START]!=baseline[:START]: raise ValueError("Protected header changed")
+        if bytes(data)!=baseline and not messagebox.askyesno('Experimental','Both known checksums will be recalculated. Gameplay field meanings are still experimental. Export?'):return
+        output=repair(data)
+        p=filedialog.asksaveasfilename(defaultextension='.sav',initialfile='WCWBackstageAssault.sav')
+        if p:
+            try:
+                with open(p,'xb') as f:f.write(output)
+            except Exception as e:messagebox.showerror('Save',str(e))
+    def compare():
+        if data is None:return
+        p=filedialog.askopenfilename()
+        if not p:return
+        try:rows=[r for r in diff(data,load(p)) if int(r[0],16)>=START]
+        except Exception as e:messagebox.showerror('Compare',str(e));return
+        q=filedialog.asksaveasfilename(defaultextension='.csv')
+        if q:
+            with open(q,'w',newline='') as f:w=csv.writer(f);w.writerow(['offset','current','comparison','xor_bits']);w.writerows(rows)
+        status.set(f'{len(rows)} changed bytes')
+    def inspect():
+        if data is None:return
+        d=data[START:];messagebox.showinfo('Research diagnostics',f'Payload: {len(d)} bytes\nCRC32 (diagnostic): {zlib.crc32(d):08X}\nByte sum: {sum(d):08X}\nChanged payload bytes: {sum(a!=b for a,b in zip(data[START:],baseline[START:]))}\nGame checksums:\n'+ '\n'.join(f'{a:04X}: stored {old:04X}, calculated {new:04X}' for a,old,new in checksums(data)) + f'')
+    def bit_edit():
+        if data is None:return
+        s=simpledialog.askstring('Toggle bit','Hex offset and bit number (0-7), e.g. 0204 3')
+        if not s:return
+        try:
+            a,b=s.split();i=int(a,16);bit=int(b)
+            if not editable(i) or not 0<=bit<=7:raise ValueError()
+            data[i]^=1<<bit;show()
+        except ValueError:messagebox.showerror('Edit','Invalid offset or bit')
+    def reset():
+        if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
+            data[:]=baseline;show()
+    animate()
+    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('Records',records),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    root.mainloop()
+if __name__=='__main__':main()

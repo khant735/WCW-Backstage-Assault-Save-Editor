@@ -1,0 +1,1 @@
+512 original imports with boundary and CRC checks; 56 CAW transfers; 8 legacy backup preservation and full restore tests; 32 invalid length rejects; 8 empty slot rejects. All passed. GUI/game untested.

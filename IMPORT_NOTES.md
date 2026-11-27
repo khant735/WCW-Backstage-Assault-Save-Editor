@@ -1,0 +1,1 @@
+Current editor: src/WCWSaveEditor.py (v20). Historical checkpoints and research archives are retained as available. Missing stages are not fabricated. Original disc images, executables and personal saves are excluded. Some editor resource binaries contain extracted game data; review redistribution rights before publishing. GUI/game testing pending.
