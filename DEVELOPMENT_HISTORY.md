@@ -9,3 +9,7 @@ This repository is separate from WCW-Backstage-Assault-RECOMP. Historical artifa
 ## v20 Windows build infrastructure
 
 Added Windows x64 GitHub Actions workflow, Python 3.12, PyInstaller 6.12.0, embedded resources, synthetic regression tests and packaged executable self-test. Windows and source ZIP artifacts are generated on successful runs. First CI result and interactive GUI/game validation pending. No v21 gameplay editing changes included.
+
+## Stage 139
+
+Verified defender animation exclusion against original FLUFF.OVR and motion descriptors: 258 unflagged candidates, 148 excluded defender IDs. Additional lookup rejection and controller slot mapping remain pending. See research/stage139/RESEARCH.md.
