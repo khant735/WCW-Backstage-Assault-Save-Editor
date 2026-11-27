@@ -254,31 +254,63 @@ def diff(a,b):
     return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
 def main():
     root=tk.Tk();root.title('WCW Save Research Editor v20');root.geometry('1100x650');data=None;baseline=None
-    bar=tk.Frame(root);bar.pack(fill='x');status=tk.StringVar(value='Open a WCW save or memory card');tk.Label(root,textvariable=status).pack(fill='x')
-    area=tk.Text(root,font=('Consolas',11),wrap='none');area.pack(fill='both',expand=True)
+    bar=tk.Frame(root);bar.pack(fill='x')
+    status=tk.StringVar(value='Open a WCW save or memory card')
+    header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
+    preview=ttk.LabelFrame(header,text='Save icon',padding=6);preview.pack(side='left',anchor='n')
+    icon=tk.Label(preview,width=128,height=128);placeholder=tk.PhotoImage(width=128,height=128)
+    icon.configure(image=placeholder);icon.pack()
+    metadata=ttk.LabelFrame(header,text='Save information',padding=8);metadata.pack(side='left',fill='both',expand=True,padx=(10,0))
+    fields={}
+    for i,label in enumerate(('Title','File','Format','Product / identifier','Region','Save size / blocks','Icon frames','Game CRC16')):
+        row=i%4;col=(i//4)*2
+        ttk.Label(metadata,text=label+':').grid(row=row,column=col,sticky='nw',padx=(0,6),pady=3)
+        fields[label]=tk.StringVar(value='—')
+        ttk.Label(metadata,textvariable=fields[label],wraplength=320).grid(row=row,column=col+1,sticky='nw',padx=(0,16),pady=3)
+    ttk.Label(root,textvariable=status).pack(fill='x')
+    hexframe=ttk.Frame(root);hexframe.pack(fill='both',expand=True)
+    area=tk.Text(hexframe,font=('Consolas',11),wrap='none')
+    scroll=ttk.Scrollbar(hexframe,orient='vertical',command=area.yview)
+    horizontal=ttk.Scrollbar(hexframe,orient='horizontal',command=area.xview)
+    area.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
+    scroll.pack(side='right',fill='y');horizontal.pack(side='bottom',fill='x');area.pack(fill='both',expand=True)
     def show():
         area.config(state='normal');area.delete('1.0','end');area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(START,SIZE,16)));area.config(state='disabled')
-    icon=tk.Label(root);icon.pack();frames=[];frame_index=0
+        fields['Game CRC16'].set('Valid' if all(old==new for _,old,new in checksums(data)) else 'Needs repair on export')
+    frames=[];frame_index=0
     def animate():
         nonlocal frame_index
         if frames:
             icon.configure(image=frames[frame_index%len(frames)]);frame_index+=1
         root.after(250,animate)
     def decode_icons():
-        frames.clear()
+        nonlocal frame_index
+        icon.configure(image=placeholder);frames.clear();frame_index=0
         palette=[int.from_bytes(data[i:i+2],'little') for i in range(96,128,2)]
         for n in range(data[2]-0x10 if data[2] in (17,18,19) else 0):
             im=tk.PhotoImage(width=16,height=16)
             for y in range(16):
                 for x in range(16):
                     v=data[128+n*128+y*8+x//2];c=palette[(v>>(4*(x%2)))&15]
-                    if c: im.put('#%02x%02x%02x'%((c&31)*8,((c>>5)&31)*8,((c>>10)&31)*8),(x,y))
+                    if c: im.put('#%02x%02x%02x'%tuple(((c>>shift)&31)*255//31 for shift in (0,5,10)),(x,y))
             frames.append(im.zoom(8,8))
+        if frames: icon.configure(image=frames[0])
     def op():
         nonlocal data,baseline
-        p=filedialog.askopenfilename();
+        p=filedialog.askopenfilename(filetypes=[('PS1 saves and cards','*.sav *.mcd *.bin'),('All files','*')])
         if not p:return
-        try:data=bytearray(load(p));baseline=bytes(data);decode_icons();show();status.set(p)
+        try:
+            data=bytearray(load(p));baseline=bytes(data);decode_icons()
+            title=bytes(data[4:68]).split(b'\x00',1)[0].decode('shift_jis',errors='replace').strip()
+            fields['Title'].set(title or 'Untitled')
+            fields['File'].set(Path(p).name)
+            is_card=Path(p).stat().st_size==131072
+            fields['Format'].set('PS1 memory card (extracted)' if is_card else 'PS1 RAW single save')
+            fields['Product / identifier'].set('SLUS-01274 / WCWBSA' if is_card else 'SLUS-01274 / WCWBSA (expected)')
+            fields['Region'].set('North America' if is_card else 'North America (expected)')
+            fields['Save size / blocks'].set(f'{len(data):,} bytes / {data[3]} blocks (header)')
+            fields['Icon frames'].set(str(len(frames)))
+            show();status.set(p)
         except Exception as e:messagebox.showerror('Open',str(e))
     def edit():
         if data is None:return
