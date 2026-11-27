@@ -1,0 +1,30 @@
+name: Publish v20 baseline release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v20.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified baseline artifacts
+        run: |
+          gh run download 46062209205 --name WCW-Save-Editor-Windows-x64 --dir packages
+          gh run download 46062209205 --name WCW-Save-Editor-Source --dir packages
+          test -s packages/WCW-Save-Editor-Windows-x64.zip
+          test -s packages/WCW-Save-Editor-Source.zip
+      - name: Publish release
+        run: |
+          if gh release view v20 >/dev/null 2>&1; then
+            gh release upload v20 packages/*.zip --clobber
+          else
+            gh release create v20 packages/*.zip --target a6520d5e8c3c310f32c7318cd0789402cd5a399b --title "v20 - Windows x64 baseline" --notes "First successful Windows x64 build. Source regression tests and executable resource self-test passed in Actions run 46062209205. Interactive GUI and in-game validation remain pending. Includes standalone Windows executable and Python source distribution."
+          fi
