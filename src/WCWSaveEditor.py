@@ -1,4 +1,5 @@
 import tkinter as tk
+from PIL import Image, ImageTk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 import csv, functools, operator, zlib, base64, sys
@@ -288,12 +289,12 @@ def main():
         icon.configure(image=placeholder);frames.clear();frame_index=0
         palette=[int.from_bytes(data[i:i+2],'little') for i in range(96,128,2)]
         for n in range(data[2]-0x10 if data[2] in (17,18,19) else 0):
-            im=tk.PhotoImage(width=16,height=16)
+            im=Image.new('RGBA',(16,16))
             for y in range(16):
                 for x in range(16):
                     v=data[128+n*128+y*8+x//2];c=palette[(v>>(4*(x%2)))&15]
-                    if c: im.put('#%02x%02x%02x'%tuple(((c>>shift)&31)*255//31 for shift in (0,5,10)),(x,y))
-            frames.append(im.zoom(8,8))
+                    if c: im.putpixel((x,y),tuple(((c>>shift)&31)*255//31 for shift in (0,5,10))+(255,))
+            frames.append(ImageTk.PhotoImage(im.resize((128,128),Image.Resampling.BICUBIC)))
         if frames: icon.configure(image=frames[0])
     def op():
         nonlocal data,baseline
