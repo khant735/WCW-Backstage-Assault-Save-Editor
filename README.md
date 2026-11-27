@@ -4,7 +4,7 @@ Experimental Python/Tkinter editor for 16 KiB raw WCW Backstage Assault PS1 save
 
 ## Running
 
-Install Python 3 with Tkinter on Windows, then run `Launch_WCWSaveEditor.bat` or `python WCWSaveEditor.py`. Keep the CSV and BIN resources beside the script. Back up your save before editing.
+Install Python 3 with Tkinter on Windows, then run `Launch_WCWSaveEditor.bat` or `python src/WCWSaveEditor.py`. Keep the `resources/` directory alongside `src/`. Back up your save before editing.
 
 ## Features
 
@@ -16,8 +16,17 @@ Install Python 3 with Tkinter on Windows, then run `Launch_WCWSaveEditor.bat` or
 
 ## Research
 
-Current editor checkpoint: v20. Research checkpoint: Stage 137. Historical ZIPs preserve available previous versions and research. See [development history](DEVELOPMENT_HISTORY.md), [research notes](RESEARCH.md) and [test results](TEST_RESULTS.txt).
+Current editor checkpoint: v20. Research checkpoint: Stage 137. Historical ZIPs preserve available previous versions and research. See [development history](DEVELOPMENT_HISTORY.md), [research notes](research/RESEARCH.md) and [test results](tests/TEST_RESULTS.txt).
 
 GUI and in-game compatibility remain unverified. Some field labels and editing features are experimental. Next research: Stage 138, category resources and runtime motion classification.
 
 Related PC port: https://github.com/khant735/WCW-Backstage-Assault-RECOMP
+
+## Repository layout
+
+- `src/`: current editor source
+- `resources/`: CSV databases and binary presets
+- `research/archives/`: historical research checkpoints
+- `previous-versions/`: editor version archives
+- `tests/`: recorded test results
+- `docs/`: import documentation

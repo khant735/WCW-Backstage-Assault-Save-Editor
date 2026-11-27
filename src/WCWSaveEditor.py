@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 import csv, functools, operator, zlib, base64
+RESOURCE_DIR = Path(__file__).resolve().parent.parent / 'resources'
 START=0x200
 SIZE=16384
 REGIONS=((0x200,0x280),(0x500,0x2200))
@@ -39,11 +40,11 @@ def set_wrestler_locked(data, index, locked):
     data[offset]=(data[offset]&~mask)|(mask if locked else 0)
 
 def roster():
-    with open(Path(__file__).with_name("WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
+    with open((RESOURCE_DIR / "WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
         return [(int(r["index"]),r["name2"]) for r in csv.DictReader(f)]
 
 def bonus_roster():
-    with open(Path(__file__).with_name("WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
+    with open((RESOURCE_DIR / "WCW_wrestler_database.csv"),newline="",encoding="utf-8") as f:
         return {int(r["index"]):(r["name2"], max(0,70-sum(int(r[f"attribute_{j}"]) for j in range(1,8)))) for r in csv.DictReader(f)}
 
 def set_bonus(data,index,value):
@@ -54,7 +55,7 @@ def set_bonus(data,index,value):
 
 def costume_groups():
     groups={}
-    with open(Path(__file__).with_name("WCW_costume_unlock_table.csv"),newline="",encoding="utf-8") as f:
+    with open((RESOURCE_DIR / "WCW_costume_unlock_table.csv"),newline="",encoding="utf-8") as f:
         for r in csv.DictReader(f):
             i=int(r["wrestler_id"])
             groups.setdefault(i,(r["name"],[]))[1].append(int(r["costume_id"]))
@@ -111,7 +112,7 @@ def set_caw_names(data,slot,first,second):
 def appearance_rows(data,slot):
     base,ident,other,*_=caw_values(data,slot)
     if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
-    folder=Path(__file__).resolve().parent
+    folder=RESOURCE_DIR
     def read(name):
         with (folder/name).open(encoding="utf-8",newline="") as f: return list(csv.DictReader(f))
     groups={int(r['candidate_group']):r for r in read('menu_groups.csv')}
@@ -128,7 +129,7 @@ def appearance_rows(data,slot):
 
 def appearance_choices(group,count):
     if group==0: return []
-    with (Path(__file__).resolve().parent/'menu_choices.csv').open(encoding='utf-8',newline='') as f:
+    with (RESOURCE_DIR/'menu_choices.csv').open(encoding='utf-8',newline='') as f:
         names={int(r['menu_index']):r['text'] for r in csv.DictReader(f) if int(r['candidate_group'])==group}
     return [(i, f"{i:03d} — {names.get(i, 'Unmapped (numeric only)')}") for i in range(count)]
 
@@ -157,7 +158,7 @@ def set_appearance_with_defaults(data,slot,group,value):
     row=next((r for r in rows if r[0]==group),None)
     if row is None or group==0 or type(value)!=int or not 0<=value<row[4]:
         raise ValueError('Invalid or protected selector')
-    folder=Path(__file__).resolve().parent
+    folder=RESOURCE_DIR
     with (folder/'group_mapping.csv').open(newline='',encoding='utf-8') as f:
         groups=list(csv.DictReader(f))
     blob=(folder/'default_parameters.bin').read_bytes()
@@ -182,7 +183,7 @@ def import_costume_preset(data,slot,wrestler,costume):
     base,ident,other,*_=caw_values(data,slot)
     if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
     if type(wrestler)!=int or type(costume)!=int or not 0<=wrestler<64 or not 0<=costume<4: raise ValueError("Invalid preset")
-    folder=Path(__file__).resolve().parent
+    folder=RESOURCE_DIR
     blob=(folder/'costume_presets.bin').read_bytes()
     if len(blob)!=64*984: raise ValueError("Invalid preset database")
     start=wrestler*984+costume*246; src=blob[start:start+246]
@@ -224,7 +225,7 @@ def set_moveset(data,slot,payload):
 
 def import_moveset(data,slot,wrestler):
     if type(wrestler)!=int or not 0<=wrestler<64: raise ValueError("Invalid wrestler ID")
-    blob=Path(__file__).with_name('moveset_presets.bin').read_bytes()
+    blob=(RESOURCE_DIR / 'moveset_presets.bin').read_bytes()
     if len(blob)!=64*310: raise ValueError("Invalid move-set database")
     set_moveset(data,slot,blob[wrestler*310:(wrestler+1)*310])
 
