@@ -27,6 +27,8 @@ A standard PS1 memory card is **128 KiB (131,072 bytes)**, while game saves occu
 | Two-block game save | 16 KiB | Individual save extracted from two blocks |
 | `WCWBackstageAssault.sav` (raw save) | 16 KiB | Format expected by this editor (two blocks) |
 
+The original PS1 memory-card filename is `BASLUS-01274WCWBSA`. MemcardRex can extract this entry as a RAW single save. Rename the extracted file to `WCWBackstageAssault.sav`; both names refer to the same 16,384-byte raw save after extraction, with no further format conversion required.
+
 ### Extracting a WCW save with MemcardRex
 
 1. Find and back up the PC port's `.mcd` memory-card file in its configured `saves` directory.
