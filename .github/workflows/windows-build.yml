@@ -1,0 +1,48 @@
+name: Windows Save Editor
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Test source
+        run: |
+          python -m compileall -q src tests
+          python -m unittest discover -s tests -v
+          python src/WCWSaveEditor.py --self-test
+      - name: Install packager
+        run: python -m pip install pyinstaller==6.12.0
+      - name: Build Windows executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" src/WCWSaveEditor.py
+      - name: Smoke test executable
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path 'dist/WCWBackstageAssaultSaveEditor.exe') -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Executable self-test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Executable self-test failed: $($p.ExitCode)" }
+      - name: Package distributions
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force packages | Out-Null
+          Compress-Archive -Path dist/WCWBackstageAssaultSaveEditor.exe,README.md -DestinationPath packages/WCW-Save-Editor-Windows-x64.zip
+          Compress-Archive -Path src,resources,tests,Launch_WCWSaveEditor.bat,README.md,DEVELOPMENT_HISTORY.md -DestinationPath packages/WCW-Save-Editor-Source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WCW-Save-Editor-Windows-x64
+          path: packages/WCW-Save-Editor-Windows-x64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WCW-Save-Editor-Source
+          path: packages/WCW-Save-Editor-Source.zip
+          if-no-files-found: error
