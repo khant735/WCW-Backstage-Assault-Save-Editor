@@ -579,6 +579,29 @@ def main():
             tk.Button(row,text="Move set",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:movesets(i)).pack(side="right")
             tk.Button(row,text="Appearance",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:appearance(i)).pack(side="right")
             tk.Button(row,text="Edit",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:edit_slot(i)).pack(side="right")
+    def resource_map():
+        win=tk.Toplevel(root);win.title("CAW resource research — candidate mappings")
+        ttk.Label(win,text="Read-only cross-reference. Archive names are expected, not verified loads.").pack(pady=5)
+        cols=("index","name","id","attire0","attire1","attire2","attire3","evidence")
+        tree=ttk.Treeview(win,columns=cols,show="headings",height=22)
+        for col,width in zip(cols,(55,170,45,105,105,105,105,150)):
+            tree.heading(col,text=col);tree.column(col,width=width)
+        scroll=ttk.Scrollbar(win,orient="vertical",command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right",fill="y");tree.pack(fill="both",expand=True)
+        path=RESOURCE_DIR/"WCW_shared_wrestler_map.csv"
+        try:
+            with path.open(newline="",encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    tree.insert("","end",values=[r[k] for k in ("save_database_index","name","internal_id_candidate","attire_0_expected","attire_1_expected","attire_2_expected","attire_3_expected","association_evidence")])
+        except (OSError,KeyError) as e:messagebox.showerror("Resource map",str(e),parent=win)
+        def export():
+            p=filedialog.asksaveasfilename(parent=win,defaultextension=".csv",initialfile=path.name)
+            if p:
+                try:
+                    with open(p,"xb") as f:f.write(path.read_bytes())
+                except OSError as e:messagebox.showerror("Export",str(e),parent=win)
+        ttk.Button(win,text="Export resource map",command=export).pack(pady=5)
     def save():
         if data is None:return
         if data[:START]!=baseline[:START]: raise ValueError("Protected header changed")
@@ -615,7 +638,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('Records',records),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
