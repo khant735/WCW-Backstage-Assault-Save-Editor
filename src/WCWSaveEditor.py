@@ -253,10 +253,10 @@ def load(path):
     raise ValueError('No WCW save found')
 def diff(a,b):
     return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
-def model_preview(parent):
+def model_preview(parent, path=None):
     """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
     import math
-    path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
+    if path is None:path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
     if not path:return
     vertices=[]; faces=[]; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]
     try:
@@ -400,6 +400,40 @@ def model_preview(parent):
     canvas.bind("<Configure>",draw);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
+
+def roster_preview(parent):
+    """Browse locally exported models by database record and costume."""
+    win=tk.Toplevel(parent);win.title("Roster and costume preview")
+    entries=roster()
+    tk.Label(win,text="Select any roster record and costume. Models must be exported locally first.").pack(padx=12,pady=8)
+    directory=tk.StringVar(value="")
+    row=tk.Frame(win);row.pack(fill="x",padx=12)
+    tk.Entry(row,textvariable=directory,width=55).pack(side="left",fill="x",expand=True)
+    def choose():
+        p=filedialog.askdirectory(parent=win)
+        if p:directory.set(p)
+    tk.Button(row,text="Model folder",command=choose).pack(side="right")
+    names=ttk.Combobox(win,state="readonly",values=[f"{i:02d} — {name}" for i,name in entries],width=45)
+    names.pack(pady=6);names.current(0)
+    costume=ttk.Combobox(win,state="readonly",values=["Costume 1","Costume 2","Costume 3","Costume 4"],width=20)
+    costume.pack(pady=6);costume.current(0)
+    status=tk.StringVar()
+    def selected_path():
+        i=entries[names.current()][0];j=costume.current()
+        return Path(directory.get())/f"costu{i*10+j:03d}"/"wrestler.obj"
+    def refresh(*args):
+        p=selected_path()
+        status.set(str(p)+("\\nAvailable" if directory.get() and p.is_file() else "\\nModel not exported yet"))
+    def open_model():
+        p=selected_path()
+        if not directory.get() or not p.is_file():
+            messagebox.showinfo("Roster preview","Export the selected model to the displayed path first.",parent=win);return
+        model_preview(win,str(p))
+    names.bind("<<ComboboxSelected>>",refresh);costume.bind("<<ComboboxSelected>>",refresh)
+    directory.trace_add("write",refresh)
+    tk.Label(win,textvariable=status,wraplength=550).pack(pady=8)
+    tk.Button(win,text="Open selected model",command=open_model).pack(pady=8)
+    refresh()
 
 def main():
     root=tk.Tk();root.title('WCW Save Research Editor v20');root.geometry('1100x650');data=None;baseline=None
@@ -787,7 +821,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('3D Preview',lambda:model_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
