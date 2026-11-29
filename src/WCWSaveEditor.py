@@ -521,11 +521,12 @@ def main():
     coloured=tk.BooleanVar(value=True)
     detail=tk.StringVar(value='Hover over a byte for its offset and field')
     ttk.Checkbutton(controls,text='Colour hex',variable=coloured,command=lambda:show() if data is not None else None).pack(side='left')
-    jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header']+[f'CAW {i+1}' for i in range(8)])
+    jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header','Unlock flags','Progression mask','Hall of Champions','Progression table','Packed state']+[f'CAW {i+1}' for i in range(8)])
     jump.pack(side='left',padx=5)
     def go(event=None):
         if data is not None and jump.current()>=0:
-            a=0 if jump.current()==0 else 0x504+(jump.current()-1)*0x398
+            targets=[0,0x280,0x298,0x2a0,0x3be,0x478]+[0x504+i*0x398 for i in range(8)]
+            a=targets[jump.current()]
             area.see(f'{a//16+1}.0')
     jump.bind('<<ComboboxSelected>>',go)
     legend=ttk.Frame(root);legend.pack(fill='x',before=hexframe)
@@ -574,7 +575,7 @@ def main():
             p=0x2a0+((i-0x2a0)//28)*28
             name=bytes(data[p+4:p+26]).split(b"\0",1)[0].decode("ascii",errors="replace")
             decoded=f'{name}: score {int.from_bytes(data[p:p+4],"little"):,}; candidate wrestler ID {data[p+26]}, flags {data[p+27]:02X}'
-        elif 0x3b8<=i<0x428:
+        elif 0x3b8<=i<0x428 and c=='Progression?':
             value=int.from_bytes(data[a:b],'little')
             decoded=f'Unsigned value: {value:,}'
             if a==0x3ba:decoded+=f'; set bits: {[k for k in range(16) if value&(1<<k)]}'
