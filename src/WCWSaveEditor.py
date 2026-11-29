@@ -570,7 +570,10 @@ def main():
         elif 0x298<=i<0x2a0:
             mask=int.from_bytes(data[0x298:0x2a0],'little')
             bits=[k for k in range(64) if mask&(1<<k)]
-            decoded=f'Progression mask: {mask:016X}; {len(bits)}/64 flags set; points: {len(bits)*400:,}; set indices: {bits}'
+            byte_index=i-0x298
+            byte_bits=[byte_index*8+k for k in range(8) if data[i]&(1<<k)]
+            decoded=f'Progression mask: {mask:016X}; {len(bits)}/64 flags set; points: {len(bits)*400:,}; set indices: {bits}\n'
+            decoded+=f'This byte: flags {byte_index*8}–{byte_index*8+7}; set: {byte_bits}; contribution: {len(byte_bits)*400:,}'
         elif 0x2a0<=i<0x3b8:
             p=0x2a0+((i-0x2a0)//28)*28
             name=bytes(data[p+4:p+26]).split(b"\0",1)[0].decode("ascii",errors="replace")
