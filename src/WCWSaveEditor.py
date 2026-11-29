@@ -210,6 +210,23 @@ def import_costume_preset(data,slot,wrestler,costume):
     if cursor!=246: raise ValueError("Invalid trailing fields")
     data[base:base+0x398]=out
 
+def copy_appearance_groups(data,slot,source,groups,parameters=True):
+    """Atomic selective transfer from a snapshot of another mapped CAW record."""
+    target={r[0]:r for r in appearance_rows(data,slot)}
+    origin={r[0]:r for r in appearance_rows(source[0],source[1])}
+    staged=bytearray(data)
+    for g in set(groups):
+        if g not in target or g not in origin or g in (0,21,31):
+            raise ValueError("Protected or unmapped group")
+        t,s=target[g],origin[g]
+        if not 0<=s[3]<t[4] or len(t[7])!=len(s[7]):
+            raise ValueError(f"Invalid source selector or parameter count: {t[1]}")
+        staged[t[2]]=s[3]
+        if parameters:
+            raw=b"".join(bytes.fromhex(v) for v in s[7])
+            staged[t[6]:t[6]+len(raw)]=raw
+    data[:]=staged
+
 def moveset_base(data,slot):
     base,ident,other,*_=caw_values(data,slot)
     if ident>=64 or other==255: raise ValueError("Empty or uncertain CAW record is protected")
@@ -681,6 +698,42 @@ def main():
                 tk.Button(picker,text='Apply experimental parameter',command=apply).pack()
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack()
             tk.Button(dlg,text='Experimental: edit colour parameter',command=edit_colour).pack()
+            def selective_copy():
+                names=roster()
+                slots=[i for i in range(8) if i!=slot and caw_values(data,i)[1]<64 and caw_values(data,i)[2]!=255]
+                picker=tk.Toplevel(dlg);picker.title('Selective appearance transfer');picker.transient(dlg);picker.grab_set()
+                source=ttk.Combobox(picker,state='readonly',width=45,values=[f'Original {i:02d} — {n}' for i,n in names]+[f'CAW slot {i+1}' for i in slots]);source.current(0);source.pack()
+                variant=ttk.Combobox(picker,state='readonly',values=['Costume 1','Costume 2','Costume 3','Costume 4']);variant.current(0);variant.pack()
+                flags={g:tk.BooleanVar(value=False) for g,*_ in rows if g not in (0,21,31)}
+                panel=tk.Frame(picker);panel.pack()
+                for j,(g,label,*_) in enumerate(r for r in rows if r[0] in flags):
+                    tk.Checkbutton(panel,text=label,variable=flags[g]).grid(row=j%13,column=j//13,sticky='w')
+                base_groups={1,2,3,8,11,39}
+                clothing={4,7,13,14,15,16,18,19,20,22,23,24,25,28,29,30,32,33,36,37,38}
+                def select_set(gs):
+                    for g,v in flags.items():v.set(g in gs)
+                buttons=tk.Frame(picker);buttons.pack()
+                for label,gs in [('Base appearance',base_groups),('Clothing',clothing),('All mapped',set(flags)),('Clear',set())]:
+                    tk.Button(buttons,text=label,command=lambda gs=gs:select_set(gs)).pack(side='left')
+                params=tk.BooleanVar(value=True)
+                tk.Checkbutton(picker,text='Copy associated raw colour parameters',variable=params).pack()
+                tk.Label(picker,text='Experimental mappings. Body size and length fields are not copied.').pack()
+                def apply():
+                    groups=[g for g,v in flags.items() if v.get()]
+                    if not groups:return
+                    try:
+                        idx=source.current()
+                        snapshot=bytearray(data)
+                        if idx<len(names):
+                            import_costume_preset(snapshot,slot,names[idx][0],variant.current())
+                            src=(snapshot,slot)
+                        else:src=(snapshot,slots[idx-len(names)])
+                        copy_appearance_groups(data,slot,src,groups,params.get())
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror('Appearance transfer',str(e),parent=picker);return
+                    picker.destroy();dlg.destroy();show();appearance(slot)
+                tk.Button(picker,text='Apply selected features',command=apply).pack(pady=5)
+                tk.Button(picker,text='Cancel',command=picker.destroy).pack()
+            tk.Button(dlg,text='Selective appearance transfer',command=selective_copy).pack()
             def import_preset():
                 names=roster()
                 picker=tk.Toplevel(dlg);picker.title('Experimental original costume preset');picker.transient(dlg);picker.grab_set()
