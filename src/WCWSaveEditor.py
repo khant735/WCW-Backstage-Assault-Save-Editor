@@ -454,7 +454,7 @@ def roster_preview(parent):
     refresh()
 
 def main():
-    root=tk.Tk();root.title('WCW Save Research Editor v24');root.geometry('1100x650');data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v25');root.geometry('1100x650');data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -489,6 +489,8 @@ def main():
         (512,514,'CRC','General CRC'),(514,528,'Settings','General settings / format'),
         (640,648,'Unlocks','Wrestler flags'),(648,656,'Unlocks','Costume flags'),
         (656,658,'Unlocks','Move flags (research)'),(658,659,'Unlocks','Arena flags'),
+        (0x298,0x29c,'Progression?','Progression mask A (bits 0–31)'),
+        (0x29c,0x2a0,'Progression?','Progression mask B (bits 32–63)'),
         (0x3b8,0x3ba,'Progression?','Resettable 16-bit field'),
         (0x3ba,0x3bc,'Progression?','Indexed 16-bit bitmask'),
         (0x3bc,0x3be,'Progression?','16-bit accumulator'),
@@ -564,6 +566,10 @@ def main():
             decoded='; '.join(f'{names.get((i-start)*8+k, str((i-start)*8+k))}: {"locked" if data[i]&(1<<k) else "unlocked"}' for k in range(8))
         elif i==0x292:
             decoded='; '.join(f'{name}: {"locked" if data[i]&(1<<k) else "unlocked"}' for k,name in enumerate(ARENAS))
+        elif 0x298<=i<0x2a0:
+            mask=int.from_bytes(data[0x298:0x2a0],'little')
+            bits=[k for k in range(64) if mask&(1<<k)]
+            decoded=f'Progression mask: {mask:016X}; {len(bits)}/64 flags set; points: {len(bits)*400:,}; set indices: {bits}'
         elif 0x2a0<=i<0x3b8:
             p=0x2a0+((i-0x2a0)//28)*28
             name=bytes(data[p+4:p+26]).split(b"\0",1)[0].decode("ascii",errors="replace")
