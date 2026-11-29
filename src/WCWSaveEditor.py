@@ -528,7 +528,7 @@ def main():
         area.tag_configure(c,foreground=colour)
     area.tag_configure('changed',background='#fde68a',underline=True)
     area.tag_configure('field_selection',background='#bfdbfe')
-    ttk.Label(root,textvariable=detail).pack(fill='x')
+    ttk.Label(root,textvariable=detail,wraplength=1050).pack(fill='x')
     def positions(i):
         line,col=divmod(i,16)
         return [(f'{line+1}.{6+3*col}',f'{line+1}.{8+3*col}'),
@@ -540,11 +540,46 @@ def main():
         else:return None
         i=(line-1)*16+k
         return i if 0<=i<SIZE else None
+    hex_roster=dict(roster())
+    hex_costumes={i:v[0] for i,v in costume_groups().items()}
+    appearance_cache={}
     def hover(event):
         i=at_event(event)
         if data is None or i is None:return
         a,b,c,n=lookup[i] or (i,i+1,'Unknown','Unidentified byte')
-        detail.set(f'0x{i:04X}: {data[i]:02X} ({data[i]}) | {n} | 0x{a:04X}–0x{b-1:04X} ({b-a} bytes)')
+        decoded=''
+        if 0x280<=i<0x290:
+            start=0x280 if i<0x288 else 0x288
+            names=hex_roster if start==0x280 else hex_costumes
+            decoded='; '.join(f'{names.get((i-start)*8+k, str((i-start)*8+k))}: {"locked" if data[i]&(1<<k) else "unlocked"}' for k in range(8))
+        elif i==0x292:
+            decoded='; '.join(f'{name}: {"locked" if data[i]&(1<<k) else "unlocked"}' for k,name in enumerate(ARENAS))
+        elif 0x2a0<=i<0x3b8:
+            p=0x2a0+((i-0x2a0)//28)*28
+            name=bytes(data[p+4:p+26]).split(b"\0",1)[0].decode("ascii",errors="replace")
+            decoded=f'{name}: score {int.from_bytes(data[p:p+4],"little"):,}; candidate wrestler ID {data[p+26]}, flags {data[p+27]:02X}'
+        elif 0x504<=i<0x21c4:
+            slot,rel=divmod(i-0x504,0x398)
+            base,ident,other,attrs,points,ninth=caw_values(data,slot)
+            if ident>=64 or other==255:decoded='Empty or uncertain record'
+            elif rel<44:decoded=' / '.join(caw_names(data,slot))
+            elif rel==0x30:decoded=f'Roster ID {ident}: {hex_roster.get(ident,"Unknown")}'
+            elif rel==0x31:decoded=f'Unallocated points: {points}'
+            elif 0x16c<=rel<0x171:decoded=f'Attributes: {attrs}; ninth nibble (research): {ninth}'
+            elif 0x171<=rel<0x398:
+                if slot not in appearance_cache:
+                    try:appearance_cache[slot]=appearance_rows(data,slot)
+                    except (OSError,ValueError,KeyError):appearance_cache[slot]=[]
+                for g,label,o,v,count,choice,param,raw in appearance_cache[slot]:
+                    if i==o:
+                        decoded=f'{label}: {choice} (selector {v})';break
+                    if param<=i<param+4*len(raw):
+                        k=(i-param)//4
+                        decoded=f'{label}: parameter {k+1}, raw {raw[k]}';break
+        elif c=='CRC':
+            decoded='; '.join(f'Stored {old:04X}, calculated {new:04X}' for p,old,new in checksums(data) if p==a)
+        original=f' | Original: {baseline[i]:02X}' if baseline is not None and baseline[i]!=data[i] else ''
+        detail.set(f'0x{i:04X}: {data[i]:02X} ({data[i]}) | {n} | 0x{a:04X}–0x{b-1:04X} ({b-a} bytes)'+original+('\\n'+decoded if decoded else ''))
     def select_field(event):
         i=at_event(event)
         if data is None or i is None:return
@@ -556,6 +591,7 @@ def main():
     area.bind('<Motion>',hover)
     area.bind('<Button-1>',select_field,add='+')
     def show():
+        appearance_cache.clear()
         view=area.yview()[0]
         area.config(state='normal');area.delete('1.0','end')
         area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(0,SIZE,16)))
