@@ -735,6 +735,24 @@ def main():
                 tk.Button(picker,text='Apply selected features',command=apply).pack(pady=5)
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack()
             tk.Button(dlg,text='Selective appearance transfer',command=selective_copy).pack()
+            def restore_feature():
+                groups=[int(tree.item(i,'values')[0]) for i in tree.selection()]
+                if not groups:return
+                names=roster()
+                picker=tk.Toplevel(dlg);picker.title('Restore selected features from original preset');picker.transient(dlg);picker.grab_set()
+                tk.Label(picker,text='Choose the original wrestler and costume to restore from. Only selected rows will change.').pack(padx=10,pady=6)
+                choice=ttk.Combobox(picker,state='readonly',values=[f'{i:02d} — {name}' for i,name in names],width=42);choice.current(0);choice.pack()
+                variant=ttk.Combobox(picker,state='readonly',values=['Costume 1','Costume 2','Costume 3','Costume 4']);variant.current(0);variant.pack()
+                def apply():
+                    try:
+                        snapshot=bytearray(data)
+                        import_costume_preset(snapshot,slot,names[choice.current()][0],variant.current())
+                        copy_appearance_groups(data,slot,(snapshot,slot),groups,True)
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror('Restore features',str(e),parent=picker);return
+                    picker.destroy();dlg.destroy();show();appearance(slot)
+                tk.Button(picker,text='Restore selected features',command=apply).pack(pady=6)
+                tk.Button(picker,text='Cancel',command=picker.destroy).pack()
+            tk.Button(dlg,text='Restore selected rows from original preset',command=restore_feature).pack()
             def import_preset():
                 names=roster()
                 picker=tk.Toplevel(dlg);picker.title('Experimental original costume preset');picker.transient(dlg);picker.grab_set()
