@@ -319,9 +319,10 @@ def model_preview(parent):
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
-    photo=None
+    photo=None; rendered=None
     def draw(*args):
-        nonlocal photo
+        nonlocal photo, rendered
+        rendered=None
         canvas.delete("all")
         yaw,pitch,zoom,px,py=state
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
@@ -333,14 +334,14 @@ def model_preview(parent):
             x,z=x*c+z*s,-x*s+z*c
             y,z=y*d-z*e,y*e+z*d
             points.append((cx+x*scale,cy-y*scale,z))
-        if textured.get() and not wire.get() and materials:
+        if not wire.get():
             from PIL import ImageDraw
             w,h=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
             image=Image.new("RGBA",(w,h),"#20252b")
             depth=[float("-inf")]*(w*h)
             pix=image.load()
             for face,(ti,mat) in zip(faces,face_uv):
-                tex=materials.get(mat if palette.get()=="Original materials" else palette.get())
+                tex=materials.get(mat if palette.get()=="Original materials" else palette.get()) if textured.get() else None
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
                     a,b,c=[points[face[k]] for k in corners]
@@ -365,12 +366,20 @@ def model_preview(parent):
                                 color=tp[tx,ty]
                                 if color[3]==0:continue
                             pix[x,y]=color;depth[idx]=z
+            rendered=image
             photo=ImageTk.PhotoImage(image)
             canvas.create_image(0,0,anchor="nw",image=photo)
             return
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
+    def export_png():
+        if rendered is None:
+            messagebox.showinfo("Export PNG","Select solid or textured mode first.",parent=win);return
+        p=filedialog.asksaveasfilename(parent=win,defaultextension=".png",filetypes=[("PNG image","*.png")],initialfile=Path(path).stem+"_preview.png")
+        if p:
+            try:rendered.save(p,format="PNG")
+            except OSError as e:messagebox.showerror("Export PNG",str(e),parent=win)
     def start(event):last[:]=[event.x,event.y]
     def drag(event,pan=False):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
@@ -387,6 +396,7 @@ def model_preview(parent):
     tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
+    tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     canvas.bind("<Configure>",draw);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
