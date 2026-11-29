@@ -454,7 +454,7 @@ def roster_preview(parent):
     refresh()
 
 def main():
-    root=tk.Tk();root.title('WCW Save Research Editor v23');root.geometry('1100x650');data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v24');root.geometry('1100x650');data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -576,7 +576,10 @@ def main():
             p=0x478 if i<0x47c else 0x47c
             value=int.from_bytes(data[p:p+4],'little')
             decoded=f'Packed word: {value:08X}; nibbles (low to high): {[(value>>(4*k))&15 for k in range(8)]}'
-            if p==0x478:decoded+=f'; byte 0479 × 250: {data[0x479]*250:,}; candidate modulo-16 counter (047A low): {data[0x47a]&15}'
+            if p==0x478:
+                counter=data[0x47a]&15
+                rating=('TERRIBLE' if counter==0 else 'POOR' if counter==1 else 'FAIR' if counter<4 else 'GOOD' if counter<6 else 'HARDCORE')
+                decoded+=f'; byte 0479 × 250: {data[0x479]*250:,}; candidate counter: {counter}; rating preview: {rating}; points preview: {counter*1000:,}'
         elif 0x504<=i<0x21c4:
             slot,rel=divmod(i-0x504,0x398)
             base,ident,other,attrs,points,ninth=caw_values(data,slot)
