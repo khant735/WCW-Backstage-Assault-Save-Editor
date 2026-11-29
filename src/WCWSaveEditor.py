@@ -258,7 +258,7 @@ def model_preview(parent):
     import math
     path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
     if not path:return
-    vertices=[]; faces=[]
+    vertices=[]; faces=[]; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]
     try:
         with open(path,encoding="utf-8") as f:
             for line in f:
@@ -268,11 +268,39 @@ def model_preview(parent):
                     v=tuple(map(float,p[1:4]))
                     if len(v)!=3 or not all(math.isfinite(x) for x in v):raise ValueError("Invalid vertex")
                     vertices.append(v)
+                elif p[0]=="vt":
+                    t=tuple(map(float,p[1:3]))
+                    if len(t)!=2 or not all(math.isfinite(x) for x in t):raise ValueError("Invalid UV")
+                    uv.append(t)
+                elif p[0]=="mtllib":libraries.append(" ".join(p[1:]))
+                elif p[0]=="usemtl":active=" ".join(p[1:])
                 elif p[0]=="f":
                     ids=[int(x.split("/")[0]) for x in p[1:]]
                     if any(i==0 for i in ids):raise ValueError("Invalid OBJ index")
                     ids=[i-1 if i>0 else len(vertices)+i for i in ids]
-                    if len(ids)>=3:faces.append(ids)
+                    if len(ids)>=3:
+                        faces.append(ids)
+                        ti=[]
+                        for token in p[1:]:
+                            fields=token.split("/")
+                            n=int(fields[1]) if len(fields)>1 and fields[1] else 0
+                            ti.append(n-1 if n>0 else len(uv)+n if n<0 else -1)
+                        face_uv.append((ti,active))
+        folder=Path(path).resolve().parent
+        def local(name):
+            q=(folder/name).resolve()
+            if not q.is_relative_to(folder):raise ValueError("Material path outside model directory")
+            return q
+        for library in libraries:
+            name=None
+            with local(library).open(encoding="utf-8") as f:
+                for line in f:
+                    p=line.split()
+                    if not p:continue
+                    if p[0]=="newmtl":name=" ".join(p[1:])
+                    elif p[0]=="map_Kd" and name:
+                        with Image.open(local(" ".join(p[1:]))) as im:
+                            materials[name]=im.convert("RGBA")
         if not vertices or not faces or any(i<0 or i>=len(vertices) for face in faces for i in face):
             raise ValueError("Missing geometry or invalid face indices")
         if len(vertices)>100000 or len(faces)>30000:raise ValueError("Preview limit exceeded")
@@ -285,12 +313,15 @@ def model_preview(parent):
         messagebox.showerror("Model preview",str(e),parent=parent);return
     win=tk.Toplevel(parent);win.title("CAW — read-only model preview");win.geometry("800x720")
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
-    tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Geometry only").pack()
+    tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
+    textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
+    photo=None
     def draw(*args):
+        nonlocal photo
         canvas.delete("all")
         yaw,pitch,zoom,px,py=state
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
@@ -302,6 +333,41 @@ def model_preview(parent):
             x,z=x*c+z*s,-x*s+z*c
             y,z=y*d-z*e,y*e+z*d
             points.append((cx+x*scale,cy-y*scale,z))
+        if textured.get() and not wire.get() and materials:
+            from PIL import ImageDraw
+            w,h=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
+            image=Image.new("RGBA",(w,h),"#20252b")
+            depth=[float("-inf")]*(w*h)
+            pix=image.load()
+            for face,(ti,mat) in zip(faces,face_uv):
+                tex=materials.get(mat if palette.get()=="Original materials" else palette.get())
+                for j in range(1,len(face)-1):
+                    corners=(0,j,j+1)
+                    a,b,c=[points[face[k]] for k in corners]
+                    den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+                    if abs(den)<1e-8:continue
+                    valid=tex is not None and all(0<=ti[k]<len(uv) for k in corners)
+                    if valid:
+                        ta,tb,tc=[uv[ti[k]] for k in corners]
+                        tw,th=tex.size;tp=tex.load()
+                    for y in range(max(0,math.floor(min(a[1],b[1],c[1]))),min(h,math.ceil(max(a[1],b[1],c[1]))+1)):
+                        for x in range(max(0,math.floor(min(a[0],b[0],c[0]))),min(w,math.ceil(max(a[0],b[0],c[0]))+1)):
+                            u=((b[1]-c[1])*(x+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den
+                            v=((c[1]-a[1])*(x+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den
+                            t=1-u-v
+                            if min(u,v,t)<-1e-8:continue
+                            z=u*a[2]+v*b[2]+t*c[2];idx=y*w+x
+                            if z<=depth[idx]:continue
+                            color=(133,151,168,255)
+                            if valid:
+                                tx=max(0,min(tw-1,int((u*ta[0]+v*tb[0]+t*tc[0])*tw)))
+                                ty=max(0,min(th-1,int((1-u*ta[1]-v*tb[1]-t*tc[1])*th)))
+                                color=tp[tx,ty]
+                                if color[3]==0:continue
+                            pix[x,y]=color;depth[idx]=z
+            photo=ImageTk.PhotoImage(image)
+            canvas.create_image(0,0,anchor="nw",image=photo)
+            return
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
@@ -315,6 +381,9 @@ def model_preview(parent):
         state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));draw()
     def reset():
         state[:]=[0.,0.,1.,0.,0.];draw()
+    tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
+    combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*materials],width=20)
+    combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
     tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
