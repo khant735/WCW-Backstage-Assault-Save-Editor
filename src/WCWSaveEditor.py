@@ -454,7 +454,7 @@ def roster_preview(parent):
     refresh()
 
 def main():
-    root=tk.Tk();root.title('WCW Save Research Editor v21');root.geometry('1100x650');data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v22');root.geometry('1100x650');data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -489,7 +489,10 @@ def main():
         (512,514,'CRC','General CRC'),(514,528,'Settings','General settings / format'),
         (640,648,'Unlocks','Wrestler flags'),(648,656,'Unlocks','Costume flags'),
         (656,658,'Unlocks','Move flags (research)'),(658,659,'Unlocks','Arena flags'),
-        (0x3b8,0x428,'Progression?','Progression fields (provisional)'),
+        (0x3b8,0x3ba,'Progression?','Resettable 16-bit field'),
+        (0x3ba,0x3bc,'Progression?','Indexed 16-bit bitmask'),
+        (0x3bc,0x3be,'Progression?','16-bit accumulator'),
+        (0x424,0x428,'Progression?','32-bit accumulator (+250 / +600)'),
         (0x428,0x42b,'Progression?','Candidate title holders'),
         (0x42b,0x437,'Progression?','Candidate state fields'),
         (0x478,0x480,'Progression?','Candidate packed state'),
@@ -497,6 +500,9 @@ def main():
         (0x21c4,0x2200,'Padding?','CAW trailing bytes'),
         (0x2200,SIZE,'Padding?','Trailing region (unverified)')]:
         region(a,b,c,n)
+    for i in range(51):
+        a=0x3be+i*2
+        region(a,a+2,'Progression?',f'Progression table entry {i+1}/51')
     for i in range(10):
         a=0x2a0+i*28
         region(a,a+28,'Scores',f'Hall of Champions record {i+1}')
@@ -562,6 +568,15 @@ def main():
             p=0x2a0+((i-0x2a0)//28)*28
             name=bytes(data[p+4:p+26]).split(b"\0",1)[0].decode("ascii",errors="replace")
             decoded=f'{name}: score {int.from_bytes(data[p:p+4],"little"):,}; candidate wrestler ID {data[p+26]}, flags {data[p+27]:02X}'
+        elif 0x3b8<=i<0x428:
+            value=int.from_bytes(data[a:b],'little')
+            decoded=f'Unsigned value: {value:,}'
+            if a==0x3ba:decoded+=f'; set bits: {[k for k in range(16) if value&(1<<k)]}'
+        elif 0x478<=i<0x480:
+            p=0x478 if i<0x47c else 0x47c
+            value=int.from_bytes(data[p:p+4],'little')
+            decoded=f'Packed word: {value:08X}; nibbles (low to high): {[(value>>(4*k))&15 for k in range(8)]}'
+            if p==0x478:decoded+=f'; modulo-16 counter: {(value>>24)&15}'
         elif 0x504<=i<0x21c4:
             slot,rel=divmod(i-0x504,0x398)
             base,ident,other,attrs,points,ninth=caw_values(data,slot)
