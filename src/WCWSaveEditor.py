@@ -475,8 +475,98 @@ def main():
     horizontal=ttk.Scrollbar(hexframe,orient='horizontal',command=area.xview)
     area.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
     scroll.pack(side='right',fill='y');horizontal.pack(side='bottom',fill='x');area.pack(fill='both',expand=True)
+    palette_tags={
+        'Header':'#475569','Icon':'#7e22ce','CRC':'#b91c1c',
+        'Settings':'#854d0e','Unlocks':'#15803d','Scores':'#c2410c',
+        'Progression?':'#0f766e','Identity':'#1d4ed8','Appearance':'#be185d',
+        'Moveset':'#4338ca','Attributes':'#4d7c0f','Unknown':'#737373',
+        'Padding?':'#64748b'}
+    regions=[]
+    def region(a,b,category,name):
+        regions.append((a,b,category,name))
+    for a,b,c,n in [
+        (0,96,'Header','Save header'),(96,512,'Icon','Icon palette and frames'),
+        (512,514,'CRC','General CRC'),(514,528,'Settings','General settings / format'),
+        (640,648,'Unlocks','Wrestler flags'),(648,656,'Unlocks','Costume flags'),
+        (656,658,'Unlocks','Move flags (research)'),(658,659,'Unlocks','Arena flags'),
+        (0x3b8,0x428,'Progression?','Progression fields (provisional)'),
+        (0x428,0x42b,'Progression?','Candidate title holders'),
+        (0x42b,0x437,'Progression?','Candidate state fields'),
+        (0x478,0x480,'Progression?','Candidate packed state'),
+        (0x500,0x502,'CRC','CAW CRC'),(0x502,0x504,'Header','CAW format'),
+        (0x21c4,0x2200,'Padding?','CAW trailing bytes'),
+        (0x2200,SIZE,'Padding?','Trailing region (unverified)')]:
+        region(a,b,c,n)
+    for i in range(10):
+        a=0x2a0+i*28
+        region(a,a+28,'Scores',f'Hall of Champions record {i+1}')
+    for i in range(8):
+        a=0x504+i*0x398
+        for lo,hi,c,n in [(0,44,'Identity','Names'),(0x30,0x34,'Identity','ID / state / points'),
+                          (0x36,0x16c,'Moveset','Moveset'),(0x16c,0x171,'Attributes','Attributes'),
+                          (0x171,0x19b,'Appearance','Selectors'),(0x1a0,0x398,'Appearance','Parameter storage')]:
+            region(a+lo,a+hi,c,f'CAW {i+1}: {n}')
+    lookup=[None]*SIZE
+    for a,b,c,n in regions:
+        for i in range(a,b):lookup[i]=(a,b,c,n)
+    controls=ttk.Frame(root);controls.pack(fill='x',before=hexframe)
+    coloured=tk.BooleanVar(value=True)
+    detail=tk.StringVar(value='Hover over a byte for its offset and field')
+    ttk.Checkbutton(controls,text='Colour hex',variable=coloured,command=lambda:show() if data is not None else None).pack(side='left')
+    jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header']+[f'CAW {i+1}' for i in range(8)])
+    jump.pack(side='left',padx=5)
+    def go(event=None):
+        if data is not None and jump.current()>=0:
+            a=0 if jump.current()==0 else 0x504+(jump.current()-1)*0x398
+            area.see(f'{a//16+1}.0')
+    jump.bind('<<ComboboxSelected>>',go)
+    legend=ttk.Frame(root);legend.pack(fill='x',before=hexframe)
+    enabled={}
+    for j,(c,colour) in enumerate(palette_tags.items()):
+        enabled[c]=tk.BooleanVar(value=True)
+        tk.Checkbutton(legend,text=c,fg=colour,variable=enabled[c],command=lambda:show() if data is not None else None).grid(row=j//7,column=j%7,sticky='w')
+        area.tag_configure(c,foreground=colour)
+    area.tag_configure('changed',background='#fde68a',underline=True)
+    area.tag_configure('field_selection',background='#bfdbfe')
+    ttk.Label(root,textvariable=detail).pack(fill='x')
+    def positions(i):
+        line,col=divmod(i,16)
+        return [(f'{line+1}.{6+3*col}',f'{line+1}.{8+3*col}'),
+                (f'{line+1}.{55+col}',f'{line+1}.{56+col}')]
+    def at_event(event):
+        line,col=map(int,area.index(f'@{event.x},{event.y}').split('.'))
+        if 6<=col<53 and (col-6)%3<2:k=(col-6)//3
+        elif 55<=col<71:k=col-55
+        else:return None
+        i=(line-1)*16+k
+        return i if 0<=i<SIZE else None
+    def hover(event):
+        i=at_event(event)
+        if data is None or i is None:return
+        a,b,c,n=lookup[i] or (i,i+1,'Unknown','Unidentified byte')
+        detail.set(f'0x{i:04X}: {data[i]:02X} ({data[i]}) | {n} | 0x{a:04X}–0x{b-1:04X} ({b-a} bytes)')
+    def select_field(event):
+        i=at_event(event)
+        if data is None or i is None:return
+        a,b,_,_=lookup[i] or (i,i+1,'Unknown','Unknown')
+        area.tag_remove('field_selection','1.0','end')
+        for k in range(a,b):
+            for x,y in positions(k):area.tag_add('field_selection',x,y)
+        hover(event)
+    area.bind('<Motion>',hover)
+    area.bind('<Button-1>',select_field,add='+')
     def show():
-        area.config(state='normal');area.delete('1.0','end');area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(START,SIZE,16)));area.config(state='disabled')
+        view=area.yview()[0]
+        area.config(state='normal');area.delete('1.0','end')
+        area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(0,SIZE,16)))
+        for i in range(SIZE):
+            c=lookup[i][2] if lookup[i] else 'Unknown'
+            changed=baseline is not None and data[i]!=baseline[i]
+            if (coloured.get() and enabled[c].get()) or changed:
+                for x,y in positions(i):
+                    if coloured.get() and enabled[c].get():area.tag_add(c,x,y)
+                    if changed:area.tag_add('changed',x,y)
+        area.config(state='disabled');area.yview_moveto(view)
         fields['Game CRC16'].set('Valid' if all(old==new for _,old,new in checksums(data)) else 'Needs repair on export')
     frames=[];frame_index=0
     def animate():
