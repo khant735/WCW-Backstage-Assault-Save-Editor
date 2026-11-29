@@ -124,6 +124,7 @@ def appearance_rows(data,slot):
         offset=base+int(r['selector_destination'],16); param=base+int(r['parameter_destination'],16)
         if not (base<=offset<base+0x398 and base<=param<=param+4*n<=base+0x398): raise ValueError('Mapping outside record')
         v=data[offset]; label=groups.get(g,{}).get('label','Unidentified')
+        if g==39 and label.upper()=='BANGS': label='Fringe (Bangs)'
         choice='Special FF' if v==255 else choices.get((g,v),'Unmapped')
         result.append((g,label,offset,v,count,choice,param,tuple(bytes(data[param+4*i:param+4*i+4]).hex(' ').upper() for i in range(n))))
     return result
