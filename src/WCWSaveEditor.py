@@ -454,7 +454,7 @@ def roster_preview(parent):
     refresh()
 
 def main():
-    root=tk.Tk();root.title('WCW Save Research Editor v20');root.geometry('1100x650');data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v21');root.geometry('1100x650');data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -528,7 +528,11 @@ def main():
         area.tag_configure(c,foreground=colour)
     area.tag_configure('changed',background='#fde68a',underline=True)
     area.tag_configure('field_selection',background='#bfdbfe')
-    ttk.Label(root,textvariable=detail,wraplength=1050).pack(fill='x')
+    inspector=ttk.LabelFrame(root,text='Hex field inspector — hover over a byte',padding=(6,4))
+    inspector.pack(fill='x',before=hexframe)
+    detail_label=ttk.Label(inspector,textvariable=detail,wraplength=1050,justify='left')
+    detail_label.pack(fill='x')
+    inspector.bind('<Configure>',lambda event:detail_label.configure(wraplength=max(100,event.width-24)))
     def positions(i):
         line,col=divmod(i,16)
         return [(f'{line+1}.{6+3*col}',f'{line+1}.{8+3*col}'),
