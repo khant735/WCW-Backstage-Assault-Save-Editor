@@ -253,6 +253,75 @@ def load(path):
     raise ValueError('No WCW save found')
 def diff(a,b):
     return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+def model_preview(parent):
+    """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
+    import math
+    path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
+    if not path:return
+    vertices=[]; faces=[]
+    try:
+        with open(path,encoding="utf-8") as f:
+            for line in f:
+                p=line.split()
+                if not p:continue
+                if p[0]=="v":
+                    v=tuple(map(float,p[1:4]))
+                    if len(v)!=3 or not all(math.isfinite(x) for x in v):raise ValueError("Invalid vertex")
+                    vertices.append(v)
+                elif p[0]=="f":
+                    ids=[int(x.split("/")[0]) for x in p[1:]]
+                    if any(i==0 for i in ids):raise ValueError("Invalid OBJ index")
+                    ids=[i-1 if i>0 else len(vertices)+i for i in ids]
+                    if len(ids)>=3:faces.append(ids)
+        if not vertices or not faces or any(i<0 or i>=len(vertices) for face in faces for i in face):
+            raise ValueError("Missing geometry or invalid face indices")
+        if len(vertices)>100000 or len(faces)>30000:raise ValueError("Preview limit exceeded")
+        lo=[min(v[i] for v in vertices) for i in range(3)]
+        hi=[max(v[i] for v in vertices) for i in range(3)]
+        span=max(b-a for a,b in zip(lo,hi))
+        if not span:raise ValueError("Degenerate geometry")
+        vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
+    except (OSError,ValueError,IndexError) as e:
+        messagebox.showerror("Model preview",str(e),parent=parent);return
+    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");win.geometry("800x720")
+    tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
+    tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Geometry only").pack()
+    controls=tk.Frame(win);controls.pack()
+    canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
+    state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
+    wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
+    def draw(*args):
+        canvas.delete("all")
+        yaw,pitch,zoom,px,py=state
+        c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
+        scale=min(canvas.winfo_width(),canvas.winfo_height())*.85*zoom
+        cx=canvas.winfo_width()/2+px;cy=canvas.winfo_height()/2+py
+        points=[]
+        for x,y,z in vertices:
+            if flip.get():y=-y
+            x,z=x*c+z*s,-x*s+z*c
+            y,z=y*d-z*e,y*e+z*d
+            points.append((cx+x*scale,cy-y*scale,z))
+        for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
+            coords=[q for i in face for q in points[i][:2]]
+            canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
+    def start(event):last[:]=[event.x,event.y]
+    def drag(event,pan=False):
+        dx,dy=event.x-last[0],event.y-last[1];start(event)
+        if pan:state[3]+=dx;state[4]+=dy
+        else:state[0]+=dx*.01;state[1]+=dy*.01
+        draw()
+    def zoom(event):
+        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));draw()
+    def reset():
+        state[:]=[0.,0.,1.,0.,0.];draw()
+    tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
+    tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
+    tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
+    canvas.bind("<Configure>",draw);canvas.bind("<ButtonPress-1>",start)
+    canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
+    canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
+
 def main():
     root=tk.Tk();root.title('WCW Save Research Editor v20');root.geometry('1100x650');data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
@@ -435,6 +504,7 @@ def main():
             dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");dlg.geometry('1050x600');dlg.transient(win)
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             tk.Label(dlg,text='CRC16: '+ ' | '.join(f'{a:04X}: stored {old:04X}, calculated {new:04X}' for a,old,new in checksums(data))).pack()
+            tk.Button(dlg,text='Open local 3D model',command=lambda:model_preview(dlg)).pack()
             cols=('Group','Category','Save offset','Value','Count','Candidate item','Parameter offset','Raw parameters')
             frame=tk.Frame(dlg);frame.pack(fill='both',expand=True)
             tree=ttk.Treeview(frame,columns=cols,show='headings');scroll=ttk.Scrollbar(frame,orient='vertical',command=tree.yview);tree.configure(yscrollcommand=scroll.set)
@@ -638,7 +708,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('3D Preview',lambda:model_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
