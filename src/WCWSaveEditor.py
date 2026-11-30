@@ -391,6 +391,52 @@ def big_entries(data):
         entries[name]=(offset,size);p=q+1
     return entries
 
+def decode_psx_tim(data, palette=0):
+    import struct
+    if len(data)<8 or data[:4]!=b'\x10\0\0\0':raise ValueError('Not a TIM texture')
+    flags=struct.unpack_from('<I',data,4)[0];mode=flags&7;p=8
+    if mode not in (0,1,2,3):raise ValueError('Unsupported TIM pixel mode')
+    def block():
+        nonlocal p
+        if p+12>len(data):raise ValueError('Truncated TIM block')
+        size,x,y,w,h=struct.unpack_from('<I4H',data,p)
+        if size<12 or p+size>len(data) or not w or not h or w*h*2>size-12:
+            raise ValueError('Invalid TIM block dimensions')
+        raw=data[p+12:p+12+w*h*2];p+=size
+        return x,y,w,h,raw
+    def rgba(v):
+        return tuple(((v>>shift)&31)*255//31 for shift in (0,5,10))+(0 if v==0 else 255,)
+    colors=None;clut=None;palettes=0
+    if flags&8:
+        x,y,w,h,raw=block();clut=(x,y,w,h)
+        if mode in (0,1):
+            n=16 if mode==0 else 256
+            palettes=w*h//n
+            if not 0<=palette<palettes:raise ValueError('Invalid CLUT palette index')
+            colors=[rgba(v) for v in struct.unpack_from('<'+str(n)+'H',raw,palette*n*2)]
+    x,y,w,h,raw=block()
+    width=w*4 if mode==0 else w*2 if mode==1 else w if mode==2 else w*2//3
+    if not width or width*h>16777216:raise ValueError('TIM image too large')
+    if mode in (0,1) and colors is None:raise ValueError('Indexed TIM has no embedded CLUT')
+    pixels=[]
+    for row in range(h):
+        line=raw[row*w*2:(row+1)*w*2]
+        if mode==0:
+            pixels.extend(colors[i] for v in line for i in (v&15,v>>4))
+        elif mode==1:pixels.extend(colors[v] for v in line)
+        elif mode==2:pixels.extend(rgba(v[0]) for v in struct.iter_unpack('<H',line))
+        else:pixels.extend(tuple(line[i:i+3])+(255,) for i in range(0,width*3,3))
+    im=Image.new('RGBA',(width,h));im.putdata(pixels)
+    return im,dict(mode=mode,vram=(x,y,w,h),clut=clut,palettes=palettes,palette=palette)
+
+def decode_asset_image(data,palette=0):
+    import io
+    if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+    if data.startswith(b'\x10\0\0\0'):return decode_psx_tim(data,palette)
+    with Image.open(io.BytesIO(data)) as im:
+        if im.width*im.height>16777216:raise ValueError('Image too large')
+        return im.convert('RGBA'),{}
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
@@ -456,9 +502,10 @@ def game_assets(parent):
             import io
             data=sources[name]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
-            with Image.open(io.BytesIO(data)) as im:
-                im=im.convert('RGBA');im.thumbnail((640,640))
+            im,meta=decode_asset_image(data)
+            im.thumbnail((640,640))
             win=tk.Toplevel(dlg);win.title(name)
+            if meta:tk.Label(win,text=str(meta),wraplength=650).pack()
             photo=ImageTk.PhotoImage(im);label=tk.Label(win,image=photo);label.image=photo;label.pack()
         except Exception as e:messagebox.showerror('Image preview','Unsupported image or native texture requires decoding: '+str(e),parent=dlg)
     def portrait_catalogue():
@@ -470,10 +517,9 @@ def game_assets(parent):
             try:
                 data=reader()
                 if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
-                with Image.open(io.BytesIO(data)) as im:
-                    w,h=im.size
-                    if w*h>16777216:continue
-                    records.append((name,w,h,im.convert('RGBA')))
+                im,meta=decode_asset_image(data)
+                w,h=im.size
+                records.append((name,w,h,im))
             except Exception:continue
         lb=tk.Listbox(win,width=95,height=15);lb.pack(fill='both',expand=True)
         for name,w,h,im in records:
