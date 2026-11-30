@@ -1049,7 +1049,7 @@ def model_preview(parent, path=None):
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
     overrides={}
     native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
-    polygon_bindings={};polygon_pages={};polygon_uv={}
+    polygon_bindings={};polygon_pages={};polygon_uv={};polygon_colors={}
     use_native=tk.BooleanVar(value=True)
     def active_texture(mat,fi=None):
         if use_native.get() and fi in polygon_pages:return polygon_pages[fi]
@@ -1086,6 +1086,7 @@ def model_preview(parent, path=None):
                 if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
                 tex=active_texture(mat,fi) if textured.get() else None
                 rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
+                corner_colors=polygon_colors.get(fi)
                 angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
@@ -1114,10 +1115,13 @@ def model_preview(parent, path=None):
                                 ty=math.floor(sv*th)%th if wrap_uv.get() else max(0,min(th-1,math.floor(sv*th)))
                                 raw=tp[tx,ty]
                                 color=tuple(min(255,round(raw[k]*rgba[k]/255*brightness/100)) for k in range(3))+(round(raw[3]*rgba[3]/255),)
-                                if color[3]==0:continue
-                                if color[3]<255:
-                                    dst=pix[x,y]; opacity=color[3]/255
-                                    color=tuple(round(color[k]*opacity+dst[k]*(1-opacity)) for k in range(3))+(255,)
+                            if corner_colors:
+                                modulation=[sum(weight*corner_colors[k][ch] for weight,k in zip((u,v,t),corners)) for ch in range(4)]
+                                color=tuple(min(255,round(color[k]*modulation[k]/128)) for k in range(3))+(round(color[3]*modulation[3]/255),)
+                            if color[3]==0:continue
+                            if color[3]<255:
+                                dst=pix[x,y]; opacity=color[3]/255
+                                color=tuple(round(color[k]*opacity+dst[k]*(1-opacity)) for k in range(3))+(255,)
                             pix[x,y]=color;depth[idx]=z;pixel_faces[idx]=fi
             rendered=image
             photo=ImageTk.PhotoImage(image)
@@ -1182,6 +1186,37 @@ def model_preview(parent, path=None):
             draw()
         tk.Button(dlg,text="Restore original",command=restore).pack()
         tk.Label(dlg,text="Preview only; not native PS1 lighting or save data.").pack(padx=8,pady=8)
+    def edit_polygon_color(fi):
+        dlg=tk.Toplevel(win);dlg.title(f'Polygon {fi} colour modulation')
+        tk.Label(dlg,text='PS1-style RGB modulation: 128 = neutral; alpha 255 = opaque. Preview only.').pack()
+        fields=tk.Frame(dlg);fields.pack()
+        for j,n in enumerate(('Corner','Red','Green','Blue','Alpha')):tk.Label(fields,text=n).grid(row=0,column=j)
+        entries=[]
+        for i,c in enumerate(polygon_colors.get(fi,[(128,128,128,255)]*len(faces[fi]))):
+            tk.Label(fields,text=str(i)).grid(row=i+1,column=0)
+            row=[]
+            for j,v in enumerate(c):
+                var=tk.StringVar(value=str(v));row.append(var)
+                tk.Entry(fields,textvariable=var,width=7).grid(row=i+1,column=j+1)
+            entries.append(row)
+        status=tk.StringVar();tk.Label(dlg,textvariable=status).pack()
+        def apply():
+            try:
+                colors=[tuple(int(v.get(),0) for v in row) for row in entries]
+                if any(not 0<=v<=255 for c in colors for v in c):raise ValueError('Colour values must be 0..255')
+                polygon_colors[fi]=colors;draw();status.set('Applied to selected polygon')
+            except Exception as e:status.set(str(e))
+        def uniform():
+            for row in entries[1:]:
+                for v,src in zip(row,entries[0]):v.set(src.get())
+            apply()
+        def restore():
+            polygon_colors.pop(fi,None)
+            for row in entries:
+                for v,n in zip(row,(128,128,128,255)):v.set(str(n))
+            draw();status.set('Original colour restored')
+        for n,fn in [('Apply per-corner colours',apply),('Copy first corner to all',uniform),('Restore original',restore)]:
+            tk.Button(dlg,text=n,command=fn).pack()
     def edit_polygon_uv(fi):
         ti,mat=face_uv[fi]
         coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else (0.,0.) for i in ti])
@@ -1236,6 +1271,7 @@ def model_preview(parent, path=None):
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
         dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
         tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
+        tk.Button(dlg,text='Edit polygon colour',command=lambda:edit_polygon_color(fi)).pack()
         tk.Button(dlg,text='Edit polygon UV',command=lambda:edit_polygon_uv(fi)).pack()
         tk.Button(dlg,text='Override this polygon only',command=lambda:native_material(fi)).pack()
         tk.Label(dlg,text=f'Polygon binding: {polygon_bindings.get(fi)}').pack()
