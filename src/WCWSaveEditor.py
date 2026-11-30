@@ -396,19 +396,22 @@ def game_assets(parent):
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
-    sources={};active_disc=[];history=[]
+    sources={};active_disc=[];history=[];mounted={}
     def show(items):
         sources.clear();sources.update(items);listing.delete(0,'end')
         for name in sources:listing.insert('end',name)
         status.set(f'{len(sources)} archives found. Native model decoding is not yet connected.')
+    def root_view():
+        history.clear();show(dict(mounted))
+    def mount(items):
+        mounted.update(items);root_view()
     def open_disc():
-        history.clear()
         p=filedialog.askopenfilename(parent=dlg,filetypes=[('PS1 BIN/CUE','*.bin *.cue')])
         if not p:return
         try:
             disc=PSXDisc(p)
             active_disc[:]=[disc]
-            show({n:(lambda n=n:disc.read(n)) for n in disc.entries if n.endswith('.BIG')})
+            mount({f'{Path(p).name}/{n}':(lambda n=n,d=disc:d.read(n)) for n in disc.entries if n.endswith('.BIG')})
             matches=sum(disc.entries.get(n,(-1,0))[0]==lba for n,lba in KNOWN_ASSET_LBAS.items())
             status.set(f'{len(sources)} BIG archives; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
             if matches!=len(KNOWN_ASSET_LBAS):
@@ -435,13 +438,32 @@ def game_assets(parent):
             messagebox.showinfo('LBA verification','\n'.join(report),parent=dlg)
         except Exception as e:messagebox.showerror('LBA verification',str(e),parent=dlg)
     def open_dir():
-        history.clear();active_disc.clear()
         p=filedialog.askdirectory(parent=dlg)
-        if p:show({str(f.relative_to(p)):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
+        if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
     def open_big():
-        history.clear();active_disc.clear()
-        p=filedialog.askopenfilename(parent=dlg,filetypes=[('Game archive','*.big')])
-        if p:show({Path(p).name:Path(p).read_bytes})
+        paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Game archives','*.big')])
+        if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
+    def remove_mount():
+        if history:
+            messagebox.showinfo('Mounted archives','Return to mounted archives first.',parent=dlg);return
+        for i in listing.curselection():mounted.pop(listing.get(i),None)
+        root_view()
+    def preview_image():
+        selected=listing.curselection()
+        if not selected:return
+        name=listing.get(selected[0])
+        try:
+            import io
+            data=sources[name]()
+            if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+            with Image.open(io.BytesIO(data)) as im:
+                im=im.convert('RGBA');im.thumbnail((640,640))
+            win=tk.Toplevel(dlg);win.title(name)
+            photo=ImageTk.PhotoImage(im);label=tk.Label(win,image=photo);label.image=photo;label.pack()
+        except Exception as e:messagebox.showerror('Image preview','Unsupported image or native texture requires decoding: '+str(e),parent=dlg)
+    def add_images():
+        paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])
+        if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
     def browse_selected():
         selected=listing.curselection()
         if not selected:return
@@ -489,7 +511,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
