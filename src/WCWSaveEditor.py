@@ -272,6 +272,20 @@ def load(path):
 def diff(a,b):
     return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
 
+KNOWN_ASSET_LBAS = {
+    'CAW_DATA.BIG':134738, 'CAW_PSX.BIG':134801,
+    'COSTUMES.BIG':136008, 'DATA.BIG':138670,
+    'FE_MAIN.BIG':143844, 'FE_ONCE.BIG':144023,
+    'FE_PINUP.BIG':144195, 'FE_SEC.BIG':144913,
+    'FILESYS.BIG':145199, 'FLUFF.OVR':145200,
+    'FONTS.BIG':145396, 'GAME.OVR':145403,
+    'HUD.BIG':145600, 'LOADSCRN.BIG':145640,
+    'MOD3D.BIG':148761, 'N64VS.BIG':153727,
+    'POPUP.BIG':153746, 'SLUS_012.74':153752,
+    'ZSOUND.BIG':154275, 'ZZMUSIC.BIG':164760,
+    'ZZSPEECH.BIG':186785,
+}
+
 class PSXDisc:
     """Read-only raw 2352-byte PS1 data track."""
     def __init__(self, path):
@@ -347,6 +361,11 @@ def game_assets(parent):
             disc=PSXDisc(p)
             active_disc[:]=[disc]
             show({n:(lambda n=n:disc.read(n)) for n in disc.entries if n.endswith('.BIG')})
+            matches=sum(disc.entries.get(n,(-1,0))[0]==lba for n,lba in KNOWN_ASSET_LBAS.items())
+            status.set(f'{len(sources)} BIG archives; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
+            if matches!=len(KNOWN_ASSET_LBAS):
+                messagebox.showwarning('Disc layout','Disc differs from reference LBA table. Using detected directory extents, not fixed offsets.',parent=dlg)
+
         except Exception as e:messagebox.showerror('Disc reader',str(e),parent=dlg)
     def verify_filelist():
         p=filedialog.askopenfilename(parent=dlg,filetypes=[('LBA file list','*.txt')])
