@@ -591,6 +591,87 @@ def game_assets(parent):
             except Exception as e:info.set(str(e))
         tk.Button(win,text='Apply texture window',command=render).pack()
         render()
+    def layer_compositor():
+        win=tk.Toplevel(dlg);win.title('Texture layer compositor')
+        layers=[];current=[None]
+        lb=tk.Listbox(win,width=75,height=8);lb.pack(fill='x')
+        preview=tk.Label(win);preview.pack()
+        status2=tk.StringVar();tk.Label(win,textvariable=status2).pack()
+        fields=tk.Frame(win);fields.pack()
+        vals=[tk.StringVar(value=v) for v in ('0','0','0','0','100','alpha')]
+        for i,(name,var) in enumerate(zip(('X','Y','Palette','Rotation','Opacity %','Blend'),vals)):
+            tk.Label(fields,text=name).grid(row=i,column=0)
+            if i==5:tk.OptionMenu(fields,var,'alpha','half','add','subtract','quarter').grid(row=i,column=1)
+            else:tk.Entry(fields,textvariable=var,width=12).grid(row=i,column=1)
+        def render():
+            from PIL import ImageChops
+            canvas=Image.new('RGBA',(512,512))
+            for l in layers:
+                if not l['visible']:continue
+                im,_=decode_asset_image(l['data'],l['palette'])
+                im=im.rotate(-l['rotation'],expand=True)
+                im.putalpha(im.getchannel('A').point(lambda v:v*l['opacity']//100))
+                tile=Image.new('RGBA',canvas.size);tile.paste(im,(l['x'],l['y']))
+                mode=l['blend']
+                if mode=='alpha':canvas=Image.alpha_composite(canvas,tile)
+                else:
+                    b=canvas.convert('RGB');f=tile.convert('RGB')
+                    if mode=='half':mixed=Image.blend(b,f,.5)
+                    elif mode=='add':mixed=ImageChops.add(b,f)
+                    elif mode=='subtract':mixed=ImageChops.subtract(b,f)
+                    else:mixed=ImageChops.add(b,f.point(lambda v:v//4))
+                    mixed.putalpha(tile.getchannel('A'));canvas=Image.alpha_composite(canvas,mixed)
+            current[0]=canvas;photo=ImageTk.PhotoImage(canvas);preview.configure(image=photo);preview.image=photo
+        def redraw(index=None):
+            lb.delete(0,'end')
+            for l in layers:lb.insert('end',('Visible | ' if l['visible'] else 'Hidden | ')+l['name'])
+            if index is not None and 0<=index<len(layers):lb.selection_set(index)
+            try:render();status2.set('512 x 512 diagnostic canvas')
+            except Exception as e:current[0]=None;status2.set(str(e))
+        def add():
+            ids=listing.curselection()
+            if not ids:return
+            try:
+                name=listing.get(ids[0]);data=sources[name]();decode_asset_image(data)
+                layers.append(dict(name=name,data=data,x=0,y=0,palette=0,rotation=0,opacity=100,blend='alpha',visible=True));redraw(len(layers)-1)
+            except Exception as e:status2.set(str(e))
+        def selected():
+            ids=lb.curselection();return ids[0] if ids else None
+        def select(event=None):
+            i=selected()
+            if i is not None:
+                for v,k in zip(vals,('x','y','palette','rotation','opacity','blend')):v.set(str(layers[i][k]))
+        def apply():
+            i=selected()
+            if i is None:return
+            try:
+                x,y,p,r,o=(int(v.get(),0) for v in vals[:5])
+                if not 0<=o<=100 or not 0<=r<=360 or abs(x)>8192 or abs(y)>8192:raise ValueError('Invalid layer parameters')
+                decode_asset_image(layers[i]['data'],p)
+                layers[i].update(x=x,y=y,palette=p,rotation=r,opacity=o,blend=vals[5].get());redraw(i)
+            except Exception as e:status2.set(str(e))
+        def move(delta):
+            i=selected()
+            if i is not None and 0<=i+delta<len(layers):
+                layers[i],layers[i+delta]=layers[i+delta],layers[i];redraw(i+delta);select()
+        def toggle():
+            i=selected()
+            if i is not None:layers[i]['visible']=not layers[i]['visible'];redraw(i)
+        def remove():
+            i=selected()
+            if i is not None:layers.pop(i);redraw()
+        def export():
+            if current[0] is None:return
+            p=filedialog.asksaveasfilename(parent=win,defaultextension='.png')
+            if p:
+                try:
+                    with Path(p).open('xb') as f:current[0].save(f,format='PNG')
+                except Exception as e:status2.set(str(e))
+        lb.bind('<<ListboxSelect>>',select)
+        bar=tk.Frame(win);bar.pack()
+        for t,fn in [('Add selected asset',add),('Apply',apply),('Earlier',lambda:move(-1)),('Later',lambda:move(1)),('Hide/show',toggle),('Remove',remove),('Export PNG',export)]:
+            tk.Button(bar,text=t,command=fn).pack(side='left')
+        redraw()
     def blend_inspector():
         ids=listing.curselection()
         if not ids:return
@@ -808,7 +889,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
