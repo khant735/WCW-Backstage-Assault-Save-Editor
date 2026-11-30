@@ -1049,7 +1049,7 @@ def model_preview(parent, path=None):
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
     overrides={}
     native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
-    polygon_bindings={};polygon_pages={}
+    polygon_bindings={};polygon_pages={};polygon_uv={}
     use_native=tk.BooleanVar(value=True)
     def active_texture(mat,fi=None):
         if use_native.get() and fi in polygon_pages:return polygon_pages[fi]
@@ -1092,9 +1092,9 @@ def model_preview(parent, path=None):
                     a,b,c=[points[face[k]] for k in corners]
                     den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
                     if abs(den)<1e-8:continue
-                    valid=tex is not None and all(0<=ti[k]<len(uv) for k in corners)
+                    valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                     if valid:
-                        ta,tb,tc=[uv[ti[k]] for k in corners]
+                        ta,tb,tc=[polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]] for k in corners]
                         tw,th=tex.size;tp=tex.load()
                     for y in range(max(0,math.floor(min(a[1],b[1],c[1]))),min(h,math.ceil(max(a[1],b[1],c[1]))+1)):
                         for x in range(max(0,math.floor(min(a[0],b[0],c[0]))),min(w,math.ceil(max(a[0],b[0],c[0]))+1)):
@@ -1182,6 +1182,49 @@ def model_preview(parent, path=None):
             draw()
         tk.Button(dlg,text="Restore original",command=restore).pack()
         tk.Label(dlg,text="Preview only; not native PS1 lighting or save data.").pack(padx=8,pady=8)
+    def edit_polygon_uv(fi):
+        ti,mat=face_uv[fi]
+        coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else (0.,0.) for i in ti])
+        dlg=tk.Toplevel(win);dlg.title(f'Polygon {fi} UV coordinates')
+        tk.Label(dlg,text='Full-page PS1 pixel coordinates; U right, V down. Preview only.').pack()
+        fields=tk.Frame(dlg);fields.pack()
+        for j,n in enumerate(('Corner','U pixel','V pixel','Normalized OBJ UV')):tk.Label(fields,text=n).grid(row=0,column=j)
+        entries=[]
+        for j,(u,v) in enumerate(coords):
+            x=tk.StringVar(value=str(round(u*256,6)));y=tk.StringVar(value=str(round((1-v)*256,6)))
+            tk.Label(fields,text=str(j)).grid(row=j+1,column=0)
+            tk.Entry(fields,textvariable=x,width=12).grid(row=j+1,column=1)
+            tk.Entry(fields,textvariable=y,width=12).grid(row=j+1,column=2)
+            tk.Label(fields,text=f'{u:.6f}, {v:.6f}').grid(row=j+1,column=3)
+            entries.append((x,y))
+        status=tk.StringVar();tk.Label(dlg,textvariable=status).pack()
+        def read():
+            pts=[(float(x.get()),float(y.get())) for x,y in entries]
+            if any(not math.isfinite(v) or not -4096<=v<=4096 for pt in pts for v in pt):raise ValueError('Invalid UV coordinate')
+            return pts
+        def apply():
+            try:
+                polygon_uv[fi]=[(x/256,1-y/256) for x,y in read()]
+                draw();status.set('Polygon UV override applied')
+            except Exception as e:status.set(str(e))
+        def transform(kind):
+            try:
+                pts=read();cx=sum(x for x,y in pts)/len(pts);cy=sum(y for x,y in pts)/len(pts)
+                for (a,b),(x,y) in zip(entries,pts):
+                    if kind=='rotate':x,y=cx-(y-cy),cy+(x-cx)
+                    elif kind=='mirror U':x=2*cx-x
+                    elif kind=='mirror V':y=2*cy-y
+                    a.set(str(round(x,6)));b.set(str(round(y,6)))
+                apply()
+            except Exception as e:status.set(str(e))
+        def restore():
+            polygon_uv.pop(fi,None)
+            for (a,b),i in zip(entries,ti):
+                u,v=uv[i] if 0<=i<len(uv) else (0.,0.)
+                a.set(str(u*256));b.set(str((1-v)*256))
+            draw();status.set('Original UV restored')
+        for n,fn in [('Apply',apply),('Rotate 90 degrees',lambda:transform('rotate')),('Mirror U',lambda:transform('mirror U')),('Mirror V',lambda:transform('mirror V')),('Restore original',restore)]:
+            tk.Button(dlg,text=n,command=fn).pack()
     def inspect_pixel(event):
         if rendered is None:return
         w,h=rendered.size
@@ -1189,10 +1232,11 @@ def model_preview(parent, path=None):
         fi=pixel_faces[event.y*w+event.x]
         if fi<0:info.set("Background");return
         ti,mat=face_uv[fi]
-        coords=[uv[i] if 0<=i<len(uv) else None for i in ti]
+        coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else None for i in ti])
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
         dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
         tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
+        tk.Button(dlg,text='Edit polygon UV',command=lambda:edit_polygon_uv(fi)).pack()
         tk.Button(dlg,text='Override this polygon only',command=lambda:native_material(fi)).pack()
         tk.Label(dlg,text=f'Polygon binding: {polygon_bindings.get(fi)}').pack()
         tex=active_texture(mat,fi)
