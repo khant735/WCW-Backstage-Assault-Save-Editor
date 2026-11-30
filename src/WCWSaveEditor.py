@@ -276,7 +276,7 @@ def model_preview(parent, path=None):
     import math
     if path is None:path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
     if not path:return
-    vertices=[]; faces=[]; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]
+    vertices=[]; faces=[]; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]; material_paths={}
     try:
         with open(path,encoding="utf-8") as f:
             for line in f:
@@ -317,7 +317,11 @@ def model_preview(parent, path=None):
                     if not p:continue
                     if p[0]=="newmtl":name=" ".join(p[1:])
                     elif p[0]=="map_Kd" and name:
-                        with Image.open(local(" ".join(p[1:]))) as im:
+                        texture_path=local(" ".join(p[1:]))
+                        if name in material_paths and material_paths[name]!=texture_path:
+                            raise ValueError(f"Ambiguous material {name}: {material_paths[name]} vs {texture_path}")
+                        material_paths[name]=texture_path
+                        with Image.open(texture_path) as im:
                             materials[name]=im.convert("RGBA")
         if not vertices or not faces or any(i<0 or i>=len(vertices) for face in faces for i in face):
             raise ValueError("Missing geometry or invalid face indices")
@@ -337,10 +341,12 @@ def model_preview(parent, path=None):
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
+    isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
+    pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
     photo=None; rendered=None
     def draw(*args):
-        nonlocal photo, rendered
-        rendered=None
+        nonlocal photo, rendered, pixel_faces
+        rendered=None; pixel_faces=[]
         canvas.delete("all")
         yaw,pitch,zoom,px,py=state
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
@@ -357,9 +363,11 @@ def model_preview(parent, path=None):
             w,h=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
             image=Image.new("RGBA",(w,h),"#20252b")
             depth=[float("-inf")]*(w*h)
+            pixel_faces=[-1]*(w*h)
             pix=image.load()
-            for face,(ti,mat) in zip(faces,face_uv):
-                tex=materials.get(mat if palette.get()=="Original materials" else palette.get()) if textured.get() else None
+            for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
+                if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
+                tex=materials.get(mat) if textured.get() else None
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
                     a,b,c=[points[face[k]] for k in corners]
@@ -379,11 +387,12 @@ def model_preview(parent, path=None):
                             if z<=depth[idx]:continue
                             color=(133,151,168,255)
                             if valid:
-                                tx=max(0,min(tw-1,int((u*ta[0]+v*tb[0]+t*tc[0])*tw)))
-                                ty=max(0,min(th-1,int((1-u*ta[1]-v*tb[1]-t*tc[1])*th)))
+                                su=u*ta[0]+v*tb[0]+t*tc[0]; sv=1-u*ta[1]-v*tb[1]-t*tc[1]
+                                tx=math.floor(su*tw)%tw if wrap_uv.get() else max(0,min(tw-1,math.floor(su*tw)))
+                                ty=math.floor(sv*th)%th if wrap_uv.get() else max(0,min(th-1,math.floor(sv*th)))
                                 color=tp[tx,ty]
                                 if color[3]==0:continue
-                            pix[x,y]=color;depth[idx]=z
+                            pix[x,y]=color;depth[idx]=z;pixel_faces[idx]=fi
             rendered=image
             photo=ImageTk.PhotoImage(image)
             canvas.create_image(0,0,anchor="nw",image=photo)
@@ -391,6 +400,16 @@ def model_preview(parent, path=None):
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
+    def inspect_pixel(event):
+        if rendered is None:return
+        w,h=rendered.size
+        if not (0<=event.x<w and 0<=event.y<h):return
+        fi=pixel_faces[event.y*w+event.x]
+        if fi<0:info.set("Background");return
+        ti,mat=face_uv[fi]
+        coords=[uv[i] if 0<=i<len(uv) else None for i in ti]
+        info.set(f"Polygon {fi} | material {mat} | UV {coords}")
+        messagebox.showinfo("Polygon texture",f"Polygon: {fi}\nMaterial: {mat}\nTexture: {material_paths.get(mat)}\nUV: {coords}\nVertex indices: {faces[fi]}",parent=win)
     def export_png():
         if rendered is None:
             messagebox.showinfo("Export PNG","Select solid or textured mode first.",parent=win);return
@@ -411,12 +430,17 @@ def model_preview(parent, path=None):
     tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
     combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*materials],width=20)
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
+    diagnostics=tk.Frame(win);diagnostics.pack()
+    tk.Checkbutton(diagnostics,text="Isolate selected material",variable=isolate,command=draw).pack(side="left")
+    tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
+    tk.Label(win,textvariable=info,wraplength=760).pack()
     tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     canvas.bind("<Configure>",draw);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
+    canvas.bind("<Control-Button-1>",inspect_pixel)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
 
 def roster_preview(parent):
