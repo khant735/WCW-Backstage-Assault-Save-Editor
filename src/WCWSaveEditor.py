@@ -1190,6 +1190,63 @@ def model_preview(parent, path=None):
             draw()
         tk.Button(dlg,text="Restore original",command=restore).pack()
         tk.Label(dlg,text="Preview only; not native PS1 lighting or save data.").pack(padx=8,pady=8)
+    def appearance_metadata(load=False):
+        import json,hashlib,base64,struct
+        try:
+            digest=hashlib.sha256(Path(path).read_bytes()).hexdigest()
+            if not load:
+                target=filedialog.asksaveasfilename(parent=win,defaultextension='.json',initialfile=Path(path).stem+'.appearance.json')
+                if not target:return
+                assets={str(q.relative_to(folder)):hashlib.sha256(q.read_bytes()).hexdigest() for q in [*material_paths.values(),*[local(n) for n in libraries]]}
+                doc={'version':1,'model_sha256':digest,'assets':assets,'material_overrides':overrides,'group_lighting':group_lighting,'native_bindings':native_bindings,'polygon_bindings':polygon_bindings,'polygon_uv':polygon_uv,'polygon_colors':polygon_colors,'native_enabled':use_native.get(),'vram_le16':base64.b64encode(struct.pack('<524288H',*native_vram.words)).decode('ascii') if native_vram.uploads else None}
+                Path(target).write_text(json.dumps(doc,indent=2),encoding='utf-8')
+                return
+            target=filedialog.askopenfilename(parent=win,filetypes=[('Appearance metadata','*.json')])
+            if not target:return
+            if Path(target).stat().st_size>16000000:raise ValueError('Metadata too large')
+            doc=json.loads(Path(target).read_text(encoding='utf-8'))
+            if doc['version']!=1 or doc['model_sha256']!=digest:raise ValueError('Metadata does not match this model')
+            for name,h in doc['assets'].items():
+                if hashlib.sha256(local(name).read_bytes()).hexdigest()!=h:raise ValueError('Asset checksum mismatch: '+name)
+            def poly(name):
+                result={int(k):v for k,v in doc[name].items()}
+                if any(not 0<=k<len(faces) for k in result):raise ValueError('Invalid polygon index')
+                return result
+            def numbers(seq,n,lo,hi):
+                if len(seq)!=n or any(type(v) not in (int,float) or not math.isfinite(v) or not lo<=v<=hi for v in seq):raise ValueError('Invalid metadata values')
+                return tuple(seq)
+            pu=poly('polygon_uv');pc=poly('polygon_colors')
+            for k,v in pu.items():
+                if len(v)!=len(faces[k]):raise ValueError('UV corner count mismatch')
+                pu[k]=[numbers(q,2,-32,32) for q in v]
+            for k,v in pc.items():
+                if len(v)!=len(faces[k]):raise ValueError('Colour corner count mismatch')
+                pc[k]=[numbers(q,4,0,255) for q in v]
+            gl={k:numbers(v,4,0,200) for k,v in doc['group_lighting'].items()}
+            if any(k not in face_groups for k in gl):raise ValueError('Unknown body group')
+            mo={}
+            names={m for _,m in face_uv if m is not None}
+            for k,(rgba,rot,mu,mv,bright) in doc['material_overrides'].items():
+                if k not in names or type(mu)!=bool or type(mv)!=bool:raise ValueError('Invalid material override')
+                mo[k]=(numbers(rgba,4,0,255),numbers([rot],1,0,360)[0],mu,mv,numbers([bright],1,0,200)[0])
+            nb=doc['native_bindings'];pb=poly('polygon_bindings')
+            if any(k not in names for k in nb):raise ValueError('Unknown native material')
+            for mapping in (nb,pb):
+                for k,(tp,cl,w) in mapping.items():
+                    if type(tp)!=int or type(cl)!=int or not 0<=tp<=65535 or not 0<=cl<=32767 or len(w)!=4 or any(type(v)!=int or not 0<=v<=31 for v in w):raise ValueError('Invalid native binding')
+            candidate=PSXTextureVRAM()
+            if doc['vram_le16']:
+                raw=base64.b64decode(doc['vram_le16'],validate=True)
+                if len(raw)!=1048576:raise ValueError('Invalid VRAM size')
+                candidate.upload(0,0,1024,512,struct.unpack('<524288H',raw))
+            elif nb or pb:raise ValueError('Native bindings require VRAM')
+            np={k:candidate.page(*v) for k,v in nb.items()}
+            pp={k:candidate.page(*v) for k,v in pb.items()}
+            native_vram.words=candidate.words;native_vram.uploads=candidate.uploads
+            for dest,src in ((overrides,mo),(group_lighting,gl),(native_bindings,nb),(polygon_bindings,pb),(polygon_uv,pu),(polygon_colors,pc),(native_pages,np),(polygon_pages,pp)):
+                dest.clear();dest.update(src)
+            use_native.set(bool(doc['native_enabled']));textured.set(True);draw()
+        except Exception as e:messagebox.showerror('Appearance metadata',str(e),parent=win)
     def body_lighting(initial=None):
         dlg=tk.Toplevel(win);dlg.title('Body group lighting')
         groups=list(dict.fromkeys(face_groups))
@@ -1358,6 +1415,8 @@ def model_preview(parent, path=None):
     tk.Button(diagnostics,text="Material controls",command=edit_material).pack(side="left")
     tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
     nativebar=tk.Frame(win);nativebar.pack()
+    tk.Button(nativebar,text="Save appearance",command=appearance_metadata).pack(side="left")
+    tk.Button(nativebar,text="Load appearance",command=lambda:appearance_metadata(True)).pack(side="left")
     tk.Button(nativebar,text="Body lighting",command=body_lighting).pack(side="left")
     tk.Button(nativebar,text="Native VRAM material",command=native_material).pack(side="left")
     tk.Checkbutton(nativebar,text="Use native bindings",variable=use_native,command=draw).pack(side="left")
