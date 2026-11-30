@@ -437,6 +437,27 @@ def decode_asset_image(data,palette=0):
         if im.width*im.height>16777216:raise ValueError('Image too large')
         return im.convert('RGBA'),{}
 
+def decode_raw_texture(data,width,height,stride,offset,mode,palette_offset=0):
+    import struct
+    if not 1<=width<=2048 or not 1<=height<=2048:raise ValueError('Invalid dimensions')
+    rowbytes=(width+1)//2 if mode==4 else width if mode==8 else width*2
+    if mode not in (4,8,16) or stride<rowbytes or offset<0 or offset+(height-1)*stride+rowbytes>len(data):
+        raise ValueError('Pixel layout outside source bounds')
+    def color(v):
+        return tuple(((v>>k)&31)*255//31 for k in (0,5,10))+(0 if v==0 else 255,)
+    colors=[]
+    if mode!=16:
+        n=1<<mode
+        if palette_offset<0 or palette_offset+n*2>len(data):raise ValueError('Palette outside source bounds')
+        colors=[color(v[0]) for v in struct.iter_unpack('<H',data[palette_offset:palette_offset+n*2])]
+    pixels=[]
+    for y in range(height):
+        row=data[offset+y*stride:offset+y*stride+rowbytes]
+        if mode==4:pixels.extend([colors[i] for v in row for i in (v&15,v>>4)][:width])
+        elif mode==8:pixels.extend(colors[v] for v in row)
+        else:pixels.extend(color(v[0]) for v in struct.iter_unpack('<H',row))
+    im=Image.new('RGBA',(width,height));im.putdata(pixels);return im
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
@@ -494,6 +515,44 @@ def game_assets(parent):
             messagebox.showinfo('Mounted archives','Return to mounted archives first.',parent=dlg);return
         for i in listing.curselection():mounted.pop(listing.get(i),None)
         root_view()
+    def raw_layout():
+        ids=listing.curselection()
+        if not ids:return
+        name=listing.get(ids[0])
+        try:
+            data=sources[name]()
+            if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+        except Exception as e:messagebox.showerror('Raw texture',str(e),parent=dlg);return
+        win=tk.Toplevel(dlg);win.title('Raw texture layout: '+name)
+        tk.Label(win,text=f'{len(data):,} source bytes; offsets and stride are in bytes').pack()
+        fields=tk.Frame(win);fields.pack()
+        defaults=[('Width',64),('Height',64),('Row stride',128),('Pixel offset',0),('Bits per pixel',16),('Palette offset',0)]
+        values=[]
+        for i,(label,value) in enumerate(defaults):
+            tk.Label(fields,text=label).grid(row=i,column=0,sticky='w')
+            v=tk.StringVar(value=str(value));values.append(v)
+            tk.Entry(fields,textvariable=v,width=15).grid(row=i,column=1)
+        preview=tk.Label(win);preview.pack()
+        info=tk.StringVar();tk.Label(win,textvariable=info,wraplength=600).pack()
+        current=[None]
+        def render():
+            try:
+                im=decode_raw_texture(data,*(int(v.get(),0) for v in values))
+                current[0]=im;view=im.copy();view.thumbnail((512,512))
+                photo=ImageTk.PhotoImage(view);preview.configure(image=photo);preview.image=photo
+                info.set(f'{im.width} x {im.height} decoded; preview only')
+            except Exception as e:
+                current[0]=None;preview.configure(image='');preview.image=None;info.set(str(e))
+        def export():
+            if current[0] is None:return
+            p=filedialog.asksaveasfilename(parent=win,defaultextension='.png',filetypes=[('PNG','*.png')])
+            if p:
+                try:
+                    with Path(p).open('xb') as f:current[0].save(f,format='PNG')
+                except Exception as e:info.set(str(e))
+        tk.Button(win,text='Decode layout',command=render).pack()
+        tk.Button(win,text='Export PNG',command=export).pack()
+        render()
     def preview_image():
         selected=listing.curselection()
         if not selected:return
@@ -623,7 +682,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
