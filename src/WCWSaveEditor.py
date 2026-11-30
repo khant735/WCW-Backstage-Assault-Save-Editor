@@ -286,6 +286,32 @@ KNOWN_ASSET_LBAS = {
     'ZZSPEECH.BIG':186785,
 }
 
+def decode_refpack(b):
+    # Recovered from WCW_CAW_RefPack_Stage74.zip/refpack.py.
+    if b[:2]!=b'\x10\xfb': raise ValueError('unsupported header')
+    size=int.from_bytes(b[2:5],'big'); p=5; out=bytearray()
+    def take(n):
+        nonlocal p
+        if p+n>len(b): raise ValueError('truncated')
+        v=b[p:p+n];p+=n;return v
+    while True:
+        c=take(1)[0]; length=dist=0
+        if c<0x80:
+            d=take(1)[0]; lit=c&3; length=((c&0x1c)>>2)+3; dist=((c&0x60)<<3)+d+1
+        elif c<0xc0:
+            d,e=take(2);lit=d>>6;length=(c&63)+4;dist=((d&63)<<8)+e+1
+        elif c<0xe0:
+            d,e,f=take(3);lit=c&3;length=((c&12)<<6)+f+5;dist=((c&16)<<12)+(d<<8)+e+1
+        elif c<0xfc: lit=((c&31)<<2)+4
+        else:
+            out.extend(take(c&3));break
+        out.extend(take(lit))
+        if length and dist>len(out): raise ValueError('invalid backreference')
+        for _ in range(length): out.append(out[-dist])
+        if len(out)>size: raise ValueError('output overflow')
+    if len(out)!=size: raise ValueError(f'size {len(out)} != {size}')
+    return bytes(out),p
+
 class PSXDisc:
     """Read-only raw 2352-byte PS1 data track."""
     def __init__(self, path):
@@ -392,6 +418,17 @@ def game_assets(parent):
     def open_big():
         p=filedialog.askopenfilename(parent=dlg,filetypes=[('Game archive','*.big')])
         if p:show({Path(p).name:Path(p).read_bytes})
+    def decode_selected():
+        selected=listing.curselection()
+        if not selected:return
+        name=listing.get(selected[0])
+        try:
+            data,consumed=decode_refpack(sources[name]())
+            p=filedialog.asksaveasfilename(parent=dlg,initialfile=Path(name).name+'.decoded')
+            if not p:return
+            with Path(p).open('xb') as f:f.write(data)
+            status.set(f'RefPack decoded {consumed:,} stored bytes to {len(data):,} bytes')
+        except Exception as e:messagebox.showerror('RefPack decode',str(e),parent=dlg)
     def export():
         selected=listing.curselection()
         if not selected:return
@@ -405,7 +442,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
