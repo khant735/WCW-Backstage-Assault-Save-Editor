@@ -1049,11 +1049,14 @@ def model_preview(parent, path=None):
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
     overrides={}
     native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
+    polygon_bindings={};polygon_pages={}
     use_native=tk.BooleanVar(value=True)
-    def active_texture(mat):
+    def active_texture(mat,fi=None):
+        if use_native.get() and fi in polygon_pages:return polygon_pages[fi]
         return native_pages.get(mat,materials.get(mat)) if use_native.get() else materials.get(mat)
     def rebuild_native():
-        native_pages.clear()
+        native_pages.clear();polygon_pages.clear()
+        for fi,(tp,cl,window) in polygon_bindings.items():polygon_pages[fi]=native_vram.page(tp,cl,window)
         for mat,(tp,cl,window) in native_bindings.items():native_pages[mat]=native_vram.page(tp,cl,window)
 
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
@@ -1081,7 +1084,7 @@ def model_preview(parent, path=None):
             pix=image.load()
             for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
                 if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
-                tex=active_texture(mat) if textured.get() else None
+                tex=active_texture(mat,fi) if textured.get() else None
                 rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
                 for j in range(1,len(face)-1):
@@ -1123,14 +1126,17 @@ def model_preview(parent, path=None):
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
-    def native_material():
-        mat=palette.get()
-        if mat=='Original materials':
+    def native_material(fi=None):
+        mat=palette.get() if fi is None else face_uv[fi][1]
+        bindings=native_bindings if fi is None else polygon_bindings
+        pages=native_pages if fi is None else polygon_pages
+        key=mat if fi is None else fi
+        if fi is None and mat=='Original materials':
             messagebox.showinfo('Native material','Select a named material first.',parent=win);return
-        dlg=tk.Toplevel(win);dlg.title('Native VRAM material: '+mat)
+        dlg=tk.Toplevel(win);dlg.title('Native VRAM material: '+str(mat) if fi is None else f'Native VRAM polygon {fi}')
         status=tk.StringVar(value='Upload TIM files in game order; UVs must be normalized to a full page.')
         tk.Label(dlg,textvariable=status,wraplength=550).pack()
-        tp,cl,window=native_bindings.get(mat,(0,0,(0,0,0,0)))
+        tp,cl,window=bindings.get(key,native_bindings.get(mat,(0,0,(0,0,0,0))))
         values=[]
         for name,value in zip(('TPAGE','CLUT','Mask X','Mask Y','Offset X','Offset Y'),(tp,cl,*window)):
             tk.Label(dlg,text=name).pack()
@@ -1147,11 +1153,11 @@ def model_preview(parent, path=None):
                 if not 0<=t<=65535 or not 0<=c<=32767:raise ValueError('Invalid TPAGE or CLUT')
                 if not native_vram.uploads:raise ValueError('Upload native textures first')
                 page=native_vram.page(t,c,tuple(w))
-                native_bindings[mat]=(t,c,tuple(w));native_pages[mat]=page
-                use_native.set(True);textured.set(True);draw();status.set('Native page assigned to '+mat)
+                bindings[key]=(t,c,tuple(w));pages[key]=page
+                use_native.set(True);textured.set(True);draw();status.set('Native page assigned to '+str(key))
             except Exception as e:status.set(str(e))
         def restore():
-            native_bindings.pop(mat,None);native_pages.pop(mat,None);draw();status.set('Original material restored')
+            bindings.pop(key,None);pages.pop(key,None);draw();status.set('Original material restored')
         tk.Button(dlg,text='Upload TIM files',command=upload).pack()
         tk.Button(dlg,text='Apply native binding',command=apply).pack()
         tk.Button(dlg,text='Restore original material',command=restore).pack()
@@ -1187,7 +1193,9 @@ def model_preview(parent, path=None):
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
         dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
         tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
-        tex=active_texture(mat)
+        tk.Button(dlg,text='Override this polygon only',command=lambda:native_material(fi)).pack()
+        tk.Label(dlg,text=f'Polygon binding: {polygon_bindings.get(fi)}').pack()
+        tex=active_texture(mat,fi)
         if tex is None:
             tk.Label(dlg,text="No diffuse texture assigned to this polygon").pack()
             return
