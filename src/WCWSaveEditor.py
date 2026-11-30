@@ -342,6 +342,7 @@ def model_preview(parent, path=None):
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
+    overrides={}
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
     photo=None; rendered=None
     def draw(*args):
@@ -368,6 +369,8 @@ def model_preview(parent, path=None):
             for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
                 if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
                 tex=materials.get(mat) if textured.get() else None
+                rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
+                angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
                     a,b,c=[points[face[k]] for k in corners]
@@ -388,10 +391,17 @@ def model_preview(parent, path=None):
                             color=(133,151,168,255)
                             if valid:
                                 su=u*ta[0]+v*tb[0]+t*tc[0]; sv=1-u*ta[1]-v*tb[1]-t*tc[1]
+                                if mirror_u:su=1-su
+                                if mirror_v:sv=1-sv
+                                su,sv=.5+(su-.5)*rc-(sv-.5)*rs,.5+(su-.5)*rs+(sv-.5)*rc
                                 tx=math.floor(su*tw)%tw if wrap_uv.get() else max(0,min(tw-1,math.floor(su*tw)))
                                 ty=math.floor(sv*th)%th if wrap_uv.get() else max(0,min(th-1,math.floor(sv*th)))
-                                color=tp[tx,ty]
+                                raw=tp[tx,ty]
+                                color=tuple(min(255,round(raw[k]*rgba[k]/255*brightness/100)) for k in range(3))+(round(raw[3]*rgba[3]/255),)
                                 if color[3]==0:continue
+                                if color[3]<255:
+                                    dst=pix[x,y]; opacity=color[3]/255
+                                    color=tuple(round(color[k]*opacity+dst[k]*(1-opacity)) for k in range(3))+(255,)
                             pix[x,y]=color;depth[idx]=z;pixel_faces[idx]=fi
             rendered=image
             photo=ImageTk.PhotoImage(image)
@@ -400,6 +410,27 @@ def model_preview(parent, path=None):
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
+    def edit_material():
+        mat=palette.get()
+        if mat not in materials:
+            messagebox.showinfo("Material controls","Select a named material first.",parent=win);return
+        dlg=tk.Toplevel(win);dlg.title(f"Preview material: {mat}")
+        rgba,rot,mu,mv,bright=overrides.get(mat,((255,255,255,255),0,False,False,100))
+        values=[tk.IntVar(value=v) for v in (*rgba,rot,bright)]
+        flips=[tk.BooleanVar(value=v) for v in (mu,mv)]
+        def apply():
+            overrides[mat]=(tuple(v.get() for v in values[:4]),values[4].get(),flips[0].get(),flips[1].get(),values[5].get());draw()
+        for label,var,limit in zip(("Red","Green","Blue","Alpha","UV rotation","Brightness %"),values,(255,255,255,255,360,200)):
+            tk.Scale(dlg,label=label,variable=var,from_=0,to=limit,orient="horizontal",length=320).pack(fill="x")
+        for label,var in zip(("Mirror U","Mirror V"),flips):tk.Checkbutton(dlg,text=label,variable=var).pack(anchor="w")
+        tk.Button(dlg,text="Apply to preview",command=apply).pack()
+        def restore():
+            overrides.pop(mat,None)
+            for var,v in zip(values,(255,255,255,255,0,100)):var.set(v)
+            for var in flips:var.set(False)
+            draw()
+        tk.Button(dlg,text="Restore original",command=restore).pack()
+        tk.Label(dlg,text="Preview only; not native PS1 lighting or save data.").pack(padx=8,pady=8)
     def inspect_pixel(event):
         if rendered is None:return
         w,h=rendered.size
@@ -466,6 +497,7 @@ def model_preview(parent, path=None):
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
     diagnostics=tk.Frame(win);diagnostics.pack()
     tk.Checkbutton(diagnostics,text="Isolate selected material",variable=isolate,command=draw).pack(side="left")
+    tk.Button(diagnostics,text="Material controls",command=edit_material).pack(side="left")
     tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
     tk.Label(win,textvariable=info,wraplength=760).pack()
     tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
