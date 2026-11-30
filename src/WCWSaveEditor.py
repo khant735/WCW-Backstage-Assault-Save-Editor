@@ -470,6 +470,42 @@ def psx_window_preview(im,mx,my,ox,oy):
             if u<im.width and v<im.height:dst[x,y]=src[u,v]
     return out
 
+def psx_stp_words(data,palette=0):
+    import struct
+    im,meta=decode_psx_tim(data,palette)
+    mode=meta['mode'];p=8;colors=None
+    if mode not in (0,1,2):raise ValueError('STP requires RGB555')
+    if meta['clut']:
+        size=struct.unpack_from('<I',data,p)[0]
+        if mode in (0,1):
+            n=16 if mode==0 else 256
+            colors=struct.unpack_from('<'+str(n)+'H',data,p+12+palette*n*2)
+        p+=size
+    x,y,w,h=meta['vram']
+    raw=data[p+12:p+12+w*h*2]
+    if mode==0:words=[colors[i] for b in raw for i in (b&15,b>>4)]
+    elif mode==1:words=[colors[b] for b in raw]
+    else:words=[v[0] for v in struct.iter_unpack('<H',raw)]
+    return im.size,words
+
+def psx_blend_preview(size,words,background,mode,overlay=False):
+    pixels=[]
+    for word in words:
+        f=tuple((word>>k)&31 for k in (0,5,10))
+        b=tuple(v*31//255 for v in background)
+        if overlay:
+            c=(255,0,255) if word&32768 else (0,0,0) if not word else tuple(v*255//31 for v in f)
+        else:
+            if not word:q=b
+            elif not word&32768:q=f
+            elif mode==0:q=tuple(x//2+y//2 for x,y in zip(b,f))
+            elif mode==1:q=tuple(min(31,x+y) for x,y in zip(b,f))
+            elif mode==2:q=tuple(max(0,x-y) for x,y in zip(b,f))
+            else:q=tuple(min(31,x+y//4) for x,y in zip(b,f))
+            c=tuple(v*255//31 for v in q)
+        pixels.append(c)
+    im=Image.new('RGB',size);im.putdata(pixels);return im
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
@@ -555,6 +591,36 @@ def game_assets(parent):
             except Exception as e:info.set(str(e))
         tk.Button(win,text='Apply texture window',command=render).pack()
         render()
+    def blend_inspector():
+        ids=listing.curselection()
+        if not ids:return
+        try:
+            data=sources[listing.get(ids[0])]()
+            if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+            original,meta=decode_psx_tim(data)
+            win=tk.Toplevel(dlg);win.title('PS1 STP and blending preview')
+            palette=tk.IntVar(value=0);mode=tk.IntVar(value=0);overlay=tk.BooleanVar(value=True)
+            bg=tk.StringVar(value='128,128,128')
+            label=tk.Label(win);label.pack()
+            info=tk.StringVar();tk.Label(win,textvariable=info).pack()
+            def render(*args):
+                try:
+                    rgb=tuple(int(v) for v in bg.get().split(','))
+                    if len(rgb)!=3 or any(not 0<=v<=255 for v in rgb):raise ValueError('Background requires three RGB bytes')
+                    size,words=psx_stp_words(data,palette.get())
+                    im=psx_blend_preview(size,words,rgb,mode.get(),overlay.get())
+                    im.thumbnail((512,512),Image.Resampling.NEAREST)
+                    photo=ImageTk.PhotoImage(im);label.configure(image=photo);label.image=photo
+                    info.set(f'STP texels: {sum(bool(v&32768) for v in words)} / {len(words)}')
+                except Exception as e:info.set(str(e))
+            tk.Label(win,text='CLUT palette').pack()
+            tk.Spinbox(win,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,state='readonly',command=render).pack()
+            for i,t in enumerate(('Half background + half foreground','Add','Subtract','Add quarter foreground')):
+                tk.Radiobutton(win,text=t,variable=mode,value=i,command=render).pack(anchor='w')
+            tk.Checkbutton(win,text='STP overlay (magenta)',variable=overlay,command=render).pack()
+            tk.Label(win,text='Background RGB').pack();tk.Entry(win,textvariable=bg).pack()
+            tk.Button(win,text='Refresh',command=render).pack();render()
+        except Exception as e:messagebox.showerror('Blend preview',str(e),parent=dlg)
     def stp_inspector():
         ids=listing.curselection()
         if not ids:return
@@ -742,7 +808,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
