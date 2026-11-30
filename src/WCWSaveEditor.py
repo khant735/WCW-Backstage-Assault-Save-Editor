@@ -1048,6 +1048,14 @@ def model_preview(parent, path=None):
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
     overrides={}
+    native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
+    use_native=tk.BooleanVar(value=True)
+    def active_texture(mat):
+        return native_pages.get(mat,materials.get(mat)) if use_native.get() else materials.get(mat)
+    def rebuild_native():
+        native_pages.clear()
+        for mat,(tp,cl,window) in native_bindings.items():native_pages[mat]=native_vram.page(tp,cl,window)
+
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
     photo=None; rendered=None
     def draw(*args):
@@ -1073,7 +1081,7 @@ def model_preview(parent, path=None):
             pix=image.load()
             for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
                 if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
-                tex=materials.get(mat) if textured.get() else None
+                tex=active_texture(mat) if textured.get() else None
                 rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
                 for j in range(1,len(face)-1):
@@ -1115,6 +1123,38 @@ def model_preview(parent, path=None):
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
+    def native_material():
+        mat=palette.get()
+        if mat=='Original materials':
+            messagebox.showinfo('Native material','Select a named material first.',parent=win);return
+        dlg=tk.Toplevel(win);dlg.title('Native VRAM material: '+mat)
+        status=tk.StringVar(value='Upload TIM files in game order; UVs must be normalized to a full page.')
+        tk.Label(dlg,textvariable=status,wraplength=550).pack()
+        tp,cl,window=native_bindings.get(mat,(0,0,(0,0,0,0)))
+        values=[]
+        for name,value in zip(('TPAGE','CLUT','Mask X','Mask Y','Offset X','Offset Y'),(tp,cl,*window)):
+            tk.Label(dlg,text=name).pack()
+            v=tk.StringVar(value=hex(value));values.append(v);tk.Entry(dlg,textvariable=v).pack()
+        def upload():
+            paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('TIM textures','*.tim'),('All files','*.*')])
+            try:
+                for p in paths:native_vram.load_tim(Path(p).read_bytes())
+                rebuild_native();draw();status.set(f'{len(native_vram.uploads)} VRAM rectangles loaded')
+            except Exception as e:status.set(str(e))
+        def apply():
+            try:
+                t,c,*w=[int(v.get(),0) for v in values]
+                if not 0<=t<=65535 or not 0<=c<=32767:raise ValueError('Invalid TPAGE or CLUT')
+                if not native_vram.uploads:raise ValueError('Upload native textures first')
+                page=native_vram.page(t,c,tuple(w))
+                native_bindings[mat]=(t,c,tuple(w));native_pages[mat]=page
+                use_native.set(True);textured.set(True);draw();status.set('Native page assigned to '+mat)
+            except Exception as e:status.set(str(e))
+        def restore():
+            native_bindings.pop(mat,None);native_pages.pop(mat,None);draw();status.set('Original material restored')
+        tk.Button(dlg,text='Upload TIM files',command=upload).pack()
+        tk.Button(dlg,text='Apply native binding',command=apply).pack()
+        tk.Button(dlg,text='Restore original material',command=restore).pack()
     def edit_material():
         mat=palette.get()
         if mat not in materials:
@@ -1146,8 +1186,8 @@ def model_preview(parent, path=None):
         coords=[uv[i] if 0<=i<len(uv) else None for i in ti]
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
         dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
-        tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
-        tex=materials.get(mat)
+        tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
+        tex=active_texture(mat)
         if tex is None:
             tk.Label(dlg,text="No diffuse texture assigned to this polygon").pack()
             return
@@ -1198,12 +1238,15 @@ def model_preview(parent, path=None):
     def reset():
         state[:]=[0.,0.,1.,0.,0.];draw()
     tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
-    combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*materials],width=20)
+    combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*dict.fromkeys([*materials,*[m for _,m in face_uv if m is not None]])],width=20)
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
     diagnostics=tk.Frame(win);diagnostics.pack()
     tk.Checkbutton(diagnostics,text="Isolate selected material",variable=isolate,command=draw).pack(side="left")
     tk.Button(diagnostics,text="Material controls",command=edit_material).pack(side="left")
     tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
+    nativebar=tk.Frame(win);nativebar.pack()
+    tk.Button(nativebar,text="Native VRAM material",command=native_material).pack(side="left")
+    tk.Checkbutton(nativebar,text="Use native bindings",variable=use_native,command=draw).pack(side="left")
     tk.Label(win,textvariable=info,wraplength=760).pack()
     tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
