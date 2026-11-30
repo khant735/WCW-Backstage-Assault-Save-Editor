@@ -271,6 +271,105 @@ def load(path):
     raise ValueError('No WCW save found')
 def diff(a,b):
     return [(f'0x{i:04X}',f'{x:02X}',f'{y:02X}',f'{x^y:08b}') for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+
+class PSXDisc:
+    """Read-only raw 2352-byte PS1 data track."""
+    def __init__(self, path):
+        import re
+        path=Path(path)
+        self.start=0
+        if path.suffix.lower()=='.cue':
+            current=None; mode=None; found=False
+            for line in path.read_text(encoding='utf-8-sig',errors='replace').splitlines():
+                m=re.match(r'\s*FILE\s+(?:"([^"]+)"|(\S+))\s+BINARY',line,re.I)
+                if m:current=path.parent/(m.group(1) or m.group(2))
+                m=re.match(r'\s*TRACK\s+\d+\s+(\S+)',line,re.I)
+                if m:mode=m.group(1).upper()
+                m=re.match(r'\s*INDEX\s+01\s+(\d+):(\d+):(\d+)',line,re.I)
+                if m and current and mode in ('MODE1/2352','MODE2/2352'):
+                    self.start=(int(m[1])*60+int(m[2]))*75+int(m[3])
+                    path=current;found=True;break
+            if not found:raise ValueError('No supported raw data track in CUE')
+        if path.suffix.lower()!='.bin':raise ValueError('Select a BIN or CUE file')
+        self.path=path
+        self.sectors=path.stat().st_size//2352-self.start
+        with path.open('rb') as f:
+            p=self.sector(f,16)
+            if p[:7]!=b'\x01CD001\x01':raise ValueError('PS1 primary volume descriptor not found')
+            self.entries={}
+            self.walk(f,p[156:190],'',set())
+        if not any(n.rsplit('/',1)[-1]=='SLUS_012.74' for n in self.entries):
+            raise ValueError('WCW Backstage Assault US executable not found')
+    def sector(self,f,lba):
+        if not 0<=lba<self.sectors:raise ValueError('Sector outside image')
+        f.seek((self.start+lba)*2352);b=f.read(2352)
+        if len(b)!=2352 or b[:12]!=b'\x00'+b'\xff'*10+b'\x00':raise ValueError('Invalid raw sector')
+        if b[15]==1:return b[16:2064]
+        if b[15]==2 and not b[18]&32:return b[24:2072]
+        raise ValueError('Unsupported data sector')
+    def extent(self,f,lba,size):
+        if size<0 or lba+(size+2047)//2048>self.sectors:raise ValueError('Invalid extent')
+        return b''.join(self.sector(f,lba+i) for i in range((size+2047)//2048))[:size]
+    def walk(self,f,record,prefix,seen):
+        lba=int.from_bytes(record[2:6],'little');size=int.from_bytes(record[10:14],'little')
+        if lba in seen:return
+        seen.add(lba)
+        if size>16*1024*1024:raise ValueError('Directory too large')
+        data=self.extent(f,lba,size);i=0
+        while i<len(data):
+            length=data[i]
+            if not length:i=(i//2048+1)*2048;continue
+            rec=data[i:i+length];i+=length
+            if len(rec)<34 or rec[32]+33>len(rec):raise ValueError('Invalid directory record')
+            name=rec[33:33+rec[32]]
+            if name in (b'\x00',b'\x01'):continue
+            name=name.decode('ascii',errors='replace').split(';')[0].upper()
+            full=prefix+name
+            if rec[25]&2:self.walk(f,rec,full+'/',seen)
+            elif not rec[25]&128:self.entries[full]=(int.from_bytes(rec[2:6],'little'),int.from_bytes(rec[10:14],'little'))
+    def read(self,name):
+        with self.path.open('rb') as f:return self.extent(f,*self.entries[name])
+
+def game_assets(parent):
+    dlg=tk.Toplevel(parent);dlg.title('Original game assets')
+    status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
+    tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
+    listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
+    sources={}
+    def show(items):
+        sources.clear();sources.update(items);listing.delete(0,'end')
+        for name in sources:listing.insert('end',name)
+        status.set(f'{len(sources)} archives found. Native model decoding is not yet connected.')
+    def open_disc():
+        p=filedialog.askopenfilename(parent=dlg,filetypes=[('PS1 BIN/CUE','*.bin *.cue')])
+        if not p:return
+        try:
+            disc=PSXDisc(p)
+            show({n:(lambda n=n:disc.read(n)) for n in disc.entries if n.endswith('.BIG')})
+        except Exception as e:messagebox.showerror('Disc reader',str(e),parent=dlg)
+    def open_dir():
+        p=filedialog.askdirectory(parent=dlg)
+        if p:show({str(f.relative_to(p)):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
+    def open_big():
+        p=filedialog.askopenfilename(parent=dlg,filetypes=[('Game archive','*.big')])
+        if p:show({Path(p).name:Path(p).read_bytes})
+    def export():
+        selected=listing.curselection()
+        if not selected:return
+        name=listing.get(selected[0])
+        p=filedialog.asksaveasfilename(parent=dlg,initialfile=Path(name).name,defaultextension='.BIG')
+        if not p:return
+        try:
+            target=Path(p)
+            if target.exists():raise ValueError('Choose a new filename; existing files are protected')
+            data=sources[name]()
+            with target.open('xb') as f:f.write(data)
+            status.set(f'Exported {len(data):,} bytes from {name}')
+        except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
+    for label,fn in [('Open BIN/CUE',open_disc),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export)]:
+        tk.Button(dlg,text=label,command=fn).pack(side='left')
+
+
 def model_preview(parent, path=None):
     """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
     import math
@@ -1141,7 +1240,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
