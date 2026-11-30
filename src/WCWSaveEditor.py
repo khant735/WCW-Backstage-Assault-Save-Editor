@@ -506,6 +506,54 @@ def psx_blend_preview(size,words,background,mode,overlay=False):
         pixels.append(c)
     im=Image.new('RGB',size);im.putdata(pixels);return im
 
+class PSXTextureVRAM:
+    def __init__(self):
+        from array import array
+        self.words=array('H',[0])*(1024*512)
+        self.uploads=[]
+    def upload(self,x,y,w,h,words):
+        if not (0<=x<1024 and 0<=y<512 and w>0 and h>0 and x+w<=1024 and y+h<=512 and len(words)==w*h):
+            raise ValueError('VRAM upload outside bounds')
+        from array import array
+        for j in range(h):
+            p=(y+j)*1024+x
+            self.words[p:p+w]=array('H',words[j*w:(j+1)*w])
+        self.uploads.append((x,y,w,h))
+    def load_tim(self,data):
+        import struct
+        if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+        decode_psx_tim(data)
+        flags=struct.unpack_from('<I',data,4)[0];p=8;blocks=[]
+        for _ in range(2 if flags&8 else 1):
+            size,x,y,w,h=struct.unpack_from('<I4H',data,p)
+            if x+w>1024 or y+h>512:raise ValueError('TIM rectangle outside VRAM')
+            words=struct.unpack_from('<'+str(w*h)+'H',data,p+12)
+            blocks.append((x,y,w,h,words));p+=size
+        for block in blocks:self.upload(*block)
+    def sample(self,tpage,clut,u,v,window=(0,0,0,0)):
+        u,v=psx_texture_window(u,v,*window)
+        x=(tpage&15)*64;y=((tpage>>4)&1)*256+v
+        depth=(tpage>>7)&3
+        if depth==3:raise ValueError('Reserved texture page depth')
+        divisor=(4,2,1)[depth]
+        word=self.words[y*1024+((x+u//divisor)&1023)]
+        if depth==2:return word
+        bits=4 if depth==0 else 8
+        index=(word>>((u%divisor)*bits))&((1<<bits)-1)
+        cx=(clut&63)*16;cy=(clut>>6)&511
+        return self.words[cy*1024+((cx+index)&1023)]
+    def page(self,tpage,clut,window=(0,0,0,0)):
+        pixels=[]
+        for y in range(256):
+            for x in range(256):
+                v=self.sample(tpage,clut,x,y,window)
+                pixels.append(tuple(((v>>k)&31)*255//31 for k in (0,5,10))+(0 if v==0 else 255,))
+        im=Image.new('RGBA',(256,256));im.putdata(pixels);return im
+    def overview(self):
+        im=Image.new('RGB',(1024,512))
+        im.putdata([tuple(((v>>k)&31)*255//31 for k in (0,5,10)) for v in self.words])
+        return im
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
@@ -591,6 +639,41 @@ def game_assets(parent):
             except Exception as e:info.set(str(e))
         tk.Button(win,text='Apply texture window',command=render).pack()
         render()
+    def vram_inspector():
+        vram=PSXTextureVRAM()
+        win=tk.Toplevel(dlg);win.title('Native PS1 texture VRAM')
+        status=tk.StringVar(value='Select TIM assets in Game Assets and upload in order.')
+        tk.Label(win,textvariable=status,wraplength=800).pack()
+        image=tk.Label(win);image.pack()
+        fields=tk.Frame(win);fields.pack()
+        values=[]
+        for i,n in enumerate(('TPAGE','CLUT','Mask X','Mask Y','Offset X','Offset Y')):
+            tk.Label(fields,text=n).grid(row=i//3*2,column=i%3)
+            v=tk.StringVar(value='0');values.append(v)
+            tk.Entry(fields,textvariable=v,width=12).grid(row=i//3*2+1,column=i%3)
+        def show(im):
+            im.thumbnail((800,512),Image.Resampling.NEAREST)
+            photo=ImageTk.PhotoImage(im);image.configure(image=photo);image.image=photo
+        def upload():
+            ids=listing.curselection()
+            if not ids:return
+            try:
+                for i in ids:vram.load_tim(sources[listing.get(i)]())
+                show(vram.overview());status.set(f'{len(vram.uploads)} uploaded rectangles; later uploads overwrite earlier words')
+            except Exception as e:status.set(str(e))
+        def page():
+            try:
+                t,c,*w=[int(v.get(),0) for v in values]
+                if not 0<=t<=65535 or not 0<=c<=32767:raise ValueError('Invalid TPAGE or CLUT')
+                show(vram.page(t,c,tuple(w)).resize((512,512),Image.Resampling.NEAREST))
+                status.set(f'TPAGE {t:#06x}, CLUT {c:#06x}')
+            except Exception as e:status.set(str(e))
+        def clear():
+            vram.__init__();show(vram.overview());status.set('VRAM cleared')
+        bar=tk.Frame(win);bar.pack()
+        for n,fn in [('Upload selected TIM',upload),('VRAM overview',lambda:show(vram.overview())),('Sample page',page),('Clear',clear)]:
+            tk.Button(bar,text=n,command=fn).pack(side='left')
+        show(vram.overview())
     def layer_compositor():
         win=tk.Toplevel(dlg);win.title('Texture layer compositor')
         layers=[];current=[None]
@@ -889,7 +972,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
