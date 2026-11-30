@@ -461,6 +461,32 @@ def game_assets(parent):
             win=tk.Toplevel(dlg);win.title(name)
             photo=ImageTk.PhotoImage(im);label=tk.Label(win,image=photo);label.image=photo;label.pack()
         except Exception as e:messagebox.showerror('Image preview','Unsupported image or native texture requires decoding: '+str(e),parent=dlg)
+    def portrait_catalogue():
+        import io
+        win=tk.Toplevel(dlg);win.title('Portrait candidates')
+        records=[]
+        for name,reader in {**mounted,**sources}.items():
+            if Path(name).suffix.lower() not in ('.png','.bmp','.jpg','.jpeg','.tim'):continue
+            try:
+                data=reader()
+                if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+                with Image.open(io.BytesIO(data)) as im:
+                    w,h=im.size
+                    if w*h>16777216:continue
+                    records.append((name,w,h,im.convert('RGBA')))
+            except Exception:continue
+        lb=tk.Listbox(win,width=95,height=15);lb.pack(fill='both',expand=True)
+        for name,w,h,im in records:
+            lb.insert('end',f'{w} x {h} | {name}')
+        label=tk.Label(win);label.pack()
+        def select(event=None):
+            ids=lb.curselection()
+            if not ids:return
+            name,w,h,im=records[ids[0]]
+            copy=im.copy();copy.thumbnail((512,512))
+            photo=ImageTk.PhotoImage(copy);label.configure(image=photo);label.image=photo
+        lb.bind('<<ListboxSelect>>',select)
+        tk.Label(win,text='Candidates only: portrait type and wrestler ID not verified.').pack()
     def add_images():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
@@ -511,7 +537,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
