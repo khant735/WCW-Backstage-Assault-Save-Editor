@@ -370,17 +370,39 @@ class PSXDisc:
     def read(self,name):
         with self.path.open('rb') as f:return self.extent(f,*self.entries[name])
 
+def big_entries(data):
+    # Standard EA BIGF/BIG4 layout; reject unverified variants.
+    if data[:4] not in (b'BIGF',b'BIG4') or len(data)<16:
+        raise ValueError('Unsupported BIG signature: '+data[:16].hex(' '))
+    count=int.from_bytes(data[8:12],'big')
+    end=int.from_bytes(data[12:16],'big')
+    if not 16<=end<=len(data) or count>(end-16)//9:
+        raise ValueError('Invalid BIG directory bounds')
+    entries={};p=16
+    for i in range(count):
+        if p+9>end:raise ValueError('Truncated BIG directory')
+        offset=int.from_bytes(data[p:p+4],'big')
+        size=int.from_bytes(data[p+4:p+8],'big')
+        q=data.find(b'\0',p+8,end)
+        if q<0:raise ValueError('Unterminated BIG entry')
+        name=data[p+8:q].decode('ascii')
+        if not name or name in entries or offset<end or offset+size>len(data):
+            raise ValueError('Invalid or duplicate BIG entry: '+name)
+        entries[name]=(offset,size);p=q+1
+    return entries
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
-    sources={};active_disc=[]
+    sources={};active_disc=[];history=[]
     def show(items):
         sources.clear();sources.update(items);listing.delete(0,'end')
         for name in sources:listing.insert('end',name)
         status.set(f'{len(sources)} archives found. Native model decoding is not yet connected.')
     def open_disc():
+        history.clear()
         p=filedialog.askopenfilename(parent=dlg,filetypes=[('PS1 BIN/CUE','*.bin *.cue')])
         if not p:return
         try:
@@ -413,11 +435,36 @@ def game_assets(parent):
             messagebox.showinfo('LBA verification','\n'.join(report),parent=dlg)
         except Exception as e:messagebox.showerror('LBA verification',str(e),parent=dlg)
     def open_dir():
+        history.clear();active_disc.clear()
         p=filedialog.askdirectory(parent=dlg)
         if p:show({str(f.relative_to(p)):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
     def open_big():
+        history.clear();active_disc.clear()
         p=filedialog.askopenfilename(parent=dlg,filetypes=[('Game archive','*.big')])
         if p:show({Path(p).name:Path(p).read_bytes})
+    def browse_selected():
+        selected=listing.curselection()
+        if not selected:return
+        name=listing.get(selected[0])
+        try:
+            data=sources[name]()
+            if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+            entries=big_entries(data)
+            history.append((dict(sources),status.get()))
+            show({n:(lambda o=o,z=z,d=data:d[o:o+z]) for n,(o,z) in entries.items()})
+            status.set(f'{name}: {len(entries)} entries; stored bytes preserved')
+        except Exception as e:messagebox.showerror('BIG browser',str(e),parent=dlg)
+    def back():
+        if history:
+            items,label=history.pop();show(items);status.set(label)
+    def inspect_entry():
+        selected=listing.curselection()
+        if not selected:return
+        name=listing.get(selected[0])
+        try:
+            data=sources[name]()
+            messagebox.showinfo('Entry information',f'{name}\nStored size: {len(data):,} bytes\nHeader: {data[:32].hex(" ")}\nRefPack: {data.startswith(bytes.fromhex("10fb"))}',parent=dlg)
+        except Exception as e:messagebox.showerror('Entry information',str(e),parent=dlg)
     def decode_selected():
         selected=listing.curselection()
         if not selected:return
@@ -433,7 +480,7 @@ def game_assets(parent):
         selected=listing.curselection()
         if not selected:return
         name=listing.get(selected[0])
-        p=filedialog.asksaveasfilename(parent=dlg,initialfile=Path(name).name,defaultextension='.BIG')
+        p=filedialog.asksaveasfilename(parent=dlg,initialfile=Path(name).name,defaultextension=Path(name).suffix)
         if not p:return
         try:
             target=Path(p)
@@ -442,7 +489,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
