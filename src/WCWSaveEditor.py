@@ -981,7 +981,7 @@ def model_preview(parent, path=None):
     import math
     if path is None:path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
     if not path:return
-    vertices=[]; faces=[]; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]; material_paths={}
+    vertices=[]; faces=[]; face_groups=[]; group='Ungrouped'; uv=[]; materials={}; face_uv=[]; active=None; libraries=[]; material_paths={}
     try:
         with open(path,encoding="utf-8") as f:
             for line in f:
@@ -995,6 +995,7 @@ def model_preview(parent, path=None):
                     t=tuple(map(float,p[1:3]))
                     if len(t)!=2 or not all(math.isfinite(x) for x in t):raise ValueError("Invalid UV")
                     uv.append(t)
+                elif p[0] in ("g","o"):group=" ".join(p[1:]) or "Ungrouped"
                 elif p[0]=="mtllib":libraries.append(" ".join(p[1:]))
                 elif p[0]=="usemtl":active=" ".join(p[1:])
                 elif p[0]=="f":
@@ -1002,7 +1003,7 @@ def model_preview(parent, path=None):
                     if any(i==0 for i in ids):raise ValueError("Invalid OBJ index")
                     ids=[i-1 if i>0 else len(vertices)+i for i in ids]
                     if len(ids)>=3:
-                        faces.append(ids)
+                        faces.append(ids);face_groups.append(group)
                         ti=[]
                         for token in p[1:]:
                             fields=token.split("/")
@@ -1047,7 +1048,7 @@ def model_preview(parent, path=None):
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
-    overrides={}
+    overrides={};group_lighting={}
     native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
     polygon_bindings={};polygon_pages={};polygon_uv={};polygon_colors={}
     use_native=tk.BooleanVar(value=True)
@@ -1087,6 +1088,7 @@ def model_preview(parent, path=None):
                 tex=active_texture(mat,fi) if textured.get() else None
                 rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 corner_colors=polygon_colors.get(fi)
+                light=group_lighting.get(face_groups[fi],(100,100,100,100))
                 angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
@@ -1118,6 +1120,8 @@ def model_preview(parent, path=None):
                             if corner_colors:
                                 modulation=[sum(weight*corner_colors[k][ch] for weight,k in zip((u,v,t),corners)) for ch in range(4)]
                                 color=tuple(min(255,round(color[k]*modulation[k]/128)) for k in range(3))+(round(color[3]*modulation[3]/255),)
+                            if light!=(100,100,100,100):
+                                color=tuple(min(255,round(color[k]*light[k]*light[3]/10000)) for k in range(3))+(color[3],)
                             if color[3]==0:continue
                             if color[3]<255:
                                 dst=pix[x,y]; opacity=color[3]/255
@@ -1186,6 +1190,25 @@ def model_preview(parent, path=None):
             draw()
         tk.Button(dlg,text="Restore original",command=restore).pack()
         tk.Label(dlg,text="Preview only; not native PS1 lighting or save data.").pack(padx=8,pady=8)
+    def body_lighting(initial=None):
+        dlg=tk.Toplevel(win);dlg.title('Body group lighting')
+        groups=list(dict.fromkeys(face_groups))
+        selected=tk.StringVar(value=initial if initial in groups else groups[0])
+        combo=ttk.Combobox(dlg,textvariable=selected,values=groups,state='readonly');combo.pack()
+        vals=[tk.IntVar(value=100) for _ in range(4)]
+        def load(*args):
+            for v,n in zip(vals,group_lighting.get(selected.get(),(100,100,100,100))):v.set(n)
+        combo.bind('<<ComboboxSelected>>',load)
+        for name,var in zip(('Red %','Green %','Blue %','Brightness %'),vals):
+            tk.Scale(dlg,label=name,variable=var,from_=0,to=200,orient='horizontal',length=320).pack()
+        def apply():
+            group_lighting[selected.get()]=tuple(v.get() for v in vals);draw()
+        def restore():
+            group_lighting.pop(selected.get(),None);load();draw()
+        tk.Button(dlg,text='Apply group lighting',command=apply).pack()
+        tk.Button(dlg,text='Restore group',command=restore).pack()
+        tk.Label(dlg,text='Uses OBJ group/object names, not verified native body-part IDs.').pack()
+        load()
     def edit_polygon_color(fi):
         dlg=tk.Toplevel(win);dlg.title(f'Polygon {fi} colour modulation')
         tk.Label(dlg,text='PS1-style RGB modulation: 128 = neutral; alpha 255 = opaque. Preview only.').pack()
@@ -1271,6 +1294,8 @@ def model_preview(parent, path=None):
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
         dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
         tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
+        tk.Button(dlg,text='Body group lighting',command=lambda:body_lighting(face_groups[fi])).pack()
+        tk.Label(dlg,text='Body group: '+face_groups[fi]).pack()
         tk.Button(dlg,text='Edit polygon colour',command=lambda:edit_polygon_color(fi)).pack()
         tk.Button(dlg,text='Edit polygon UV',command=lambda:edit_polygon_uv(fi)).pack()
         tk.Button(dlg,text='Override this polygon only',command=lambda:native_material(fi)).pack()
@@ -1333,6 +1358,7 @@ def model_preview(parent, path=None):
     tk.Button(diagnostics,text="Material controls",command=edit_material).pack(side="left")
     tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
     nativebar=tk.Frame(win);nativebar.pack()
+    tk.Button(nativebar,text="Body lighting",command=body_lighting).pack(side="left")
     tk.Button(nativebar,text="Native VRAM material",command=native_material).pack(side="left")
     tk.Checkbutton(nativebar,text="Use native bindings",variable=use_native,command=draw).pack(side="left")
     tk.Label(win,textvariable=info,wraplength=760).pack()
