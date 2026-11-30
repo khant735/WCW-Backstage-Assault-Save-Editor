@@ -458,6 +458,18 @@ def decode_raw_texture(data,width,height,stride,offset,mode,palette_offset=0):
         else:pixels.extend(color(v[0]) for v in struct.iter_unpack('<H',row))
     im=Image.new('RGBA',(width,height));im.putdata(pixels);return im
 
+def psx_texture_window(u,v,mx,my,ox,oy):
+    if any(not 0<=n<=31 for n in (mx,my,ox,oy)):raise ValueError('Window fields must be 0..31')
+    return ((u&255)&~(mx*8))|((ox&mx)*8), ((v&255)&~(my*8))|((oy&my)*8)
+
+def psx_window_preview(im,mx,my,ox,oy):
+    out=Image.new('RGBA',(256,256));src=im.load();dst=out.load()
+    for y in range(256):
+        for x in range(256):
+            u,v=psx_texture_window(x,y,mx,my,ox,oy)
+            if u<im.width and v<im.height:dst[x,y]=src[u,v]
+    return out
+
 def game_assets(parent):
     dlg=tk.Toplevel(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
@@ -515,6 +527,54 @@ def game_assets(parent):
             messagebox.showinfo('Mounted archives','Return to mounted archives first.',parent=dlg);return
         for i in listing.curselection():mounted.pop(listing.get(i),None)
         root_view()
+    def window_inspector():
+        ids=listing.curselection()
+        if not ids:return
+        name=listing.get(ids[0])
+        try:im,meta=decode_asset_image(sources[name]())
+        except Exception as e:messagebox.showerror('Texture window',str(e),parent=dlg);return
+        win=tk.Toplevel(dlg);win.title('PS1 texture window: '+name)
+        tk.Label(win,text='Source image treated as page origin (0,0); missing texels remain transparent.').pack()
+        fields=tk.Frame(win);fields.pack()
+        values=[]
+        for i,label in enumerate(('Mask X','Mask Y','Offset X','Offset Y','Page crop X','Page crop Y')):
+            tk.Label(fields,text=label).grid(row=i,column=0)
+            v=tk.StringVar(value='0');values.append(v)
+            tk.Entry(fields,textvariable=v,width=10).grid(row=i,column=1)
+        label=tk.Label(win);label.pack()
+        info=tk.StringVar();tk.Label(win,textvariable=info).pack()
+        def render():
+            try:
+                mx,my,ox,oy,x,y=(int(v.get(),0) for v in values)
+                if not 0<=x<im.width or not 0<=y<im.height:raise ValueError('Crop origin outside image')
+                page=im.crop((x,y,min(x+256,im.width),min(y+256,im.height)))
+                result=psx_window_preview(page,mx,my,ox,oy)
+                photo=ImageTk.PhotoImage(result.resize((512,512),Image.Resampling.NEAREST))
+                label.configure(image=photo);label.image=photo
+                info.set(f'GP0 E2: {0xe2000000|mx|(my<<5)|(ox<<10)|(oy<<15):08X}')
+            except Exception as e:info.set(str(e))
+        tk.Button(win,text='Apply texture window',command=render).pack()
+        render()
+    def stp_inspector():
+        ids=listing.curselection()
+        if not ids:return
+        try:
+            import struct
+            data=sources[listing.get(ids[0])]()
+            if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+            im,meta=decode_psx_tim(data)
+            mode=meta['mode']
+            if mode not in (0,1,2):raise ValueError('STP applies to RGB555 words, not 24-bit pixels')
+            p=8
+            if meta['clut']:
+                size=struct.unpack_from('<I',data,p)[0]
+                words=data[p+12:p+size];p+=size
+                kind='CLUT words'
+            else:
+                size=struct.unpack_from('<I',data,p)[0];words=data[p+12:p+size];kind='pixel words'
+            vals=[v[0] for v in struct.iter_unpack('<H',words)]
+            messagebox.showinfo('STP inspection',f'{kind}: {len(vals)}\\nSTP set: {sum(bool(v&0x8000) for v in vals)}\\nZero words: {vals.count(0)}\\nSTP is not an ordinary alpha channel.',parent=dlg)
+        except Exception as e:messagebox.showerror('STP inspection',str(e),parent=dlg)
     def raw_layout():
         ids=listing.curselection()
         if not ids:return
@@ -682,7 +742,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
