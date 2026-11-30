@@ -409,7 +409,41 @@ def model_preview(parent, path=None):
         ti,mat=face_uv[fi]
         coords=[uv[i] if 0<=i<len(uv) else None for i in ti]
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
-        messagebox.showinfo("Polygon texture",f"Polygon: {fi}\nMaterial: {mat}\nTexture: {material_paths.get(mat)}\nUV: {coords}\nVertex indices: {faces[fi]}",parent=win)
+        dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
+        tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
+        tex=materials.get(mat)
+        if tex is None:
+            tk.Label(dlg,text="No diffuse texture assigned to this polygon").pack()
+            return
+        tw,th=tex.size
+        factor=min(512/tw,512/th)
+        dw,dh=max(1,round(tw*factor)),max(1,round(th*factor))
+        preview=Image.new("RGBA",(dw,dh),"#cccccc")
+        from PIL import ImageDraw
+        checker=ImageDraw.Draw(preview)
+        for yy in range(0,dh,12):
+            for xx in range(0,dw,12):
+                if (xx//12+yy//12)%2:checker.rectangle((xx,yy,min(xx+11,dw-1),min(yy+11,dh-1)),fill="#888888")
+        preview.alpha_composite(tex.resize((dw,dh),Image.Resampling.NEAREST))
+        overlay=tk.Canvas(dlg,width=dw,height=dh,highlightthickness=0)
+        overlay.pack()
+        overlay.photo=ImageTk.PhotoImage(preview)
+        overlay.create_image(0,0,anchor="nw",image=overlay.photo)
+        if all(p is not None for p in coords):
+            xy=[(u*dw,(1-v)*dh) for u,v in coords]
+            for j,(x,y) in enumerate(xy):
+                nx,ny=xy[(j+1)%len(xy)]
+                overlay.create_line(x,y,nx,ny,fill="#ffdf00",width=2)
+                overlay.create_oval(x-3,y-3,x+3,y+3,fill="#ffdf00")
+                overlay.create_text(x+8,y+8,text=str(j),fill="#ffdf00")
+        tk.Label(dlg,text=f"Texture size: {tw} x {th} | UV outline (unwrapped) | Checkerboard shows transparency").pack(pady=4)
+        report="\n".join(f"Corner {j}: UV {p}" + (f" | texel ({p[0]*tw:.2f}, {(1-p[1])*th:.2f})" if p is not None else "") for j,p in enumerate(coords))
+        tk.Label(dlg,text=report,justify="left").pack(padx=8,pady=4)
+        def copy_report():
+            dlg.clipboard_clear()
+            dlg.clipboard_append(f"Model: {path}\nPolygon: {fi}\nMaterial: {mat}\nTexture: {material_paths.get(mat)}\nSize: {tw} x {th}\nVertices: {faces[fi]}\n{report}")
+        tk.Button(dlg,text="Copy diagnostic report",command=copy_report).pack(pady=8)
+
     def export_png():
         if rendered is None:
             messagebox.showinfo("Export PNG","Select solid or textured mode first.",parent=win);return
