@@ -335,7 +335,7 @@ def game_assets(parent):
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
-    sources={}
+    sources={};active_disc=[]
     def show(items):
         sources.clear();sources.update(items);listing.delete(0,'end')
         for name in sources:listing.insert('end',name)
@@ -345,8 +345,28 @@ def game_assets(parent):
         if not p:return
         try:
             disc=PSXDisc(p)
+            active_disc[:]=[disc]
             show({n:(lambda n=n:disc.read(n)) for n in disc.entries if n.endswith('.BIG')})
         except Exception as e:messagebox.showerror('Disc reader',str(e),parent=dlg)
+    def verify_filelist():
+        p=filedialog.askopenfilename(parent=dlg,filetypes=[('LBA file list','*.txt')])
+        if not p:return
+        if not active_disc:
+            messagebox.showinfo('LBA verification','Open BIN/CUE first.',parent=dlg);return
+        try:
+            expected={}
+            for line in Path(p).read_text(encoding='utf-8-sig').splitlines():
+                fields=line.split(',',3)
+                if len(fields)!=4:continue
+                name=fields[3].strip().removeprefix('>:\\').replace('\\','/').upper()
+                if name.endswith('.BIG') or name=='SLUS_012.74':expected[name]=int(fields[0].strip())
+            if not expected:raise ValueError('No archive or executable LBA entries found')
+            disc=active_disc[0];report=[]
+            for name,lba in expected.items():
+                actual=disc.entries.get(name)
+                report.append(f'{name}: expected {lba}, detected {actual[0] if actual else "missing"} — {"MATCH" if actual and actual[0]==lba else "MISMATCH"}')
+            messagebox.showinfo('LBA verification','\n'.join(report),parent=dlg)
+        except Exception as e:messagebox.showerror('LBA verification',str(e),parent=dlg)
     def open_dir():
         p=filedialog.askdirectory(parent=dlg)
         if p:show({str(f.relative_to(p)):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
@@ -366,7 +386,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Open BIG archive',open_big),('Export selected archive',export)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
