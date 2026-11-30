@@ -499,15 +499,55 @@ def game_assets(parent):
         if not selected:return
         name=listing.get(selected[0])
         try:
-            import io
             data=sources[name]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
-            im,meta=decode_asset_image(data)
-            im.thumbnail((640,640))
+            original,meta=decode_asset_image(data)
             win=tk.Toplevel(dlg);win.title(name)
-            if meta:tk.Label(win,text=str(meta),wraplength=650).pack()
-            photo=ImageTk.PhotoImage(im);label=tk.Label(win,image=photo);label.image=photo;label.pack()
-        except Exception as e:messagebox.showerror('Image preview','Unsupported image or native texture requires decoding: '+str(e),parent=dlg)
+            tk.Label(win,text=str(meta),wraplength=800).pack()
+            views=tk.Frame(win);views.pack()
+            left=tk.Label(views);left.grid(row=1,column=0)
+            right=tk.Label(views);right.grid(row=1,column=1)
+            tk.Label(views,text='Original').grid(row=0,column=0)
+            tk.Label(views,text='Adjusted').grid(row=0,column=1)
+            def display(label,im):
+                im=im.copy();im.thumbnail((400,400))
+                photo=ImageTk.PhotoImage(im);label.configure(image=photo);label.image=photo
+            display(left,original)
+            controls=tk.Frame(win);controls.pack(fill='x')
+            palette=tk.IntVar(value=0);rotation=tk.IntVar(value=0)
+            mirror_u=tk.BooleanVar();mirror_v=tk.BooleanVar()
+            rgba=[tk.IntVar(value=100) for _ in range(4)]
+            current=[original]
+            def refresh(*args):
+                try:
+                    im,_=decode_asset_image(data,palette.get())
+                    if mirror_u.get():im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                    if mirror_v.get():im=im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                    im=im.rotate(-rotation.get(),expand=True)
+                    im=Image.merge('RGBA',tuple(ch.point([min(255,i*v.get()//100) for i in range(256)]) for ch,v in zip(im.split(),rgba)))
+                    current[0]=im;display(right,im)
+                except (ValueError,tk.TclError):return
+            def reset():
+                palette.set(0);rotation.set(0);mirror_u.set(False);mirror_v.set(False)
+                for v in rgba:v.set(100)
+                refresh()
+            def export_png():
+                p=filedialog.asksaveasfilename(parent=win,defaultextension='.png',filetypes=[('PNG','*.png')])
+                if p:
+                    try:
+                        with Path(p).open('xb') as f:current[0].save(f,format='PNG')
+                    except Exception as e:messagebox.showerror('PNG export',str(e),parent=win)
+            tk.Label(controls,text='CLUT palette').pack()
+            tk.Spinbox(controls,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,command=refresh,state='readonly').pack()
+            tk.Scale(controls,label='Rotation',from_=0,to=360,resolution=90,orient='horizontal',variable=rotation,command=refresh).pack(fill='x')
+            for label,v in [('Red',rgba[0]),('Green',rgba[1]),('Blue',rgba[2]),('Alpha',rgba[3])]:
+                tk.Scale(controls,label=label+' %',from_=0,to=200,orient='horizontal',variable=v,command=refresh).pack(fill='x')
+            tk.Checkbutton(controls,text='Mirror horizontal',variable=mirror_u,command=refresh).pack()
+            tk.Checkbutton(controls,text='Mirror vertical',variable=mirror_v,command=refresh).pack()
+            tk.Button(controls,text='Reset original',command=reset).pack(side='left')
+            tk.Button(controls,text='Export adjusted PNG',command=export_png).pack(side='left')
+            refresh()
+        except Exception as e:messagebox.showerror('Image preview',str(e),parent=dlg)
     def portrait_catalogue():
         import io
         win=tk.Toplevel(dlg);win.title('Portrait candidates')
