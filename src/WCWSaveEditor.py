@@ -897,6 +897,41 @@ def game_assets(parent):
             tk.Button(controls,text='Export adjusted PNG',command=export_png).pack(side='left')
             refresh()
         except Exception as e:messagebox.showerror('Image preview',str(e),parent=dlg)
+    def model_inventory():
+        import hashlib,csv
+        rows=[]
+        def scan(root,chain,data,depth):
+            if depth>8 or len(rows)>=50000:return
+            stored=data
+            kind='Unknown';error=''
+            try:
+                if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+                if data[:4] in (b'BIGF',b'BIG4'):kind='BIG'
+                elif data[:4]==b'\x10\0\0\0':
+                    decode_psx_tim(data);kind='TIM'
+                elif data[:4]==b'A\0\0\0':kind='TMD candidate'
+                elif any(x in chain.lower() for x in ('costu','caw','model','mesh')):kind='Model/appearance candidate'
+            except Exception as e:error=str(e)
+            rows.append((root,chain,kind,len(stored),len(data),hashlib.sha256(stored).hexdigest(),hashlib.sha256(data).hexdigest(),data[:32].hex(),error))
+            if kind=='BIG':
+                try:
+                    for name,(offset,size) in big_entries(data).items():
+                        scan(root,chain+'/'+name,data[offset:offset+size],depth+1)
+                except Exception as e:rows.append((root,chain,'Archive error',0,0,'','','',str(e)))
+        targets={'CAW_DATA.BIG','CAW_PSX.BIG','COSTUMES.BIG','MOD3D.BIG','FE_PINUP.BIG'}
+        for name,reader in mounted.items():
+            if Path(name).name.upper() not in targets:continue
+            try:scan(name,Path(name).name,reader(),0)
+            except Exception as e:rows.append((name,name,'Read error',0,0,'','','',str(e)))
+        if not rows:
+            messagebox.showinfo('Model inventory','Mount original model archives first.',parent=dlg);return
+        target=filedialog.asksaveasfilename(parent=dlg,defaultextension='.csv',initialfile='wcw_model_inventory.csv')
+        if not target:return
+        try:
+            with open(target,'x',newline='',encoding='utf-8') as f:
+                writer=csv.writer(f);writer.writerow(('source','entry_path','classification','stored_size','decoded_size','stored_sha256','decoded_sha256','decoded_header','error'));writer.writerows(rows)
+            status.set(f'Exported {len(rows)} inventory rows; candidate classifications are not verified model formats.')
+        except Exception as e:messagebox.showerror('Model inventory',str(e),parent=dlg)
     def portrait_catalogue():
         import io
         win=tk.Toplevel(dlg);win.title('Portrait candidates')
@@ -972,7 +1007,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
