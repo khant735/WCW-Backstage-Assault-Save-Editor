@@ -554,8 +554,27 @@ class PSXTextureVRAM:
         im.putdata([tuple(((v>>k)&31)*255//31 for k in (0,5,10)) for v in self.words])
         return im
 
+def configure_editor_window(window):
+    """Default to 720p client area, fitting smaller screens; allow larger displays."""
+    window.geometry(f'{min(1280,max(480,window.winfo_screenwidth()-32))}x{min(720,max(420,window.winfo_screenheight()-96))}')
+    window.minsize(480,420)
+    window.resizable(True,True)
+
+def responsive_actions(frame, actions):
+    buttons=[tk.Button(frame,text=label,command=fn) for label,fn in actions]
+    previous=[0]
+    def layout(event=None):
+        cell=max(b.winfo_reqwidth() for b in buttons)+8
+        cols=max(1,min(len(buttons),frame.winfo_width()//cell))
+        if cols==previous[0]:return
+        previous[0]=cols
+        for i in range(len(buttons)):frame.grid_columnconfigure(i,weight=int(i<cols))
+        for i,b in enumerate(buttons):b.grid(row=i//cols,column=i%cols,sticky='ew',padx=2,pady=2)
+    frame.bind('<Configure>',layout)
+    frame.after_idle(layout)
+
 def game_assets(parent):
-    dlg=tk.Toplevel(parent);dlg.title('Original game assets');dlg.geometry(f'{min(1280,dlg.winfo_screenwidth()-32)}x{min(720,dlg.winfo_screenheight()-96)}');dlg.minsize(480,420);dlg.resizable(True,True)
+    dlg=tk.Toplevel(parent);dlg.title('Original game assets');configure_editor_window(dlg)
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
@@ -1237,7 +1256,7 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");win.geometry("1050x900")
+    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");configure_editor_window(win)
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
@@ -1861,7 +1880,7 @@ def model_preview(parent, path=None, appearance_source=None):
 
 def roster_preview(parent):
     """Browse locally exported models by database record and costume."""
-    win=tk.Toplevel(parent);win.title("Roster and costume preview")
+    win=tk.Toplevel(parent);win.title("Roster and costume preview");configure_editor_window(win)
     entries=roster()
     tk.Label(win,text="Select any roster record and costume. Models must be exported locally first.").pack(padx=12,pady=8)
     directory=tk.StringVar(value="")
@@ -1895,7 +1914,7 @@ def roster_preview(parent):
     refresh()
 
 def main():
-    root=tk.Tk();root.title('WCW Save Research Editor v25');root.geometry('1100x650');data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v25');configure_editor_window(root);data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -2226,12 +2245,12 @@ def main():
         for label,fn in [("Max all",fill),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
     def records():
         if data is None:return
-        win=tk.Toplevel(root);win.title("CAW records — experimental");win.transient(root);win.grab_set()
+        win=tk.Toplevel(root);win.title("CAW records — experimental");configure_editor_window(win);win.transient(root);win.grab_set()
         tk.Label(win,text="Empty or uncertain slots protected. Attribute names and ninth value unresolved.").pack(pady=5)
         def appearance(slot):
             try: rows=appearance_rows(data,slot)
             except (ValueError,OSError,KeyError) as e: messagebox.showerror("Appearance",str(e),parent=win);return
-            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");dlg.geometry('1050x600');dlg.transient(win)
+            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");configure_editor_window(dlg);dlg.transient(win)
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             crc_label=tk.Label(dlg);crc_label.pack()
             tk.Button(dlg,text='Open slot-linked local 3D model',command=lambda:model_preview(dlg,appearance_source=lambda:(slot,appearance_rows(data,slot)))).pack()
@@ -2462,7 +2481,7 @@ def main():
             tk.Button(row,text="Appearance",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:appearance(i)).pack(side="right")
             tk.Button(row,text="Edit",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:edit_slot(i)).pack(side="right")
     def resource_map():
-        win=tk.Toplevel(root);win.title("CAW resource research — candidate mappings")
+        win=tk.Toplevel(root);win.title("CAW resource research — candidate mappings");configure_editor_window(win)
         ttk.Label(win,text="Read-only cross-reference. Archive names are expected, not verified loads.").pack(pady=5)
         cols=("index","name","id","attire0","attire1","attire2","attire3","evidence")
         tree=ttk.Treeview(win,columns=cols,show="headings",height=22)
@@ -2520,7 +2539,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    for label,fn in [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)]:tk.Button(bar,text=label,command=fn).pack(side='left')
+    responsive_actions(bar, [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)])
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
