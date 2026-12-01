@@ -81,6 +81,26 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
     if(w<=0||h<=0||w>8192||h>8192||count<0||!rgba||!depth||!picking||(!tris&&count)) return -1;
     constexpr int tile=32;
     const int nx=(w+tile-1)/tile,ny=(h+tile-1)/tile;
+    struct Prepared {
+        int left=0,right=0,top=0,bottom=0;
+        float ux=0,uy=0,vx=0,vy=0;
+    };
+    std::vector<Prepared> prepared;
+    try { prepared.resize(count); } catch(...) { return -2; }
+    for(int i=0;i<count;++i) {
+        const auto& q=tris[i];const auto& a=q.a;const auto& b=q.b;const auto& c=q.c;
+        if(!std::isfinite(a.x)||!std::isfinite(a.y)||!std::isfinite(b.x)||!std::isfinite(b.y)||!std::isfinite(c.x)||!std::isfinite(c.y))continue;
+        float den=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
+        if(!std::isfinite(den)||std::abs(den)<1e-8f)continue;
+        auto& p=prepared[i];
+        p.left=int(std::floor(std::clamp(std::min({a.x,b.x,c.x}),0.f,float(w))));
+        p.right=int(std::ceil(std::clamp(std::max({a.x,b.x,c.x}),0.f,float(w))));
+        p.top=int(std::floor(std::clamp(std::min({a.y,b.y,c.y}),0.f,float(h))));
+        p.bottom=int(std::ceil(std::clamp(std::max({a.y,b.y,c.y}),0.f,float(h))));
+        float inv=1.f/den;
+        p.ux=(b.y-c.y)*inv;p.uy=(c.x-b.x)*inv;
+        p.vx=(c.y-a.y)*inv;p.vy=(a.x-c.x)*inv;
+    }
     std::atomic<int> next{0};
     auto run=[&] {
         for(;;) {
@@ -90,13 +110,15 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
             int x1=std::min(w,x0+tile),y1=std::min(h,y0+tile);
             for(int i=0;i<count;++i) {
                 const auto& q=tris[i];const auto& a=q.a;const auto& b=q.b;const auto& c=q.c;
-                if(std::max({a.x,b.x,c.x})<x0||std::min({a.x,b.x,c.x})>=x1||
-                   std::max({a.y,b.y,c.y})<y0||std::min({a.y,b.y,c.y})>=y1) continue;
-                float den=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
-                if(!std::isfinite(den)||std::abs(den)<1e-8f) continue;
-                for(int y=y0;y<y1;++y) for(int x=x0;x<x1;++x) {
-                    float u=((b.y-c.y)*(x+.5f-c.x)+(c.x-b.x)*(y+.5f-c.y))/den;
-                    float v=((c.y-a.y)*(x+.5f-c.x)+(a.x-c.x)*(y+.5f-c.y))/den;
+                const auto& p=prepared[i];
+                int left=std::max(x0,p.left),right=std::min(x1,p.right);
+                int top=std::max(y0,p.top),bottom=std::min(y1,p.bottom);
+                if(left>=right||top>=bottom)continue;
+                for(int y=top;y<bottom;++y) {
+                    float ur=p.uy*(y+.5f-c.y),vr=p.vy*(y+.5f-c.y);
+                    for(int x=left;x<right;++x) {
+                    float u=p.ux*(x+.5f-c.x)+ur;
+                    float v=p.vx*(x+.5f-c.x)+vr;
                     float t=1-u-v;
                     if(u< -1e-8f||v< -1e-8f||t< -1e-8f) continue;
                     float z=u*a.z+v*b.z+t*c.z;
@@ -117,6 +139,7 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                     auto* dst=rgba+4*p;
                     for(int k=0;k<3;++k) dst[k]=uint8_t((src[k]*src[3]+dst[k]*(255-src[3])+127)/255);
                     dst[3]=255;depth[p]=z;picking[p]=q.face;
+                    }
                 }
             }
         }
