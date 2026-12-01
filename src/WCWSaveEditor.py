@@ -582,24 +582,13 @@ def game_assets(parent):
 
         except Exception as e:messagebox.showerror('Disc reader',str(e),parent=dlg)
     def verify_filelist():
-        p=filedialog.askopenfilename(parent=dlg,filetypes=[('LBA file list','*.txt')])
-        if not p:return
         if not active_disc:
             messagebox.showinfo('LBA verification','Open BIN/CUE first.',parent=dlg);return
-        try:
-            expected={}
-            for line in Path(p).read_text(encoding='utf-8-sig').splitlines():
-                fields=line.split(',',3)
-                if len(fields)!=4:continue
-                name=fields[3].strip().removeprefix('>:\\').replace('\\','/').upper()
-                if name.endswith('.BIG') or name=='SLUS_012.74':expected[name]=int(fields[0].strip())
-            if not expected:raise ValueError('No archive or executable LBA entries found')
-            disc=active_disc[0];report=[]
-            for name,lba in expected.items():
-                actual=disc.entries.get(name)
-                report.append(f'{name}: expected {lba}, detected {actual[0] if actual else "missing"} — {"MATCH" if actual and actual[0]==lba else "MISMATCH"}')
-            messagebox.showinfo('LBA verification','\n'.join(report),parent=dlg)
-        except Exception as e:messagebox.showerror('LBA verification',str(e),parent=dlg)
+        disc=active_disc[0];report=[]
+        for name,lba in KNOWN_ASSET_LBAS.items():
+            actual=disc.entries.get(name)
+            report.append(f'{name}: expected {lba}, detected {actual[0] if actual else "missing"} — {"MATCH" if actual and actual[0]==lba else "MISMATCH"}')
+        messagebox.showinfo('Built-in FileList verification','\n'.join(report),parent=dlg)
     def open_dir():
         p=filedialog.askdirectory(parent=dlg)
         if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
@@ -1007,7 +996,7 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify FileList.txt',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
+    for label,fn in [('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
