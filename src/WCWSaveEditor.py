@@ -370,7 +370,7 @@ class PSXDisc:
     def read(self,name):
         with self.path.open('rb') as f:return self.extent(f,*self.entries[name])
 
-def big_entries(data):
+def big_entries(data, occurrences=False):
     # Standard EA BIGF/BIG4 layout; reject unverified variants.
     if data[:4] not in (b'BIGF',b'BIG4') or len(data)<16:
         raise ValueError('Unsupported BIG signature: '+data[:16].hex(' '))
@@ -378,7 +378,7 @@ def big_entries(data):
     end=int.from_bytes(data[12:16],'big')
     if not 16<=end<=len(data) or count>(end-16)//9:
         raise ValueError('Invalid BIG directory bounds')
-    entries={};p=16
+    entries={};ordered=[];p=16
     for i in range(count):
         if p+9>end:raise ValueError('Truncated BIG directory')
         offset=int.from_bytes(data[p:p+4],'big')
@@ -386,10 +386,10 @@ def big_entries(data):
         q=data.find(b'\0',p+8,end)
         if q<0:raise ValueError('Unterminated BIG entry')
         name=data[p+8:q].decode('ascii')
-        if not name or name in entries or offset<end or offset+size>len(data):
+        if not name or (name in entries and not occurrences) or offset<end or offset+size>len(data):
             raise ValueError('Invalid or duplicate BIG entry: '+name)
-        entries[name]=(offset,size);p=q+1
-    return entries
+        entries[name]=(offset,size);ordered.append((name,offset,size));p=q+1
+    return ordered if occurrences else entries
 
 def decode_psx_tim(data, palette=0):
     import struct
@@ -1552,6 +1552,54 @@ def model_preview(parent, path=None, appearance_source=None):
                 except (ValueError,OSError) as e:messagebox.showerror("PUP",str(e),parent=dlg)
             tk.Button(dlg,text="Bind decompressed original PUP",command=apply).pack()
         tk.Button(win,text="Bind CAW palette material (experimental)",command=bind_slot_material).pack()
+        archive_bindings={}
+        def bind_archive_material():
+            p=filedialog.askopenfilename(parent=win,filetypes=[("Original BIG archive","*.big"),("All files","*")])
+            if not p:return
+            try:
+                archive=Path(p).read_bytes()
+                entries={}
+                def collect(blob,prefix="",depth=0):
+                    if depth>4:raise ValueError("BIG nesting limit")
+                    for n,o,z in big_entries(blob,occurrences=True):
+                        payload=blob[o:o+z]
+                        if n.lower().endswith(".pup"):
+                            entries.setdefault(n.lower(),[]).append(payload)
+                        elif payload[:4] in (b"BIGF",b"BIG4"):collect(payload,prefix+n+"/",depth+1)
+                collect(archive)
+                if not entries:raise ValueError("No PUP entries found")
+            except (ValueError,OSError) as e:
+                messagebox.showerror("Original textures",str(e),parent=win);return
+            dlg=tk.Toplevel(win);dlg.title("Bind archive textures by selector")
+            mat=ttk.Combobox(dlg,state="readonly",values=list(materials));mat.pack()
+            if materials:mat.current(0)
+            _,rows=appearance_source()
+            groups=[r for r in rows if r[0] not in (0,21,31)]
+            group=ttk.Combobox(dlg,state="readonly",values=[f"{r[0]}: {r[1]}" for r in groups]);group.pack()
+            if groups:group.current(0)
+            name=ttk.Combobox(dlg,values=sorted(entries),width=40);name.pack()
+            tk.Label(dlg,text="Associate an exact original PUP with the current selector. Repeat for other values.").pack()
+            def apply():
+                if mat.current()<0 or group.current()<0:return
+                try:
+                    g=groups[group.current()][0]
+                    row=next(r for r in appearance_source()[1] if r[0]==g)
+                    choices=entries.get(name.get().lower(),[])
+                    if not choices or any(b!=choices[0] for b in choices):raise ValueError("Missing or ambiguous PUP")
+                    raw=choices[0]
+                    if raw[:2]==b"\\x10\\xfb":raw=decode_refpack(raw)[0]
+                    pup_palette_image(raw,None)
+                    key=mat.get()
+                    existing=archive_bindings.get(key)
+                    mapping=dict(existing[1]) if existing and existing[0]==g else {}
+                    mapping[row[3]]=raw
+                    archive_bindings[key]=(g,mapping)
+                    slot_bindings.pop(key,None)
+                    last_snapshot[0]=None
+                    dlg.destroy()
+                except (ValueError,OSError) as e:messagebox.showerror("Original textures",str(e),parent=dlg)
+            tk.Button(dlg,text="Bind current selector",command=apply).pack()
+        tk.Button(win,text="Bind original BIG texture",command=bind_archive_material).pack()
         last_snapshot=[None]
         def sync_appearance():
             try:
@@ -1566,8 +1614,18 @@ def model_preview(parent, path=None, appearance_source=None):
                             materials[mat]=original_materials[mat]
                             continue
                         materials[mat]=pup_palette_image(raw,params)
+                    missing=[]
+                    for mat,(g,mapping) in archive_bindings.items():
+                        row=by_group[g]
+                        raw=mapping.get(row[3])
+                        if raw is None:
+                            materials[mat]=original_materials[mat]
+                            missing.append(mat)
+                            continue
+                        params=[bytes.fromhex(v) for v in row[7]]
+                        materials[mat]=pup_palette_image(raw,params if len(params)==raw[0] else None)
                     last_snapshot[0]=snapshot
-                    live.set(f"CAW slot {slot+1}: "+ " | ".join(f"{r[1]}={r[3]:02X}" for r in rows))
+                    live.set(f"CAW slot {slot+1}: "+ " | ".join(f"{r[1]}={r[3]:02X}" for r in rows)+ (" | Unmapped textures: "+", ".join(missing) if missing else ""))
                     draw()
             except (ValueError,OSError,KeyError) as e:
                 live.set("Appearance unavailable: "+str(e))
