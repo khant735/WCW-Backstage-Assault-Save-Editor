@@ -642,40 +642,44 @@ def configure_editor_window(window):
     window.minsize(min(round(480*scale),available_w),min(round(420*scale),available_h))
     window.resizable(True,True)
 
-def install_window_modes(window):
-    previous={'geometry':None,'state':'normal'}
+def install_window_modes(window,canvas):
+    previous={'geometry':None,'state':'normal','layout':None}
     def set_mode(mode):
         if mode=='Fullscreen':
-            if not bool(window.attributes('-fullscreen')):
-                previous['geometry']=window.geometry()
-                previous['state']=window.state()
-                window.attributes('-fullscreen',True)
+            if previous['layout'] is not None:return
+            previous['geometry']=window.geometry()
+            previous['state']=window.state()
+            previous['layout']=[(widget,widget.pack_info()) for widget in window.pack_slaves()]
+            for widget,options in previous['layout']:widget.pack_forget()
+            canvas.pack(fill='both',expand=True)
+            window.attributes('-fullscreen',True)
+            canvas.focus_set()
         else:
-            was_full=bool(window.attributes('-fullscreen'))
-            window.attributes('-fullscreen',False)
-            window.state('normal')
-            if was_full and previous['geometry']:
+            layout=previous['layout']
+            if layout is not None:
+                window.attributes('-fullscreen',False)
+                window.state('normal')
+                canvas.pack_forget()
+                for widget,options in layout:widget.pack(**options)
+                previous['layout']=None
                 window.geometry(previous['geometry'])
             if mode=='Maximised':
                 try:window.state('zoomed')
                 except tk.TclError:window.attributes('-zoomed',True)
+            else:window.state('normal')
     def toggle(event=None):
-        if bool(window.attributes('-fullscreen')):
+        if previous['layout'] is not None:
             set_mode('Maximised' if previous['state']=='zoomed' else 'Windowed')
         else:set_mode('Fullscreen')
         return 'break'
     def escape(event=None):
-        if bool(window.attributes('-fullscreen')):return toggle()
+        if previous['layout'] is not None:return toggle()
     window.bind('<F11>',toggle,add='+')
     window.bind('<Escape>',escape,add='+')
     menu=tk.Menu(window,tearoff=False)
-    for mode in ('Windowed','Maximised','Fullscreen'):
-        menu.add_command(label=mode,command=lambda m=mode:set_mode(m))
-    window._wcw_window_mode_menu=menu
-    window._wcw_set_window_mode=set_mode
-    def popup(event):
-        menu.tk_popup(event.x_root,event.y_root)
-    window.bind('<Control-F11>',popup,add='+')
+    for label,mode in [('Windowed','Windowed'),('Maximised','Maximised'),('Fullscreen renderer','Fullscreen')]:
+        menu.add_command(label=label,command=lambda m=mode:set_mode(m))
+    return menu
 
 def responsive_actions(frame, actions):
     buttons=[tk.Button(frame,text=label,command=fn) for label,fn in actions]
@@ -1387,13 +1391,13 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=managed_window(parent);win.title("CAW — read-only model preview");configure_editor_window(win);install_window_modes(win)
+    win=managed_window(parent);win.title("CAW — read-only model preview");configure_editor_window(win)
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
-    mode_button=tk.Menubutton(controls,text='Window mode',menu=win._wcw_window_mode_menu,relief='raised')
-    mode_button.pack(side='left')
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
+    mode_button=tk.Menubutton(controls,text='Window mode',menu=install_window_modes(win,canvas),relief='raised')
+    mode_button.pack(side='left')
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
     roll=tk.DoubleVar(value=0); show_grid=tk.BooleanVar(value=True); show_axes=tk.BooleanVar(value=True)
     camera_vars=[tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=1),roll]
