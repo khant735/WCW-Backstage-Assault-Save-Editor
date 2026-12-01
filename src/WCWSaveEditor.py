@@ -554,6 +554,11 @@ class PSXTextureVRAM:
         im.putdata([tuple(((v>>k)&31)*255//31 for k in (0,5,10)) for v in self.words])
         return im
 
+def fit_main_window(sw,sh,dpi_scale):
+    # Preserve the reference layout aspect ratio; reserve desktop chrome.
+    factor=min(dpi_scale,max(1,sw-32*dpi_scale)/1280,max(1,sh-96*dpi_scale)/720)
+    return max(.25,factor)
+
 def configure_editor_window(window):
     """Default to 720p client area, fitting smaller screens; allow larger displays."""
     scale=max(.5,float(window.tk.call('tk','scaling'))*72/96)
@@ -2057,25 +2062,39 @@ def enable_windows_dpi():
 
 def main():
     enable_windows_dpi()
-    root=tk.Tk();root.title('WCW Save Research Editor v26');open_display=display_scaling(root);configure_editor_window(root);data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v26');open_display=display_scaling(root)
+    requested=float(root.tk.call('tk','scaling'))*72/96
+    sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
+    ui=fit_main_window(sw,sh,requested)
+    root.tk.call('tk','scaling',ui*96/72)
+    def px(n):return max(1,round(n*ui))
+    width,height=px(1280),px(720)
+    root.geometry(f'{width}x{height}+{max(0,(sw-width)//2)}+{max(0,(sh-height-px(48))//2)}')
+    root.resizable(False,False)
+    style=ttk.Style(root)
+    style.configure('TButton',padding=(px(5),px(3)))
+    style.configure('TCheckbutton',padding=px(2))
+    style.configure('TScrollbar',arrowsize=px(14))
+    data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
-    header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
-    preview=ttk.LabelFrame(header,text='Save icon',padding=6);preview.pack(side='left',anchor='n')
-    icon=tk.Label(preview,width=128,height=128);placeholder=tk.PhotoImage(width=128,height=128)
+    header=ttk.Frame(root,padding=(px(8),px(6)));header.pack(fill='x')
+    preview=ttk.LabelFrame(header,text='Save icon',padding=px(6));preview.pack(side='left',anchor='n')
+    icon_size=px(128)
+    icon=tk.Label(preview,width=icon_size,height=icon_size);placeholder=tk.PhotoImage(width=icon_size,height=icon_size)
     icon.configure(image=placeholder);icon.pack()
-    metadata=ttk.LabelFrame(header,text='Save information',padding=8);metadata.pack(side='left',fill='both',expand=True,padx=(10,0))
+    metadata=ttk.LabelFrame(header,text='Save information',padding=px(8));metadata.pack(side='left',fill='both',expand=True,padx=(px(10),0))
     fields={}
     metadata_labels=[]
     for i,label in enumerate(('Title','File','Format','Product / identifier','Region','Save size / blocks','Icon frames','Game CRC16')):
         row=i%4;col=(i//4)*2
         key_label=ttk.Label(metadata,text=label+':');key_label.grid(row=row,column=col,sticky='nw',padx=(0,6),pady=3)
         fields[label]=tk.StringVar(value='—')
-        value_label=ttk.Label(metadata,textvariable=fields[label],wraplength=320);value_label.grid(row=row,column=col+1,sticky='nw',padx=(0,16),pady=3)
+        value_label=ttk.Label(metadata,textvariable=fields[label],wraplength=px(320));value_label.grid(row=row,column=col+1,sticky='nw',padx=(0,16),pady=3)
         metadata_labels.append(value_label)
     metadata.columnconfigure(1,weight=1);metadata.columnconfigure(3,weight=1)
     def resize_metadata(event):
-        width=max(45,(event.width-240)//2)
+        width=max(px(45),(event.width-px(240))//2)
         for label in metadata_labels:
             if int(label.cget('wraplength'))!=width:label.configure(wraplength=width)
     metadata.bind('<Configure>',resize_metadata)
@@ -2150,9 +2169,9 @@ def main():
     area.tag_configure('field_selection',background='#bfdbfe')
     inspector=ttk.LabelFrame(root,text='Hex field inspector — hover over a byte',padding=(6,4))
     inspector.pack(fill='x',before=hexframe)
-    detail_label=ttk.Label(inspector,textvariable=detail,wraplength=1050,justify='left')
+    detail_label=ttk.Label(inspector,textvariable=detail,wraplength=px(1050),justify='left')
     detail_label.pack(fill='x')
-    inspector.bind('<Configure>',lambda event:detail_label.configure(wraplength=max(100,event.width-24)))
+    inspector.bind('<Configure>',lambda event:detail_label.configure(wraplength=max(px(100),event.width-px(24))))
     def positions(i):
         line,col=divmod(i,16)
         return [(f'{line+1}.{6+3*col}',f'{line+1}.{8+3*col}'),
@@ -2267,7 +2286,7 @@ def main():
                 for x in range(16):
                     v=data[128+n*128+y*8+x//2];c=palette[(v>>(4*(x%2)))&15]
                     if c: im.putpixel((x,y),tuple(((c>>shift)&31)*255//31 for shift in (0,5,10))+(255,))
-            frames.append(ImageTk.PhotoImage(im.resize((128,128),Image.Resampling.BICUBIC)))
+            frames.append(ImageTk.PhotoImage(im.resize((icon_size,icon_size),Image.Resampling.BICUBIC)))
         if frames: icon.configure(image=frames[0])
     def op():
         nonlocal data,baseline
