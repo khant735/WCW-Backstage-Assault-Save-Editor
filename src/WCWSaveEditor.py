@@ -1044,6 +1044,77 @@ def pup_palette_image(raw, params):
     colors=[bytes([*((((v>>s)&31)*255//31) for s in (0,5,10)),255 if v else 0]) for v in pal]
     return Image.frombytes('RGBA',(w,h),b''.join(colors[i] for i in pixels))
 
+def export_native_v3o_candidate(raw, target):
+    """Decode original local-space geometry; skeletal transforms are not reconstructed."""
+    import struct
+    def u16(p):return struct.unpack_from('<H',raw,p)[0]
+    def u32(p):return struct.unpack_from('<I',raw,p)[0]
+    groups=u16(2);nt=u16(4);nq=u16(6);nv=u16(8)
+    if not 1<=groups<=64 or not 1<=nv<=4096:raise ValueError("Unsupported V3O header")
+    vertices=[];owners=[]
+    for g in range(groups):
+        count,offset,normal=struct.unpack_from('<III',raw,0x38+12*g)
+        if count>nv or offset+8*count>len(raw):raise ValueError("Invalid V3O vertices")
+        for i in range(count):
+            vertices.append(struct.unpack_from('<3h',raw,offset+8*i));owners.append(g)
+    if len(vertices)!=nv:raise ValueError("V3O vertex count mismatch")
+    start=u32(0x18);tri=u32(0x1c);quad=u32(0x24)
+    if not start or not tri or tri>len(raw):raise ValueError("Invalid V3O packet offsets")
+    polygons=[]
+    def packet(ids,p,n,order):
+        if any(i>=nv for i in ids) or p+4+12*n>len(raw):raise ValueError("Invalid V3O polygon")
+        page=u16(p+4+12+10)
+        if page not in (0xb8,0xb9):raise ValueError("Unsupported body texture page")
+        uv=[((raw[p+4+12*i+8]+(128 if page==0xb9 else 0)+.5)/256,1-(raw[p+4+12*i+9]+.5)/256) for i in range(n)]
+        polygons.append((ids,[uv[i] for i in order]))
+    for i in range(nq+nt):
+        n=4 if i<nq else 3
+        indices=struct.unpack_from('<4H',raw,start+8*i)[:n]
+        if any(v%4 for v in indices):raise ValueError("Unsupported V3O index encoding")
+        packet([v//4 for v in indices],quad+52*i if n==4 else tri+40*(i-nq),n,range(n))
+    end=quad if nq else tri
+    extra=start+8*(nq+nt)
+    if end<extra or (end-extra)%8:raise ValueError("Invalid secondary index table")
+    for i,p in enumerate(range(extra,end,8)):
+        ids=struct.unpack_from('<4H',raw,p)
+        if ids[3]!=0xcdcd:raise ValueError("Unsupported secondary index record")
+        packet(list(ids[:3]),tri+40*(nt+i),3,(1,0,2))
+    with Path(target).open('w',encoding='ascii') as f:
+        f.write('# Original V3O local-space candidate; unresolved skeleton\n')
+        for x,y,z in vertices:f.write(f'v {z} {x} {y}\n')
+        for ids,uv in polygons:
+            for u,v in uv:f.write(f'vt {u} {v}\n')
+        k=1
+        for ids,uv in polygons:
+            f.write(f'g group_{owners[ids[0]]}\n')
+            order=(0,1,3,2) if len(ids)==4 else range(3)
+            f.write('f '+' '.join(f'{ids[i]+1}/{k+i}' for i in order)+'\n')
+            k+=len(ids)
+    return len(vertices),len(polygons)
+
+def native_body_preview(parent, appearance_source=None):
+    import tempfile,struct
+    p=filedialog.askopenfilename(parent=parent,title="Select original MOD3D.BIG",filetypes=[("BIG archive","*.big")])
+    if not p:return
+    try:
+        blob=Path(p).read_bytes()
+        entries={n:(o,z) for n,o,z in big_entries(blob,occurrences=True) if n.lower().startswith('caw') and n.lower().endswith('.v3o')}
+        if not entries:raise ValueError("No CAW V3O models found")
+    except (OSError,ValueError) as e:messagebox.showerror("Original body",str(e),parent=parent);return
+    dlg=tk.Toplevel(parent);dlg.title("Original CAW body — local-space diagnostic")
+    tk.Label(dlg,text="Original geometry and candidate UVs; skeletal pose and atlas assembly unresolved.").pack()
+    choice=ttk.Combobox(dlg,state='readonly',values=sorted(entries));choice.current(0);choice.pack()
+    def open_body():
+        try:
+            o,z=entries[choice.get()];raw=blob[o:o+z]
+            if raw[:2]==bytes((16,251)):raw=decode_refpack(raw)[0]
+            with tempfile.TemporaryDirectory() as folder:
+                target=Path(folder)/'body.obj'
+                export_native_v3o_candidate(raw,target)
+                model_preview(parent,str(target),appearance_source)
+        except (ValueError,OSError,struct.error) as e:messagebox.showerror("Original body",str(e),parent=dlg)
+    tk.Button(dlg,text="Preview original body",command=open_body).pack()
+
 def model_preview(parent, path=None, appearance_source=None):
     """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
     import math
@@ -2054,6 +2125,7 @@ def main():
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             crc_label=tk.Label(dlg);crc_label.pack()
             tk.Button(dlg,text='Open slot-linked local 3D model',command=lambda:model_preview(dlg,appearance_source=lambda:(slot,appearance_rows(data,slot)))).pack()
+            tk.Button(dlg,text='Open original V3O body',command=lambda:native_body_preview(dlg,lambda:(slot,appearance_rows(data,slot)))).pack()
             cols=('Group','Category','Save offset','Value','Count','Candidate item','Parameter offset','Raw parameters')
             frame=tk.Frame(dlg);frame.pack(fill='both',expand=True)
             tree=ttk.Treeview(frame,columns=cols,show='headings');scroll=ttk.Scrollbar(frame,orient='vertical',command=tree.yview);tree.configure(yscrollcommand=scroll.set)
