@@ -555,7 +555,7 @@ class PSXTextureVRAM:
         return im
 
 def game_assets(parent):
-    dlg=tk.Toplevel(parent);dlg.title('Original game assets');dlg.geometry('1100x650');dlg.minsize(480,420)
+    dlg=tk.Toplevel(parent);dlg.title('Original game assets');dlg.geometry(f'{min(1280,dlg.winfo_screenwidth()-32)}x{min(720,dlg.winfo_screenheight()-96)}');dlg.minsize(480,420);dlg.resizable(True,True)
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
