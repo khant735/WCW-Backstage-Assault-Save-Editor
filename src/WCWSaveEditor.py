@@ -555,7 +555,7 @@ class PSXTextureVRAM:
         return im
 
 def game_assets(parent):
-    dlg=tk.Toplevel(parent);dlg.title('Original game assets')
+    dlg=tk.Toplevel(parent);dlg.title('Original game assets');dlg.geometry('1100x650');dlg.minsize(480,420)
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
@@ -996,8 +996,23 @@ def game_assets(parent):
             with target.open('xb') as f:f.write(data)
             status.set(f'Exported {len(data):,} bytes from {name}')
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
-    for label,fn in [('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]:
-        tk.Button(dlg,text=label,command=fn).pack(side='left')
+    toolbar=tk.Frame(dlg)
+    toolbar.pack(side='bottom',fill='x',before=listing,padx=4,pady=4)
+    actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
+    buttons=[tk.Button(toolbar,text=label,command=fn) for label,fn in actions]
+    layout_columns=[0]
+    def layout_toolbar(event=None):
+        width=toolbar.winfo_width()
+        cell=max(b.winfo_reqwidth() for b in buttons)+8
+        cols=max(1,min(7,width//cell))
+        if cols==layout_columns[0]:return
+        layout_columns[0]=cols
+        for i in range(7):toolbar.grid_columnconfigure(i,weight=1 if i<cols else 0)
+        for i,b in enumerate(buttons):
+            b.grid(row=i//cols,column=i%cols,sticky='ew',padx=2,pady=2)
+    toolbar.bind('<Configure>',layout_toolbar)
+    dlg.after_idle(layout_toolbar)
+
 
 
 def pup_palette_image(raw, params):
