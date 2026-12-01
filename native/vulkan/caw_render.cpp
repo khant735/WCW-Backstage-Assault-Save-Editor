@@ -81,7 +81,7 @@ int main(int argc,char** argv){
  VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
  Context::check(vkBeginCommandBuffer(cmd,&b));
  if(!uploaded)atlas.upload(cmd,staging.get());
- target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,transform,width,height);target.end(cmd);read.record(cmd,target);
+ target.begin(cmd,stream);pipeline.draw(cmd,mesh,binding.set,transform,width,height);target.end(cmd);read.record(cmd,target);
  Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
  Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
  if(!stream)read.savePPM(argv[3]);
