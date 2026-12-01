@@ -1233,12 +1233,14 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");win.geometry("800x720")
+    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");win.geometry("1050x900")
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
+    roll=tk.DoubleVar(value=0); show_grid=tk.BooleanVar(value=True); show_axes=tk.BooleanVar(value=True)
+    camera_vars=[tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=1),roll]
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
@@ -1292,16 +1294,35 @@ def model_preview(parent, path=None, appearance_source=None):
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         scale=min(canvas.winfo_width(),canvas.winfo_height())*.85*zoom
         cx=canvas.winfo_width()/2+px;cy=canvas.winfo_height()/2+py
-        points=[]
-        for x,y,z in vertices:
-            if flip.get():y=-y
+        cr,sr=math.cos(math.radians(roll.get())),math.sin(math.radians(roll.get()))
+        def project(x,y,z):
             x,z=x*c+z*s,-x*s+z*c
             y,z=y*d-z*e,y*e+z*d
-            points.append((cx+x*scale,cy-y*scale,z))
+            x,y=x*cr-y*sr,x*sr+y*cr
+            return cx+x*scale,cy-y*scale,z
+        points=[project(x,-y if flip.get() else y,z) for x,y,z in vertices]
+        floor=min(-v[1] if flip.get() else v[1] for v in vertices)
+        def guides(line,label):
+            def segment(a,b,color,width=1):
+                line(project(*a)[:2],project(*b)[:2],color,width)
+            if show_grid.get():
+                for i in range(-10,11):
+                    q=i/10
+                    segment((q,floor,-1),(q,floor,1),"#48525c" if i%5==0 else "#343d46")
+                    segment((-1,floor,q),(1,floor,q),"#48525c" if i%5==0 else "#343d46")
+            if show_axes.get():
+                for axis,color in enumerate(("#ef5350","#66bb6a","#42a5f5")):
+                    for sign in (-1,1):
+                        a=[0.,floor,0.]; b=a.copy(); b[axis]+=sign*.65
+                        segment(a,b,color,2)
+                        label(project(*b)[:2],("+" if sign>0 else "-")+"XYZ"[axis],color)
+
         if not wire.get():
             from PIL import ImageDraw
             w,h=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
             image=Image.new("RGBA",(w,h),"#20252b")
+            guide_draw=ImageDraw.Draw(image)
+            guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
             depth=[float("-inf")]*(w*h)
             pixel_faces=[-1]*(w*h)
             pix=image.load()
@@ -1353,6 +1374,7 @@ def model_preview(parent, path=None, appearance_source=None):
             photo=ImageTk.PhotoImage(image)
             canvas.create_image(0,0,anchor="nw",image=photo)
             return
+        guides(lambda a,b,c,w:canvas.create_line(*a,*b,fill=c,width=w),lambda p,t,c:canvas.create_text(*p,text=t,fill=c))
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
             canvas.create_polygon(*coords,fill="" if wire.get() else "#8597a8",outline="#354653" if not wire.get() else "#b6c6d4")
@@ -1619,16 +1641,44 @@ def model_preview(parent, path=None, appearance_source=None):
         if p:
             try:rendered.save(p,format="PNG")
             except OSError as e:messagebox.showerror("Export PNG",str(e),parent=win)
+    def sync_camera():
+        camera_vars[0].set(round(math.degrees(state[0])%360,1))
+        camera_vars[1].set(round(math.degrees(state[1])%360,1))
+        camera_vars[2].set(round(state[2],2))
+    def camera_change(index,value):
+        v=float(value)
+        if index<2:state[index]=math.radians(v)
+        elif index==2:state[2]=v
+        else:roll.set(v)
+        draw()
+    def camera_step(index,delta):
+        v=camera_vars[index].get()+delta
+        v=max(.15,min(12,v)) if index==2 else v%360
+        camera_vars[index].set(v);camera_change(index,v)
+    def cardinal(degrees):
+        state[0]=math.radians(degrees);state[1]=0.;roll.set(0);sync_camera();draw()
+    camera_bar=tk.Frame(win);camera_bar.pack(fill="x")
+    for i,(name,low,high,step) in enumerate((("Yaw",0,360,1),("Pitch",0,360,1),("Zoom",.15,12,.05),("R / Roll",0,360,1))):
+        row=tk.Frame(camera_bar);row.pack(fill="x")
+        tk.Label(row,text=name,width=10,anchor="w").pack(side="left")
+        tk.Button(row,text="-",command=lambda i=i,step=step:camera_step(i,-step)).pack(side="left")
+        tk.Scale(row,from_=low,to=high,resolution=step,orient="horizontal",variable=camera_vars[i],command=lambda v,i=i:camera_change(i,v)).pack(side="left",fill="x",expand=True)
+        tk.Button(row,text="+",command=lambda i=i,step=step:camera_step(i,step)).pack(side="left")
+    directions=tk.Frame(camera_bar);directions.pack()
+    for name,degrees in (("North",0),("East",90),("South",180),("West",270)):
+        tk.Button(directions,text=name,command=lambda d=degrees:cardinal(d)).pack(side="left")
+    tk.Checkbutton(directions,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
+    tk.Checkbutton(directions,text="Grid",variable=show_grid,command=draw).pack(side="left")
     def start(event):last[:]=[event.x,event.y]
     def drag(event,pan=False):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
         if pan:state[3]+=dx;state[4]+=dy
-        else:state[0]+=dx*.01;state[1]+=dy*.01
+        else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
         draw()
     def zoom(event):
-        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));draw()
+        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();draw()
     def reset():
-        state[:]=[0.,0.,1.,0.,0.];draw()
+        state[:]=[0.,0.,1.,0.,0.];roll.set(0);sync_camera();draw()
     tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
     combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*dict.fromkeys([*materials,*[m for _,m in face_uv if m is not None]])],width=20)
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
