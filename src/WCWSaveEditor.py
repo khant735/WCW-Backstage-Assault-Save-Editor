@@ -1011,7 +1011,7 @@ def game_assets(parent):
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
-def model_preview(parent, path=None):
+def model_preview(parent, path=None, appearance_source=None):
     """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
     import math
     if path is None:path=filedialog.askopenfilename(parent=parent,filetypes=[("Wavefront OBJ","*.obj")])
@@ -1492,6 +1492,23 @@ def model_preview(parent, path=None):
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
+    if appearance_source is not None:
+        live=tk.StringVar()
+        tk.Label(win,textvariable=live,wraplength=760).pack()
+        last_snapshot=[None]
+        def sync_appearance():
+            try:
+                slot,rows=appearance_source()
+                snapshot=tuple((r[0],r[3],r[7]) for r in rows)
+                if snapshot!=last_snapshot[0]:
+                    last_snapshot[0]=snapshot
+                    live.set(f"CAW slot {slot+1}: "+ " | ".join(f"{r[1]}={r[3]:02X}" for r in rows))
+                    draw()
+            except (ValueError,OSError,KeyError) as e:
+                live.set("Appearance unavailable: "+str(e))
+            if win.winfo_exists():win.after(500,sync_appearance)
+        sync_appearance()
+
 
 def roster_preview(parent):
     """Browse locally exported models by database record and costume."""
@@ -1867,7 +1884,7 @@ def main():
             dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");dlg.geometry('1050x600');dlg.transient(win)
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             crc_label=tk.Label(dlg);crc_label.pack()
-            tk.Button(dlg,text='Open local 3D model',command=lambda:model_preview(dlg)).pack()
+            tk.Button(dlg,text='Open slot-linked local 3D model',command=lambda:model_preview(dlg,appearance_source=lambda:(slot,appearance_rows(data,slot)))).pack()
             cols=('Group','Category','Save offset','Value','Count','Candidate item','Parameter offset','Raw parameters')
             frame=tk.Frame(dlg);frame.pack(fill='both',expand=True)
             tree=ttk.Treeview(frame,columns=cols,show='headings');scroll=ttk.Scrollbar(frame,orient='vertical',command=tree.yview);tree.configure(yscrollcommand=scroll.set)
@@ -1886,6 +1903,19 @@ def main():
                 if selected:tree.selection_set(selected)
                 tree.yview_moveto(position)
                 crc_label.configure(text='CRC16: '+ ' | '.join(f'{a:04X}: stored {old:04X}, calculated {new:04X}' for a,old,new in checksums(data)))
+            def highlight_appearance(event=None):
+                selected=tree.selection()
+                if not selected:return
+                area.tag_remove('field_selection','1.0','end')
+                first=None
+                for key in selected:
+                    row=next((r for r in rows if r[0]==int(key)),None)
+                    if row is None:continue
+                    if first is None:first=row[2]
+                    for k in [row[2],*range(row[6],row[6]+4*len(row[7]))]:
+                        for x,y in positions(k):area.tag_add('field_selection',x,y)
+                if first is not None:area.see(f'{first//16+1}.0')
+            tree.bind('<<TreeviewSelect>>',highlight_appearance)
             refresh_appearance()
             def change_selector():
                 selected=tree.selection()
@@ -1909,7 +1939,7 @@ def main():
                         if mode.get():set_appearance_with_defaults(data,slot,group,value)
                         else:set_appearance_selector(data,slot,group,value)
                     except (ValueError,OSError,KeyError) as e:messagebox.showerror('Appearance',str(e),parent=picker);return
-                    picker.destroy();show();refresh_appearance()
+                    picker.destroy();show();refresh_appearance();highlight_appearance()
                 tk.Button(picker,text='Apply selection',command=apply_choice).pack(pady=5)
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack(pady=5)
             tk.Button(dlg,text='Experimental: choose named appearance item',command=change_selector).pack()
@@ -1939,7 +1969,7 @@ def main():
                 def apply():
                     try:set_colour_parameter(data,slot,group,combo.current(),[v.get() for v in values])
                     except (ValueError,OSError,KeyError) as e:messagebox.showerror('Colour',str(e),parent=picker);return
-                    picker.destroy();show();refresh_appearance()
+                    picker.destroy();show();refresh_appearance();highlight_appearance()
                 tk.Button(picker,text='Restore current bytes',command=restore).pack()
                 tk.Button(picker,text='Apply experimental parameter',command=apply).pack()
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack()
@@ -1976,7 +2006,7 @@ def main():
                         else:src=(snapshot,slots[idx-len(names)])
                         copy_appearance_groups(data,slot,src,groups,params.get())
                     except (ValueError,OSError,KeyError) as e:messagebox.showerror('Appearance transfer',str(e),parent=picker);return
-                    picker.destroy();show();refresh_appearance()
+                    picker.destroy();show();refresh_appearance();highlight_appearance()
                 tk.Button(picker,text='Apply selected features',command=apply).pack(pady=5)
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack()
             tk.Button(dlg,text='Selective appearance transfer',command=selective_copy).pack()
@@ -1994,7 +2024,7 @@ def main():
                         import_costume_preset(snapshot,slot,names[choice.current()][0],variant.current())
                         copy_appearance_groups(data,slot,(snapshot,slot),groups,True)
                     except (ValueError,OSError,KeyError) as e:messagebox.showerror('Restore features',str(e),parent=picker);return
-                    picker.destroy();show();refresh_appearance()
+                    picker.destroy();show();refresh_appearance();highlight_appearance()
                 tk.Button(picker,text='Restore selected features',command=apply).pack(pady=6)
                 tk.Button(picker,text='Cancel',command=picker.destroy).pack()
             tk.Button(dlg,text='Restore selected rows from original preset',command=restore_feature).pack()
@@ -2007,7 +2037,7 @@ def main():
                     if not messagebox.askyesno('Experimental import','Replace appearance selectors and associated parameters? In-game compatibility is untested.',parent=picker):return
                     try:import_costume_preset(data,slot,names[choice.current()][0],variant.current())
                     except (ValueError,OSError,KeyError) as e:messagebox.showerror('Preset',str(e),parent=picker);return
-                    picker.destroy();show();refresh_appearance()
+                    picker.destroy();show();refresh_appearance();highlight_appearance()
                 tk.Button(picker,text='Apply preset',command=apply).pack(pady=8)
             tk.Button(dlg,text='Experimental: import original costume preset',command=import_preset).pack()
             tk.Button(dlg,text='Close',command=dlg.destroy).pack()
