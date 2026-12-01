@@ -1472,6 +1472,26 @@ def model_preview(parent, path=None, appearance_source=None):
         except (OSError,AttributeError):cpu_draw=None
     active_backend='Python'
     native_buffers={}
+    from collections import OrderedDict
+    native_texture_cache=OrderedDict()
+    native_texture_bytes=0
+    def native_texture(tex):
+        nonlocal native_texture_bytes
+        key=id(tex)
+        if key in native_texture_cache:
+            native_texture_cache.move_to_end(key)
+            return native_texture_cache[key]
+        raw=tex.convert('RGBA').tobytes()
+        entry=(tex,(C.c_uint8*len(raw)).from_buffer_copy(raw))
+        cost=len(raw)
+        budget=128*1024*1024
+        if cost<=budget:
+            while native_texture_cache and native_texture_bytes+cost>budget:
+                _,old=native_texture_cache.popitem(last=False)
+                native_texture_bytes-=len(old[1])
+            native_texture_cache[key]=entry
+            native_texture_bytes+=cost
+        return entry
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
@@ -1487,8 +1507,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 if valid:
                     key=id(tex)
                     if key not in buffers:
-                        raw=tex.convert('RGBA').tobytes()
-                        buffers[key]=(tex,(C.c_uint8*len(raw)).from_buffer_copy(raw))
+                        buffers[key]=native_texture(tex)
                     ptr=buffers[key][1];tw,th=tex.size
                 vs=[CpuVertex(*points[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners]
                 triangles.append(CpuTriangle(*vs,ptr,tw,th,fi,repeat))
