@@ -1449,7 +1449,8 @@ def model_preview(parent, path=None, appearance_source=None):
     quality=tk.StringVar(value='Balanced')
     import time
     fps_text=tk.StringVar(value='Render FPS: —')
-    tk.Label(win,textvariable=fps_text,anchor='w').pack(fill='x')
+    fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
+    fps_overlay.place(x=8,y=8,anchor='nw')
     def draw(*args):
         started=time.perf_counter()
         try:
