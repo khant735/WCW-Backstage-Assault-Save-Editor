@@ -1310,7 +1310,17 @@ def model_preview(parent, path=None, appearance_source=None):
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
     photo=None; rendered=None; display_size=(1,1)
     quality=tk.StringVar(value='Balanced')
+    import time
+    fps_text=tk.StringVar(value='Render FPS: —')
+    tk.Label(win,textvariable=fps_text,anchor='w').pack(fill='x')
     def draw(*args):
+        started=time.perf_counter()
+        try:
+            draw_frame(*args)
+        finally:
+            elapsed=max(time.perf_counter()-started,1e-9)
+            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | {quality.get()}')
+    def draw_frame(*args):
         nonlocal photo, rendered, pixel_faces, display_size
         rendered=None; pixel_faces=[]
         canvas.delete("all")
