@@ -1514,6 +1514,10 @@ def model_preview(parent, path=None, appearance_source=None):
                 corner_colors=polygon_colors.get(fi)
                 light=group_lighting.get(face_groups[fi],(100,100,100,100))
                 angle=math.radians(rotation); rc,rs=math.cos(angle),math.sin(angle)
+                identity_color=rgba==(255,255,255,255) and brightness==100
+                if not identity_color:
+                    color_luts=[tuple(min(255,round(n*rgba[k]/255*brightness/100)) for n in range(256)) for k in range(3)]
+                    alpha_lut=tuple(round(n*rgba[3]/255) for n in range(256))
                 for j in range(1,len(face)-1):
                     corners=(0,j,j+1)
                     a,b,c=[points[face[k]] for k in corners]
@@ -1523,10 +1527,16 @@ def model_preview(parent, path=None, appearance_source=None):
                     if valid:
                         ta,tb,tc=[polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]] for k in corners]
                         tw,th=tex.size;tp=tex.load()
-                    for y in range(max(0,math.floor(min(a[1],b[1],c[1]))),min(h,math.ceil(max(a[1],b[1],c[1]))+1)):
-                        for x in range(max(0,math.floor(min(a[0],b[0],c[0]))),min(w,math.ceil(max(a[0],b[0],c[0]))+1)):
-                            u=((b[1]-c[1])*(x+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den
-                            v=((c[1]-a[1])*(x+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den
+                    x0=max(0,math.floor(min(a[0],b[0],c[0])));x1=min(w,math.ceil(max(a[0],b[0],c[0]))+1)
+                    y0=max(0,math.floor(min(a[1],b[1],c[1])));y1=min(h,math.ceil(max(a[1],b[1],c[1]))+1)
+                    ux,uy=b[1]-c[1],c[0]-b[0]
+                    vx,vy=c[1]-a[1],a[0]-c[0]
+                    for y in range(y0,y1):
+                        ur=uy*(y+.5-c[1]);vr=vy*(y+.5-c[1])
+                        for x in range(x0,x1):
+                            dx=x+.5-c[0]
+                            u=(ux*dx+ur)/den
+                            v=(vx*dx+vr)/den
                             t=1-u-v
                             if min(u,v,t)<-1e-8:continue
                             z=u*a[2]+v*b[2]+t*c[2];idx=y*w+x
@@ -1540,7 +1550,7 @@ def model_preview(parent, path=None, appearance_source=None):
                                 tx=math.floor(su*tw)%tw if repeat_uv else max(0,min(tw-1,math.floor(su*tw)))
                                 ty=math.floor(sv*th)%th if repeat_uv else max(0,min(th-1,math.floor(sv*th)))
                                 raw=tp[tx,ty]
-                                color=tuple(min(255,round(raw[k]*rgba[k]/255*brightness/100)) for k in range(3))+(round(raw[3]*rgba[3]/255),)
+                                color=raw if identity_color else (color_luts[0][raw[0]],color_luts[1][raw[1]],color_luts[2][raw[2]],alpha_lut[raw[3]])
                             if corner_colors:
                                 modulation=[sum(weight*corner_colors[k][ch] for weight,k in zip((u,v,t),corners)) for ch in range(4)]
                                 color=tuple(min(255,round(color[k]*modulation[k]/128)) for k in range(3))+(round(color[3]*modulation[3]/255),)
