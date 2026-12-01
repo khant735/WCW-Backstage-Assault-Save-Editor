@@ -1530,7 +1530,8 @@ def model_preview(parent, path=None, appearance_source=None):
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
                 triangles.append((vs,tex if valid else None))
-        key=tuple((vs,id(tex)) for vs,tex in triangles)
+        gw,gh=min(w,4096),min(h,4096)
+        key=(gw,gh,tuple((vs,id(tex)) for vs,tex in triangles))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1539,11 +1540,11 @@ def model_preview(parent, path=None, appearance_source=None):
                 with tempfile.TemporaryDirectory() as folder:
                     mesh=Path(folder)/'mesh.wcm';atlas=Path(folder)/'atlas.rgba'
                     export_mesh(triangles,mesh,atlas)
-                    session=VulkanSession(gpu_exe,mesh,atlas)
+                    session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh)
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
-            gw,gh,raw=session.render(matrix)
-            return Image.frombytes('RGBA',(gw,gh),raw),[],0,session.gpu
+            fw,fh,raw=session.render(matrix)
+            return Image.frombytes('RGBA',(fw,fh),raw),[],0,session.gpu
         return work
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
