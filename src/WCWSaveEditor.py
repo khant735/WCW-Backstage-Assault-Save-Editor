@@ -1447,6 +1447,50 @@ def model_preview(parent, path=None, appearance_source=None):
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
     photo=None; rendered=None; display_size=(1,1)
     quality=tk.StringVar(value='Balanced')
+    backend=tk.StringVar(value='Automatic')
+    workers=tk.StringVar(value='Auto')
+    import ctypes as C
+    class CpuVertex(C.Structure):
+        _fields_=[(n,C.c_float) for n in ('x','y','z','u','v')]
+    class CpuTriangle(C.Structure):
+        _fields_=[('a',CpuVertex),('b',CpuVertex),('c',CpuVertex),('texture',C.POINTER(C.c_uint8))]+[(n,C.c_int) for n in ('tw','th','face','wrap')]
+    cpu_draw=None
+    for dll_path in (RESOURCE_DIR/'wcw_raster.dll',Path(sys.executable).resolve().parent/'wcw_raster.dll',Path(__file__).resolve().parent.parent/'wcw_raster.dll'):
+        if not dll_path.is_file():continue
+        try:
+            cpu_draw=C.CDLL(str(dll_path)).wcw_raster
+            cpu_draw.argtypes=[C.c_int,C.c_int,C.POINTER(C.c_uint8),C.POINTER(C.c_float),C.POINTER(C.c_int32),C.POINTER(CpuTriangle),C.c_int,C.c_int]
+            cpu_draw.restype=C.c_int
+            break
+        except (OSError,AttributeError):cpu_draw=None
+    active_backend='Python'
+    def native_frame(image,points,w,h):
+        if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
+        if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
+        triangles=[];buffers={}
+        selected=palette.get();isolated=isolate.get();repeat=int(wrap_uv.get())
+        for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
+            if isolated and selected!='Original materials' and mat!=selected:continue
+            tex=active_texture(mat,fi) if textured.get() else None
+            for j in range(1,len(face)-1):
+                corners=(0,j,j+1)
+                valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
+                ptr=None;tw=th=0
+                if valid:
+                    key=id(tex)
+                    if key not in buffers:
+                        raw=tex.convert('RGBA').tobytes()
+                        buffers[key]=(tex,(C.c_uint8*len(raw)).from_buffer_copy(raw))
+                    ptr=buffers[key][1];tw,th=tex.size
+                vs=[CpuVertex(*points[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners]
+                triangles.append(CpuTriangle(*vs,ptr,tw,th,fi,repeat))
+        n=w*h
+        rgba=(C.c_uint8*(n*4)).from_buffer_copy(image.tobytes())
+        depth=(C.c_float*n)(*([float('-inf')]*n))
+        picking=(C.c_int32*n)(*([-1]*n))
+        ts=(CpuTriangle*len(triangles))(*triangles)
+        if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),0 if workers.get()=='Auto' else int(workers.get()))!=0:return None
+        return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
     import time
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
@@ -1459,9 +1503,10 @@ def model_preview(parent, path=None, appearance_source=None):
             draw_frame(*args)
         finally:
             elapsed=max(time.perf_counter()-started,1e-9)
-            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()}')
+            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
     def draw_frame(*args):
-        nonlocal photo, rendered, pixel_faces, display_size
+        nonlocal photo, rendered, pixel_faces, display_size, active_backend
+        active_backend='Python'
         raster_start=time.perf_counter()
         rendered=None; pixel_faces=[]
         canvas.delete("all")
@@ -1503,6 +1548,17 @@ def model_preview(parent, path=None, appearance_source=None):
             image=Image.new("RGBA",(w,h),"#20252b")
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
+            native=native_frame(image,points,w,h)
+            if native is not None:
+                image,pixel_faces=native
+                active_backend='Native CPU '+workers.get()
+                timings['raster']=time.perf_counter()-raster_start
+                present_start=time.perf_counter()
+                rendered=image
+                photo=ImageTk.PhotoImage(image.resize(display_size,Image.Resampling.BILINEAR) if image.size!=display_size else image)
+                canvas.create_image(0,0,anchor='nw',image=photo)
+                timings['present']=time.perf_counter()-present_start
+                return
             depth=[float("-inf")]*(w*h)
             pixel_faces=[-1]*(w*h)
             pix=image.load()
@@ -1901,6 +1957,8 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
+    tk.OptionMenu(controls,backend,'Automatic','Python',command=draw).pack(side='left')
+    tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
