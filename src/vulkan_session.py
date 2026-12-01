@@ -1,0 +1,102 @@
+"""Persistent WCWCAWRender binary stream transport. No Tk calls."""
+import math
+import queue
+import subprocess
+import threading
+from pathlib import Path
+
+class VulkanSession:
+    def __init__(self, executable, mesh, atlas, timeout=15):
+        self.timeout = timeout
+        self.events = queue.Queue(maxsize=2)
+        self.closed = threading.Event()
+        self.lock = threading.Lock()
+        exe = Path(executable).resolve()
+        self.process = subprocess.Popen(
+            [str(exe), str(Path(mesh).resolve()), str(Path(atlas).resolve()),
+             'unused.ppm', '--stream'], cwd=str(exe.parent),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+        try:
+            kind, value = self._receive()
+            if kind != 'READY':
+                raise RuntimeError('Vulkan startup failed: '+str(value))
+            self.gpu = value
+        except BaseException:
+            self.close()
+            raise
+
+    def _emit(self, item):
+        while not self.closed.is_set():
+            try:
+                self.events.put(item, timeout=.1)
+                return
+            except queue.Full:
+                pass
+
+    def _read(self):
+        try:
+            pipe = self.process.stdout
+            while not self.closed.is_set():
+                line = pipe.readline(4096)
+                if not line or not line.endswith(b'\n'):
+                    raise RuntimeError('Vulkan stream closed or invalid header')
+                header = line.decode('utf-8', errors='replace').strip()
+                if header.startswith('READY '):
+                    self._emit(('READY', header[6:]))
+                elif header.startswith('FRAME '):
+                    _, w, h, n = header.split()
+                    w,h,n = int(w),int(h),int(n)
+                    if (w,h)!=(512,512) or n!=w*h*4:
+                        raise RuntimeError('Invalid Vulkan framebuffer size')
+                    pixels = pipe.read(n)
+                    if len(pixels)!=n:
+                        raise RuntimeError('Truncated Vulkan framebuffer')
+                    self._emit(('FRAME',(w,h,pixels)))
+                else:
+                    raise RuntimeError(header)
+        except Exception as exc:
+            self._emit(('ERROR',str(exc)))
+
+    def _receive(self):
+        try:
+            kind,value = self.events.get(timeout=self.timeout)
+        except queue.Empty:
+            raise TimeoutError('Vulkan renderer timed out')
+        if kind=='ERROR':
+            raise RuntimeError(value)
+        return kind,value
+
+    def render(self, matrix):
+        values = tuple(float(v) for v in matrix)
+        if len(values)!=16 or not all(math.isfinite(v) for v in values):
+            raise ValueError('Expected 16 finite matrix values')
+        with self.lock:
+            try:
+                if self.closed.is_set():
+                    raise RuntimeError('Vulkan session closed')
+                self.process.stdin.write((' '.join(format(v,'.9g') for v in values)+'\n').encode('ascii'))
+                self.process.stdin.flush()
+                kind,value = self._receive()
+                if kind!='FRAME':
+                    raise RuntimeError('Unexpected Vulkan response')
+                return value
+            except BaseException:
+                self.close()
+                raise
+
+    def close(self):
+        self.closed.set()
+        p = self.process
+        if p.poll() is None:
+            p.kill()
+        try:
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+        self.reader.join(timeout=2)
+        for stream in (p.stdin,p.stdout):
+            if stream is not None:
+                stream.close()
