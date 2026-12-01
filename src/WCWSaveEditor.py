@@ -554,6 +554,34 @@ class PSXTextureVRAM:
         im.putdata([tuple(((v>>k)&31)*255//31 for k in (0,5,10)) for v in self.words])
         return im
 
+def scaled_checkbox(parent, **kwargs):
+    """Use DPI-sized indicator images with native checkbutton input semantics."""
+    import tkinter.font as tkfont
+    root=parent._root()
+    scale=max(.25,float(parent.tk.call('tk','scaling'))*72/96)
+    font=tkfont.nametofont('TkDefaultFont',root=root)
+    size=max(12,round(16*scale),font.metrics('linespace')-2)
+    cache=getattr(root,'_wcw_checkbox_images',None)
+    if cache is None:
+        cache={};root._wcw_checkbox_images=cache
+    if size not in cache:
+        from PIL import Image,ImageDraw,ImageTk
+        images=[]
+        for checked in (False,True):
+            im=Image.new('RGBA',(size*3,size*3),(0,0,0,0))
+            d=ImageDraw.Draw(im);n=size*3;w=max(3,round(n*.075))
+            d.rounded_rectangle((w,w,n-w-1,n-w-1),radius=max(3,n//7),fill='#176bc0' if checked else '#ffffff',outline='#176bc0' if checked else '#737373',width=w)
+            if checked:
+                d.line([(round(n*.24),round(n*.51)),(round(n*.43),round(n*.70)),(round(n*.77),round(n*.31))],fill='white',width=max(3,n//9),joint='curve')
+            images.append(ImageTk.PhotoImage(im.resize((size,size),Image.Resampling.LANCZOS),master=root))
+        cache[size]=images
+    off,on=cache[size]
+    return tk.Checkbutton(parent,indicatoron=False,image=off,selectimage=on,
+                          compound='left',relief='flat',offrelief='flat',
+                          overrelief='flat',borderwidth=0,highlightthickness=max(1,round(scale)),
+                          padx=max(3,round(5*scale)),pady=max(2,round(3*scale)),
+                          anchor='w',**kwargs)
+
 def fit_main_window(sw,sh,dpi_scale):
     # Preserve the reference layout aspect ratio; reserve desktop chrome.
     factor=min(dpi_scale,max(1,sw-32*dpi_scale)/1280,max(1,sh-96*dpi_scale)/720)
@@ -841,7 +869,7 @@ def game_assets(parent):
             tk.Spinbox(win,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,state='readonly',command=render).pack()
             for i,t in enumerate(('Half background + half foreground','Add','Subtract','Add quarter foreground')):
                 tk.Radiobutton(win,text=t,variable=mode,value=i,command=render).pack(anchor='w')
-            tk.Checkbutton(win,text='STP overlay (magenta)',variable=overlay,command=render).pack()
+            scaled_checkbox(win,text='STP overlay (magenta)',variable=overlay,command=render).pack()
             tk.Label(win,text='Background RGB').pack();tk.Entry(win,textvariable=bg).pack()
             tk.Button(win,text='Refresh',command=render).pack();render()
         except Exception as e:messagebox.showerror('Blend preview',str(e),parent=dlg)
@@ -951,8 +979,8 @@ def game_assets(parent):
             tk.Scale(controls,label='Rotation',from_=0,to=360,resolution=90,orient='horizontal',variable=rotation,command=refresh).pack(fill='x')
             for label,v in [('Red',rgba[0]),('Green',rgba[1]),('Blue',rgba[2]),('Alpha',rgba[3])]:
                 tk.Scale(controls,label=label+' %',from_=0,to=200,orient='horizontal',variable=v,command=refresh).pack(fill='x')
-            tk.Checkbutton(controls,text='Mirror horizontal',variable=mirror_u,command=refresh).pack()
-            tk.Checkbutton(controls,text='Mirror vertical',variable=mirror_v,command=refresh).pack()
+            scaled_checkbox(controls,text='Mirror horizontal',variable=mirror_u,command=refresh).pack()
+            scaled_checkbox(controls,text='Mirror vertical',variable=mirror_v,command=refresh).pack()
             tk.Button(controls,text='Reset original',command=reset).pack(side='left')
             tk.Button(controls,text='Export adjusted PNG',command=export_png).pack(side='left')
             refresh()
@@ -1517,7 +1545,7 @@ def model_preview(parent, path=None, appearance_source=None):
             overrides[mat]=(tuple(v.get() for v in values[:4]),values[4].get(),flips[0].get(),flips[1].get(),values[5].get());draw()
         for label,var,limit in zip(("Red","Green","Blue","Alpha","UV rotation","Brightness %"),values,(255,255,255,255,360,200)):
             tk.Scale(dlg,label=label,variable=var,from_=0,to=limit,orient="horizontal",length=320).pack(fill="x")
-        for label,var in zip(("Mirror U","Mirror V"),flips):tk.Checkbutton(dlg,text=label,variable=var).pack(anchor="w")
+        for label,var in zip(("Mirror U","Mirror V"),flips):scaled_checkbox(dlg,text=label,variable=var).pack(anchor="w")
         tk.Button(dlg,text="Apply to preview",command=apply).pack()
         def restore():
             overrides.pop(mat,None)
@@ -1768,8 +1796,8 @@ def model_preview(parent, path=None, appearance_source=None):
     directions=tk.Frame(camera_bar);directions.pack()
     for name,degrees in (("North",0),("East",90),("South",180),("West",270)):
         tk.Button(directions,text=name,command=lambda d=degrees:cardinal(d)).pack(side="left")
-    tk.Checkbutton(directions,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
-    tk.Checkbutton(directions,text="Grid",variable=show_grid,command=draw).pack(side="left")
+    scaled_checkbox(directions,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
+    scaled_checkbox(directions,text="Grid",variable=show_grid,command=draw).pack(side="left")
     def start(event):last[:]=[event.x,event.y]
     def drag(event,pan=False):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
@@ -1780,22 +1808,22 @@ def model_preview(parent, path=None, appearance_source=None):
         state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
     def reset():
         state[:]=[0.,0.,1.,0.,0.];roll.set(0);sync_camera();draw()
-    tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
+    scaled_checkbox(controls,text="Textures",variable=textured,command=draw).pack(side="left")
     combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*dict.fromkeys([*materials,*[m for _,m in face_uv if m is not None]])],width=20)
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
     diagnostics=tk.Frame(win);diagnostics.pack()
-    tk.Checkbutton(diagnostics,text="Isolate selected material",variable=isolate,command=draw).pack(side="left")
+    scaled_checkbox(diagnostics,text="Isolate selected material",variable=isolate,command=draw).pack(side="left")
     tk.Button(diagnostics,text="Material controls",command=edit_material).pack(side="left")
-    tk.Checkbutton(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
+    scaled_checkbox(diagnostics,text="Repeat UV (diagnostic)",variable=wrap_uv,command=draw).pack(side="left")
     nativebar=tk.Frame(win);nativebar.pack()
     tk.Button(nativebar,text="Save appearance",command=appearance_metadata).pack(side="left")
     tk.Button(nativebar,text="Load appearance",command=lambda:appearance_metadata(True)).pack(side="left")
     tk.Button(nativebar,text="Body lighting",command=body_lighting).pack(side="left")
     tk.Button(nativebar,text="Native VRAM material",command=native_material).pack(side="left")
-    tk.Checkbutton(nativebar,text="Use native bindings",variable=use_native,command=draw).pack(side="left")
+    scaled_checkbox(nativebar,text="Use native bindings",variable=use_native,command=draw).pack(side="left")
     tk.Label(win,textvariable=info,wraplength=760).pack()
-    tk.Checkbutton(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
-    tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
+    scaled_checkbox(controls,text="Wireframe",variable=wire,command=draw).pack(side="left")
+    scaled_checkbox(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
@@ -2157,7 +2185,7 @@ def main():
     controls=ttk.Frame(root);controls.pack(fill='x',before=hexframe)
     coloured=tk.BooleanVar(value=True)
     detail=tk.StringVar(value='Hover over a byte for its offset and field')
-    ttk.Checkbutton(controls,text='Colour hex',variable=coloured,command=lambda:show() if data is not None else None).pack(side='left')
+    scaled_checkbox(controls,text='Colour hex',variable=coloured,command=lambda:show() if data is not None else None).pack(side='left')
     jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header','Unlock flags','Progression mask','Hall of Champions','Progression table','Packed state']+[f'CAW {i+1}' for i in range(8)])
     jump.pack(side='left',padx=5)
     def go(event=None):
@@ -2170,7 +2198,7 @@ def main():
     enabled={}
     for j,(c,colour) in enumerate(palette_tags.items()):
         enabled[c]=tk.BooleanVar(value=True)
-        tk.Checkbutton(legend,text=c,fg=colour,variable=enabled[c],command=lambda:show() if data is not None else None).grid(row=j//7,column=j%7,sticky='w')
+        scaled_checkbox(legend,text=c,fg=colour,variable=enabled[c],command=lambda:show() if data is not None else None).grid(row=j//7,column=j%7,sticky='w')
         area.tag_configure(c,foreground=colour)
     area.tag_configure('changed',background='#fde68a',underline=True)
     area.tag_configure('field_selection',background='#bfdbfe')
@@ -2343,7 +2371,7 @@ def main():
         win=tk.Toplevel(root);win.title("Unlabelled binary options")
         vals=[tk.BooleanVar(value=bool(data[0x20C] & (1<<i))) for i in range(2)]
         for i,v in enumerate(vals):
-            tk.Checkbutton(win,text=f"Option {chr(65+i)} (bit {i})",variable=v).pack(anchor="w")
+            scaled_checkbox(win,text=f"Option {chr(65+i)} (bit {i})",variable=v).pack(anchor="w")
         def apply():
             for i,v in enumerate(vals):set_option(data,i,v.get())
             show();win.destroy()
@@ -2355,7 +2383,7 @@ def main():
         panel=tk.Frame(win);panel.pack();vals={}
         for i,name in roster():
             v=tk.BooleanVar(value=not bool(data[0x280+i//8]&(1<<(i%8))));vals[i]=v
-            tk.Checkbutton(panel,text=f"{i:02d} {name}",variable=v).grid(row=i%16,column=i//16,sticky="w")
+            scaled_checkbox(panel,text=f"{i:02d} {name}",variable=v).grid(row=i%16,column=i//16,sticky="w")
         def all_available():
             for v in vals.values():v.set(True)
         def restore():
@@ -2372,7 +2400,7 @@ def main():
         panel=tk.Frame(win);panel.pack();vals={}
         for i,(name,ids) in sorted(costume_groups().items()):
             v=tk.BooleanVar(value=not bool(data[0x288+i//8]&(1<<(i%8))));vals[i]=v
-            tk.Checkbutton(panel,text=f"{i:02d} {name} — costume IDs {', '.join(map(str,ids))}",variable=v).pack(anchor="w")
+            scaled_checkbox(panel,text=f"{i:02d} {name} — costume IDs {', '.join(map(str,ids))}",variable=v).pack(anchor="w")
         def all_available():
             for v in vals.values():v.set(True)
         def restore():
@@ -2389,7 +2417,7 @@ def main():
         vals=[]
         for i,name in enumerate(ARENAS):
             v=tk.BooleanVar(value=False);vals.append(v)
-            tk.Checkbutton(win,text=name+ (" — restricted" if data[0x292]&(1<<i) else " — clear"),variable=v).pack(anchor="w")
+            scaled_checkbox(win,text=name+ (" — restricted" if data[0x292]&(1<<i) else " — clear"),variable=v).pack(anchor="w")
         def apply():
             for i,v in enumerate(vals):
                 if v.get():unlock_arena(data,i)
@@ -2482,7 +2510,7 @@ def main():
                 combo=ttk.Combobox(picker,state='readonly',width=55,values=[label for _,label in options]);combo.pack(padx=10,pady=5)
                 if 0<=row[3]<len(options):combo.current(row[3])
                 mode=tk.BooleanVar(value=False)
-                tk.Checkbutton(picker,text='Apply experimental default parameters',variable=mode).pack()
+                scaled_checkbox(picker,text='Apply experimental default parameters',variable=mode).pack()
                 def apply_choice():
                     idx=combo.current()
                     if idx<0:return
@@ -2535,7 +2563,7 @@ def main():
                 flags={g:tk.BooleanVar(value=False) for g,*_ in rows if g not in (0,21,31)}
                 panel=tk.Frame(picker);panel.pack()
                 for j,(g,label,*_) in enumerate(r for r in rows if r[0] in flags):
-                    tk.Checkbutton(panel,text=label,variable=flags[g]).grid(row=j%13,column=j//13,sticky='w')
+                    scaled_checkbox(panel,text=label,variable=flags[g]).grid(row=j%13,column=j//13,sticky='w')
                 base_groups={1,2,3,8,11,39}
                 clothing={4,7,13,14,15,16,18,19,20,22,23,24,25,28,29,30,32,33,36,37,38}
                 def select_set(gs):
@@ -2544,7 +2572,7 @@ def main():
                 for label,gs in [('Base appearance',base_groups),('Clothing',clothing),('All mapped',set(flags)),('Clear',set())]:
                     tk.Button(buttons,text=label,command=lambda gs=gs:select_set(gs)).pack(side='left')
                 params=tk.BooleanVar(value=True)
-                tk.Checkbutton(picker,text='Copy associated raw colour parameters',variable=params).pack()
+                scaled_checkbox(picker,text='Copy associated raw colour parameters',variable=params).pack()
                 tk.Label(picker,text='Experimental mappings. Body size and length fields are not copied.').pack()
                 def apply():
                     groups=[g for g,v in flags.items() if v.get()]
@@ -2630,7 +2658,7 @@ def main():
                 tk.Label(dlg,text=f"Name {i+1}").grid(row=12+i,column=0)
                 tk.Entry(dlg,textvariable=var,width=24).grid(row=12+i,column=1)
             sync=tk.BooleanVar(value=False)
-            tk.Checkbutton(dlg,text="Synchronise both names",variable=sync).grid(row=14,columnspan=2)
+            scaled_checkbox(dlg,text="Synchronise both names",variable=sync).grid(row=14,columnspan=2)
             def apply_names():
                 try:
                     set_caw_names(data,slot,names[0].get(),names[0].get() if sync.get() else names[1].get())
@@ -2644,7 +2672,7 @@ def main():
                 tk.Spinbox(dlg,from_=0,to=15 if i<8 else 70,textvariable=var,width=6).grid(row=i,column=1)
             tk.Label(dlg,text=f"Ninth value: {ninth} (read only)").grid(row=9,columnspan=2)
             exp=tk.BooleanVar(value=False)
-            tk.Checkbutton(dlg,text="Experimental: allow 11–15 and exceed combined 70",variable=exp).grid(row=10,columnspan=2)
+            scaled_checkbox(dlg,text="Experimental: allow 11–15 and exceed combined 70",variable=exp).grid(row=10,columnspan=2)
             def apply():
                 try:
                     numbers=[int(v.get()) for v in vals]
