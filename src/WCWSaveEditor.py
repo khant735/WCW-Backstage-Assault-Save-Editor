@@ -1471,6 +1471,7 @@ def model_preview(parent, path=None, appearance_source=None):
             break
         except (OSError,AttributeError):cpu_draw=None
     active_backend='Python'
+    native_buffers={}
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
@@ -1492,9 +1493,15 @@ def model_preview(parent, path=None, appearance_source=None):
                 vs=[CpuVertex(*points[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners]
                 triangles.append(CpuTriangle(*vs,ptr,tw,th,fi,repeat))
         n=w*h
-        rgba=(C.c_uint8*(n*4)).from_buffer_copy(image.tobytes())
-        depth=(C.c_float*n)(*([float('-inf')]*n))
-        picking=(C.c_int32*n)(*([-1]*n))
+        if native_buffers.get('size')!=(w,h):
+            native_buffers.clear()
+            native_buffers.update(size=(w,h),rgba=(C.c_uint8*(n*4))(),
+                                  depth=(C.c_float*n)(),picking=(C.c_int32*n)(),
+                                  depth_reset=bytes(C.c_float(float('-inf')))*n)
+        rgba=native_buffers['rgba'];depth=native_buffers['depth'];picking=native_buffers['picking']
+        C.memmove(rgba,image.tobytes(),n*4)
+        C.memmove(depth,native_buffers['depth_reset'],n*4)
+        C.memset(picking,255,n*4)
         ts=(CpuTriangle*len(triangles))(*triangles)
         if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),0 if workers.get()=='Auto' else int(workers.get()))!=0:return None
         return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
