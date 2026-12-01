@@ -1,0 +1,47 @@
+name: Publish v25 verified build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v25.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified build 108
+        run: |
+          gh run download 46688856730 --name WCW-Save-Editor-Windows-x64 --dir packages
+          gh run download 46688856730 --name WCW-Save-Editor-Source --dir packages
+          unzip -t packages/WCW-Save-Editor-Source.zip
+          unzip -t packages/WCW-Save-Editor-Windows-x64.zip
+          unzip -j packages/WCW-Save-Editor-Windows-x64.zip WCWBackstageAssaultSaveEditor.exe -d packages
+          test -s packages/WCWBackstageAssaultSaveEditor.exe
+      - name: Generate synthetic model and texture fixture
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, zlib
+          def chunk(t,d):
+              return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+          raw=b''.join(b'\x00'+b''.join(bytes((255,255,255) if (x//8+y//8)%2 else (32,64,128)) for x in range(32)) for y in range(32))
+          png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',32,32,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+          with zipfile.ZipFile('packages/WCW-Save-Editor-Sample-Assets.zip','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('checker.png',png)
+              z.writestr('quad.obj','mtllib quad.mtl\nv -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl checker\nf 1/1 2/2 3/3\nf 1/1 3/3 4/4\n')
+              z.writestr('quad.mtl','newmtl checker\nKd 1 1 1\nmap_Kd checker.png\n')
+              z.writestr('README.txt','Synthetic OBJ/MTL/PNG fixture for external model and texture testing. Not original WCW data or a native game model. Editor import compatibility is unverified.\n')
+          PY
+          unzip -t packages/WCW-Save-Editor-Sample-Assets.zip
+      - name: Publish verified release
+        run: |
+          if gh release view v25 >/dev/null 2>&1; then
+            echo "v25 already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create v25 packages/*.zip packages/*.exe --target 83cb343df75a5506fcb1bc41664932082092410d --title "v25 - Windows x64" --notes "Build 108 passed source and executable self-tests. Adds system DPI awareness and debounced model viewport resizing. Interactive GUI validation remains pending. Sample assets are synthetic OBJ/MTL/PNG fixtures, not native game models; editor import compatibility is unverified."
