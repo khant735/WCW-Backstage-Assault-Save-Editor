@@ -1543,9 +1543,7 @@ def model_preview(parent, path=None, appearance_source=None):
                     transformed=[]
                     for vertex in vs:
                         u,v=transform_uv(vertex[3],vertex[4],rotation,mu,mv)
-                        # Do not clamp vertices individually: that changes interpolation across a face.
-                        if not (-1e-7<=u<=1+1e-7 and -1e-7<=v<=1+1e-7):return None
-                        transformed.append(vertex[:3]+(max(0.,min(1.,u)),max(0.,min(1.,v))))
+                        transformed.append(vertex[:3]+(u,v))
                     vs=tuple(transformed)
                 colors=polygon_colors.get(fi)
                 if colors:
@@ -1562,7 +1560,8 @@ def model_preview(parent, path=None, appearance_source=None):
                 effects.append(variant)
         gw,gh=min(w,4096),min(h,4096)
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
-        key=(gw,gh,filtering,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
+        repeat=wrap_uv.get()
+        key=(gw,gh,filtering,repeat,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1582,7 +1581,7 @@ def model_preview(parent, path=None, appearance_source=None):
                                 lut=[min(255,round(min(255,round(n*rgba[k]/255*brightness/100))*light[k]*light[3]/10000)) for k in range(3) for n in range(256)]+list(range(256))
                                 converted[effect]=base.point(lut)
                         prepared.append((vs,converted[effect]))
-                    export_mesh(prepared,mesh,atlas)
+                    export_mesh(prepared,mesh,atlas,repeat=repeat)
                     session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
