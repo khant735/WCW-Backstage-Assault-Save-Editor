@@ -36,16 +36,24 @@ struct Atlas {
 };
 int main(int argc,char** argv){
  try{
- if(argc!=4 && argc!=5){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream]");return 2;}
+ if(argc!=4 && argc!=5 && argc!=7){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream [width height]]");return 2;}
  auto m=wcw::loadCandidateMesh(argv[1]);std::vector<uint8_t> rgba(256*256*4);std::ifstream f(argv[2],std::ios::binary);if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size())||f.peek()!=EOF)throw std::runtime_error("Expected 256x256 RGBA atlas");
- Context c;c.init();Atlas atlas(c);atlas.init();
+ uint32_t width=512,height=512;
+ if(argc==7){
+ if(std::string(argv[4])!="--stream")throw std::runtime_error("Dimensions require stream mode");
+ auto dimension=[](const char* value){size_t used=0;std::string str(value);auto n=std::stoul(str,&used);if(used!=str.size()||n<1||n>4096)throw std::runtime_error("Invalid framebuffer dimension");return uint32_t(n);};
+ width=dimension(argv[5]);height=dimension(argv[6]);
+ }
+ Context c;c.init();VkPhysicalDeviceProperties limits{};vkGetPhysicalDeviceProperties(c.gpu,&limits);
+ if(width>limits.limits.maxFramebufferWidth||height>limits.limits.maxFramebufferHeight||std::max(width,height)>limits.limits.maxImageDimension2D)throw std::runtime_error("Framebuffer exceeds device limits");
+ Atlas atlas(c);atlas.init();
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
- wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,512,512);
+ wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,width,height);
  wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
  wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
  // X is vertical; Y is candidate depth; Z is horizontal.
- bool stream=argc==5 && std::string(argv[4])=="--stream";
+ bool stream=argc>=5 && std::string(argv[4])=="--stream";
  bool session=(argc==5 && std::string(argv[4])=="--session")||stream;
  std::string view=argc==5&&!session?argv[4]:"front";
  float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!(extent>0))throw std::runtime_error("Empty bounds");float s=1.8f/extent;
@@ -64,7 +72,7 @@ int main(int argc,char** argv){
  VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
  Context::check(vkBeginCommandBuffer(cmd,&b));
  if(!uploaded)atlas.upload(cmd,staging.get());
- target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,transform,512,512);target.end(cmd);read.record(cmd,target);
+ target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,transform,width,height);target.end(cmd);read.record(cmd,target);
  Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
  Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
  if(!stream)read.savePPM(argv[3]);
@@ -86,7 +94,7 @@ int main(int argc,char** argv){
  std::string extra;if(input>>extra)valid=false;
  if(!valid){std::cout<<"ERROR invalid matrix"<<std::endl;continue;}
  frame(transform);
- if(stream){auto pixels=read.pixels();std::cout<<"FRAME 512 512 "<<pixels.size()<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();}
+ if(stream){auto pixels=read.pixels();std::cout<<"FRAME "<<width<<" "<<height<<" "<<pixels.size()<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();}
  else std::cout<<"FRAME"<<std::endl;
  }
  return 0;
