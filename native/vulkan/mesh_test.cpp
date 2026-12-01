@@ -1,3 +1,4 @@
+#include "frame_readback.hpp"
 #include "candidate_mesh.hpp"
 #include "mesh_texture_binding.hpp"
 #include "offscreen_target.hpp"
