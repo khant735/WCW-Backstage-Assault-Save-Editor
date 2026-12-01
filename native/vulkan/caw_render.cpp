@@ -1,0 +1,45 @@
+#include "candidate_mesh.hpp"
+#include "mesh_pipeline.hpp"
+#include "mesh_texture_binding.hpp"
+#include "frame_readback.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+struct Context {
+ VkInstance instance{};VkDevice device{};VkPhysicalDevice gpu{};VkQueue queue{};VkCommandPool pool{};uint32_t family{};
+ static void check(VkResult r){if(r!=VK_SUCCESS)throw std::runtime_error("Vulkan error "+std::to_string(int(r)));}
+ ~Context(){if(device){vkDeviceWaitIdle(device);if(pool)vkDestroyCommandPool(device,pool,nullptr);vkDestroyDevice(device,nullptr);}if(instance)vkDestroyInstance(instance,nullptr);}
+ void init(){
+ VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.apiVersion=VK_API_VERSION_1_1;
+ VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;check(vkCreateInstance(&ci,nullptr,&instance));
+ uint32_t n=0;check(vkEnumeratePhysicalDevices(instance,&n,nullptr));std::vector<VkPhysicalDevice> devices(n);check(vkEnumeratePhysicalDevices(instance,&n,devices.data()));
+ int best=-1;for(auto d:devices){VkPhysicalDeviceProperties p{};vkGetPhysicalDeviceProperties(d,&p);if(p.apiVersion<VK_API_VERSION_1_1)continue;uint32_t q=0;vkGetPhysicalDeviceQueueFamilyProperties(d,&q,nullptr);std::vector<VkQueueFamilyProperties> qs(q);vkGetPhysicalDeviceQueueFamilyProperties(d,&q,qs.data());for(uint32_t i=0;i<q;++i)if(qs[i].queueCount&&(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT)){int score=p.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU?2:1;if(score>best){best=score;gpu=d;family=i;}break;}}
+ if(!gpu)throw std::runtime_error("No graphics device");
+ float priority=1;VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};qi.queueFamilyIndex=family;qi.queueCount=1;qi.pQueuePriorities=&priority;VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};di.queueCreateInfoCount=1;di.pQueueCreateInfos=&qi;check(vkCreateDevice(gpu,&di,nullptr,&device));vkGetDeviceQueue(device,family,0,&queue);
+ VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pc.queueFamilyIndex=family;check(vkCreateCommandPool(device,&pc,nullptr,&pool));
+ }
+ uint32_t type(uint32_t bits,VkMemoryPropertyFlags flags){VkPhysicalDeviceMemoryProperties p{};vkGetPhysicalDeviceMemoryProperties(gpu,&p);for(uint32_t i=0;i<p.memoryTypeCount;++i)if((bits&(1u<<i))&&(p.memoryTypes[i].propertyFlags&flags)==flags)return i;throw std::runtime_error("Memory type");}
+};
+struct Atlas {
+ Context& c;VkImage image{};VkDeviceMemory memory{};VkImageView view{};
+ explicit Atlas(Context& ctx):c(ctx){}
+ ~Atlas(){if(view)vkDestroyImageView(c.device,view,nullptr);if(image)vkDestroyImage(c.device,image,nullptr);if(memory)vkFreeMemory(c.device,memory,nullptr);}
+ void init(){VkImageCreateInfo i{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};i.imageType=VK_IMAGE_TYPE_2D;i.format=VK_FORMAT_R8G8B8A8_UNORM;i.extent={256,256,1};i.mipLevels=1;i.arrayLayers=1;i.samples=VK_SAMPLE_COUNT_1_BIT;i.tiling=VK_IMAGE_TILING_OPTIMAL;i.usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;Context::check(vkCreateImage(c.device,&i,nullptr,&image));VkMemoryRequirements r{};vkGetImageMemoryRequirements(c.device,image,&r);VkMemoryAllocateInfo a{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};a.allocationSize=r.size;a.memoryTypeIndex=c.type(r.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);Context::check(vkAllocateMemory(c.device,&a,nullptr,&memory));Context::check(vkBindImageMemory(c.device,image,memory,0));VkImageViewCreateInfo v{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};v.image=image;v.viewType=VK_IMAGE_VIEW_TYPE_2D;v.format=i.format;v.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};Context::check(vkCreateImageView(c.device,&v,nullptr,&view));}
+ void upload(VkCommandBuffer cmd,VkBuffer buffer){VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=image;b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);VkBufferImageCopy r{};r.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.imageExtent={256,256,1};vkCmdCopyBufferToImage(cmd,buffer,image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&r);b.oldLayout=b.newLayout;b.newLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;b.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&b);}
+};
+int main(int argc,char** argv){
+ try{
+ if(argc!=4){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm");return 2;}
+ auto m=wcw::loadCandidateMesh(argv[1]);std::vector<uint8_t> rgba(256*256*4);std::ifstream f(argv[2],std::ios::binary);if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size())||f.peek()!=EOF)throw std::runtime_error("Expected 256x256 RGBA atlas");
+ Context c;c.init();Atlas atlas(c);atlas.init();
+ wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+ wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,512,512);
+ wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
+ wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
+ float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
+ // Diagnostic orthographic view along Z; no modification of source geometry.
+ float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!(extent>0))throw std::runtime_error("Empty bounds");float s=1.8f/extent;
+ float matrix[16]={s,0,0,0,0,-s,0,0,0,0,s*.5f,0,-s*(hi[0]+lo[0])*.5f,s*(hi[1]+lo[1])*.5f,.5f-s*(hi[2]+lo[2])*.25f,1};
+ VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));atlas.upload(cmd,staging.get());target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,matrix,512,512);target.end(cmd);read.record(cmd,target);Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));read.savePPM(argv[3]);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;
+ }catch(const std::exception& e){std::printf("FAIL: %s\n",e.what());return 1;}
+}
