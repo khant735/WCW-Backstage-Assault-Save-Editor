@@ -562,7 +562,6 @@ def configure_editor_window(window):
     window.geometry(f'{min(round(1280*scale),available_w)}x{min(round(720*scale),available_h)}')
     window.minsize(min(round(480*scale),available_w),min(round(420*scale),available_h))
     window.resizable(True,True)
-    install_window_modes(window)
 
 def install_window_modes(window):
     previous={'geometry':None,'state':'normal'}
@@ -600,9 +599,6 @@ def install_window_modes(window):
     window.bind('<Control-F11>',popup,add='+')
 
 def responsive_actions(frame, actions):
-    window=frame.winfo_toplevel()
-    if hasattr(window,'_wcw_window_mode_menu'):
-        actions=[('Window mode',lambda:window._wcw_window_mode_menu.tk_popup(frame.winfo_rootx(),frame.winfo_rooty()+frame.winfo_height())),*actions]
     buttons=[tk.Button(frame,text=label,command=fn) for label,fn in actions]
     menu=tk.Menu(frame,tearoff=False)
     for label,fn in actions:menu.add_command(label=label,command=fn)
@@ -1307,7 +1303,7 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");configure_editor_window(win)
+    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");configure_editor_window(win);install_window_modes(win)
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
