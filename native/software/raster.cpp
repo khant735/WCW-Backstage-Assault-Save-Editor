@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <thread>
 #include <vector>
+#include <mutex>
+#include <condition_variable>
+#include <functional>
 #ifdef _WIN32
 #define API extern "C" __declspec(dllexport)
 #else
@@ -16,6 +19,63 @@ struct Triangle {
     const uint8_t* texture;
     int tw,th,face,wrap;
 };
+// Explicit shutdown is required before unloading the DLL.
+class WorkerPool {
+    std::mutex mutex;
+    std::condition_variable wake,done;
+    std::vector<std::thread> threads;
+    std::function<void()> job;
+    unsigned generation=0;
+    int pending=0,active=0;
+    bool stopping=false;
+public:
+    void execute(int workers,const std::function<void()>& task) {
+        std::unique_lock<std::mutex> lock(mutex);
+        try {
+            while(int(threads.size())<workers-1) {
+                int index=int(threads.size());
+                unsigned initial=generation;
+                threads.emplace_back([this,index,initial] {
+                    std::unique_lock<std::mutex> guard(mutex);
+                    unsigned seen=initial;
+                    for(;;) {
+                        wake.wait(guard,[&]{return stopping||generation!=seen;});
+                        if(stopping)return;
+                        seen=generation;
+                        if(index>=active)continue;
+                        guard.unlock();
+                        job();
+                        guard.lock();
+                        if(--pending==0)done.notify_one();
+                    }
+                });
+            }
+        } catch(...) {}
+        active=std::min(workers-1,int(threads.size()));
+        pending=active;
+        job=task;
+        ++generation;
+        wake.notify_all();
+        lock.unlock();
+        task();
+        lock.lock();
+        done.wait(lock,[&]{return pending==0;});
+        job={};
+    }
+    void shutdown() {
+        {std::lock_guard<std::mutex> lock(mutex);stopping=true;}
+        wake.notify_all();
+        for(auto& t:threads)t.join();
+        threads.clear();
+        stopping=false;
+    }
+};
+static std::mutex* call_mutex=new std::mutex;
+static WorkerPool* pool=new WorkerPool;
+API void wcw_raster_shutdown() {
+    std::lock_guard<std::mutex> lock(*call_mutex);
+    pool->shutdown();
+}
 API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                    const Triangle* tris,int count,int workers) {
     if(w<=0||h<=0||w>8192||h>8192||count<0||!rgba||!depth||!picking||(!tris&&count)) return -1;
@@ -63,10 +123,7 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
     };
     unsigned hw=std::max(1u,std::thread::hardware_concurrency());
     workers=std::clamp(workers>0?workers:int(hw),1,std::min(64,nx*ny));
-    std::vector<std::thread> pool;
-    try { for(int i=1;i<workers;++i) pool.emplace_back(run); }
-    catch(...) { /* existing workers and caller finish remaining tiles */ }
-    run();
-    for(auto& thread:pool) thread.join();
+    std::lock_guard<std::mutex> lock(*call_mutex);
+    pool->execute(workers,run);
     return 0;
 }
