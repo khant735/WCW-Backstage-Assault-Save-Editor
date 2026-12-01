@@ -1507,7 +1507,6 @@ def model_preview(parent, path=None, appearance_source=None):
             native_texture_bytes+=cost
         return entry
     def native_frame(image,points,w,h):
-        nonlocal native_worker_count
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
         triangles=[];buffers={}
@@ -1526,51 +1525,70 @@ def model_preview(parent, path=None, appearance_source=None):
                     ptr=buffers[key][1];tw,th=tex.size
                 vs=[CpuVertex(*points[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners]
                 triangles.append(CpuTriangle(*vs,ptr,tw,th,fi,repeat))
-        n=w*h
-        if native_buffers.get('size')!=(w,h):
-            native_buffers.clear()
-            native_buffers.update(size=(w,h),rgba=(C.c_uint8*(n*4))(),
-                                  depth=(C.c_float*n)(),picking=(C.c_int32*n)(),
-                                  depth_reset=bytes(C.c_float(float('-inf')))*n)
-        rgba=native_buffers['rgba'];depth=native_buffers['depth'];picking=native_buffers['picking']
-        background=image.tobytes()
-        ts=(CpuTriangle*len(triangles))(*triangles)
-        def render_trial(mode,threads):
-            if simd_set is not None and simd_set(mode)!=0:return None
-            C.memmove(rgba,background,n*4)
-            C.memmove(depth,native_buffers['depth_reset'],n*4)
-            C.memset(picking,255,n*4)
-            started=time.perf_counter()
-            if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),threads)!=0:return None
-            return time.perf_counter()-started
         mode=simd_modes[simd.get()]
         threads=0 if workers.get()=='Auto' else int(workers.get())
-        if simd_set is not None and (mode==0 or threads==0):
-            key=(w,h,len(ts),mode,threads)
-            if key not in tuning:
-                modes=[mode] if mode else [v for v in simd_modes.values() if v]
-                counts=[threads] if threads else [1,2,4,8]
-                tuning[key]={'queue':[(m,t) for m in modes for t in counts],'scores':{},'best':None}
-                if len(tuning)>16: tuning.pop(next(iter(tuning)))
-            trial=tuning[key]
-            if trial['queue']:
-                m,t=trial['queue'].pop(0)
-                elapsed=render_trial(m,t)
-                if elapsed is not None:
-                    trial['scores'][m,t]=elapsed
-                    trial['best']=min(trial['scores'],key=trial['scores'].get)
-                    native_worker_count=t
-                    return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
-            if trial['best'] is not None:mode,threads=trial['best']
-        if render_trial(mode,threads) is None:return None
-        native_worker_count=threads
-        return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
+        background=image.tobytes()
+        ts=(CpuTriangle*len(triangles))(*triangles)
+        requested=(mode,threads)
+        def work():
+            nonlocal native_worker_count
+            # Keep texture storage alive for the entire native call.
+            keepalive=buffers
+            n=w*h
+            if native_buffers.get('size')!=(w,h):
+                native_buffers.clear()
+                native_buffers.update(size=(w,h),rgba=(C.c_uint8*(n*4))(),
+                                      depth=(C.c_float*n)(),picking=(C.c_int32*n)(),
+                                      depth_reset=bytes(C.c_float(float('-inf')))*n)
+            rgba=native_buffers['rgba'];depth=native_buffers['depth'];picking=native_buffers['picking']
+            def render_trial(mode,threads):
+                if simd_set is not None and simd_set(mode)!=0:return None
+                C.memmove(rgba,background,n*4)
+                C.memmove(depth,native_buffers['depth_reset'],n*4)
+                C.memset(picking,255,n*4)
+                started=time.perf_counter()
+                if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),threads)!=0:return None
+                return time.perf_counter()-started
+            mode,threads=requested
+            if simd_set is not None and (mode==0 or threads==0):
+                key=(w,h,len(ts),mode,threads)
+                if key not in tuning:
+                    modes=[mode] if mode else [v for v in simd_modes.values() if v]
+                    counts=[threads] if threads else [1,2,4,8]
+                    tuning[key]={'queue':[(m,t) for m in modes for t in counts],'scores':{},'best':None}
+                    if len(tuning)>16: tuning.pop(next(iter(tuning)))
+                trial=tuning[key]
+                if trial['queue']:
+                    m,t=trial['queue'].pop(0)
+                    elapsed=render_trial(m,t)
+                    if elapsed is not None:
+                        trial['scores'][m,t]=elapsed
+                        trial['best']=min(trial['scores'],key=trial['scores'].get)
+                        native_worker_count=t
+                        return Image.frombytes('RGBA',(w,h),bytes(rgba)),(C.c_int32*n).from_buffer_copy(picking),native_worker_count,simd_get() if simd_get else 0
+                if trial['best'] is not None:mode,threads=trial['best']
+            if render_trial(mode,threads) is None:return None
+            native_worker_count=threads
+            return Image.frombytes('RGBA',(w,h),bytes(rgba)),(C.c_int32*n).from_buffer_copy(picking),native_worker_count,simd_get() if simd_get else 0
+        return work
     import time
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
     timings={'raster':0.,'present':0.}
+    import concurrent.futures
+    executor=concurrent.futures.ThreadPoolExecutor(max_workers=1,thread_name_prefix='wcw-render')
+    pending=None
+    redraw_pending=False
+    native_failed=False
+    def close_renderer(event):
+        if event.widget is canvas:executor.shutdown(wait=False,cancel_futures=True)
+    canvas.bind('<Destroy>',close_renderer,add='+')
     def draw(*args):
+        nonlocal redraw_pending
+        if pending is not None:
+            redraw_pending=True
+            return
         timings.update(raster=0.,present=0.)
         started=time.perf_counter()
         try:
@@ -1579,11 +1597,12 @@ def model_preview(parent, path=None, appearance_source=None):
             elapsed=max(time.perf_counter()-started,1e-9)
             fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
     def draw_frame(*args):
-        nonlocal photo, rendered, pixel_faces, display_size, active_backend
+        nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed
         active_backend='Python'
         raster_start=time.perf_counter()
-        rendered=None; pixel_faces=[]
-        canvas.delete("all")
+        if wire.get():
+            rendered=None;pixel_faces=[]
+            canvas.delete('all')
         yaw,pitch,zoom,px,py=state
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
@@ -1622,17 +1641,40 @@ def model_preview(parent, path=None, appearance_source=None):
             image=Image.new("RGBA",(w,h),"#20252b")
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
-            native=native_frame(image,points,w,h)
+            native=None if native_failed else native_frame(image,points,w,h)
             if native is not None:
-                image,pixel_faces=native
-                active_backend='Native CPU '+(str(native_worker_count) if native_worker_count else workers.get())+' | '+({1:'Scalar',2:'SSE',4:'AVX2'}.get(simd_get(),'Unknown') if simd_get else 'Legacy DLL')
-                timings['raster']=time.perf_counter()-raster_start
-                present_start=time.perf_counter()
-                rendered=image
-                photo=ImageTk.PhotoImage(image.resize(display_size,Image.Resampling.BILINEAR) if image.size!=display_size else image)
-                canvas.create_image(0,0,anchor='nw',image=photo)
-                timings['present']=time.perf_counter()-present_start
+                target=display_size
+                pending=executor.submit(native)
+                def poll():
+                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size
+                    if not pending.done():
+                        canvas.after(8,poll)
+                        return
+                    try: result=pending.result()
+                    except Exception: result=None
+                    pending=None
+                    if result is None:
+                        native_failed=True
+                        redraw_pending=False
+                        draw()
+                        return
+                    image,pixel_faces,count,mode=result
+                    active_backend='Native CPU '+str(count or 'Auto')+' | '+{1:'Scalar',2:'SSE',4:'AVX2'}.get(mode,'Legacy DLL')
+                    display_size=target
+                    rendered=image
+                    present_start=time.perf_counter()
+                    photo=ImageTk.PhotoImage(image.resize(target,Image.Resampling.BILINEAR) if image.size!=target else image)
+                    canvas.delete("all")
+                    canvas.create_image(0,0,anchor='nw',image=photo)
+                    elapsed=max(time.perf_counter()-raster_start,1e-9)
+                    fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Present {(time.perf_counter()-present_start)*1000:.1f} ms | {active_backend}')
+                    if redraw_pending:
+                        redraw_pending=False
+                        canvas.after_idle(draw)
+                canvas.after(8,poll)
                 return
+            rendered=None;pixel_faces=[]
+            canvas.delete("all")
             depth=[float("-inf")]*(w*h)
             pixel_faces=[-1]*(w*h)
             pix=image.load()
