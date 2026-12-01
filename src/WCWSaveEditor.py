@@ -1528,7 +1528,7 @@ def model_preview(parent, path=None, appearance_source=None):
             for j in range(1,len(face)-1):
                 corners=(0,j,j+1)
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
-                vs=tuple((*vertices[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners)
+                vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
                 triangles.append((vs,tex if valid else None))
         key=tuple((vs,id(tex)) for vs,tex in triangles)
         yaw,pitch,zoom,px,py=state
