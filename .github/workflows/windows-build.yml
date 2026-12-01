@@ -33,10 +33,34 @@ jobs:
           if errorlevel 1 exit /b 1
       - name: Test native renderer
         run: python native/software/test_raster.py
+      - name: Install Vulkan development libraries
+        shell: pwsh
+        run: |
+          $installed = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install vulkan:x64-windows glslang:x64-windows
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+            Start-Sleep -Seconds (5 * $attempt)
+          }
+          if (-not $installed) { throw 'Vulkan dependencies unavailable' }
+      - name: Build and test Vulkan renderer
+        shell: pwsh
+        run: |
+          cmake -S native/vulkan -B build/vulkan -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/vulkan --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build/vulkan --build-config Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --install build/vulkan --config Release --prefix build/vulkan-package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in @('WCWCAWRender.exe','shaders/mesh.vert.spv','shaders/mesh.frag.spv')) {
+            if (-not (Test-Path "build/vulkan-package/$file")) { throw "Missing Vulkan asset: $file" }
+          }
       - name: Install packager
         run: python -m pip install pyinstaller==6.12.0
       - name: Build Windows executable
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" src/WCWSaveEditor.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" --add-binary "build/vulkan-package/WCWCAWRender.exe;resources/vulkan" --add-data "build/vulkan-package/shaders;resources/vulkan/shaders" src/WCWSaveEditor.py
       - name: Smoke test executable
         shell: pwsh
         run: |
