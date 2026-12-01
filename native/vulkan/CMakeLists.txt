@@ -16,3 +16,5 @@ target_compile_features(WCWCachePolicyTest PRIVATE cxx_std_17)
 target_link_libraries(WCWCachePolicyTest PRIVATE Vulkan::Vulkan)
 enable_testing()
 add_test(NAME WCWCachePolicy COMMAND WCWCachePolicyTest)
+
+install(TARGETS WCWCachePolicyTest RUNTIME DESTINATION .)
