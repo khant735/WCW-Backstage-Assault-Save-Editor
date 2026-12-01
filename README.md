@@ -8,6 +8,12 @@ Experimental Python/Tkinter editor for 16 KiB raw WCW Backstage Assault PS1 save
 
 ![Save Editor v20.1 showing animated icon preview, save metadata, CRC16 validation and hex table](screenshots/save-editor-v20.1.png)
 
+### Additional screenshots — 1 December 2026
+
+![Save Editor screenshot captured at 14:14:56](Screenshot%202026-12-01%20141456.png)
+
+![Save Editor screenshot captured at 14:16:09](Screenshot%202026-12-01%20141609.png)
+
 ## Running
 
 Install Python 3 with Tkinter on Windows, then run `Launch_WCWSaveEditor.bat` or `python src/WCWSaveEditor.py`. Keep the `resources/` directory alongside `src/`. Back up your save before editing.
