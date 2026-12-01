@@ -25,18 +25,21 @@ target_link_libraries(WCWMeshTest PRIVATE Vulkan::Vulkan)
 add_test(NAME WCWMeshTopology COMMAND WCWMeshTest)
 install(TARGETS WCWMeshTest RUNTIME DESTINATION .)
 
-find_program(WCW_GLSLANG NAMES glslangValidator glslang
- HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/glslang" "$ENV{VCPKG_INSTALLATION_ROOT}/installed/${VCPKG_TARGET_TRIPLET}/tools/glslang" "$ENV{VULKAN_SDK}/Bin")
-if(NOT WCW_GLSLANG)
- message(FATAL_ERROR "GLSL compiler not found")
-endif()
+# vcpkg's glslang package provides CMake library targets, but does not
+# necessarily ship the glslangValidator executable.
+# Use glslang's CMake targets and build a small offline compiler instead.
+find_package(glslang CONFIG REQUIRED)
+add_executable(WCWShaderCompiler shader_compiler.cpp)
+target_compile_features(WCWShaderCompiler PRIVATE cxx_std_17)
+target_link_libraries(WCWShaderCompiler PRIVATE glslang::glslang glslang::SPIRV glslang::glslang-default-resource-limits)
+set(WCW_SHADER_COMPILER "$<TARGET_FILE:WCWShaderCompiler>")
 foreach(stage vert frag)
  set(src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/mesh.${stage}")
  set(out "${CMAKE_CURRENT_BINARY_DIR}/shaders/mesh.${stage}.spv")
  add_custom_command(OUTPUT "${out}"
  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
- COMMAND "${WCW_GLSLANG}" -V --target-env vulkan1.0 -o "${out}" "${src}"
- DEPENDS "${src}" VERBATIM)
+ COMMAND ${WCW_SHADER_COMPILER} "${src}" "${out}"
+ DEPENDS "${src}" WCWShaderCompiler VERBATIM)
  list(APPEND WCW_SHADER_OUTPUTS "${out}")
 endforeach()
 add_custom_target(WCWShaders ALL DEPENDS ${WCW_SHADER_OUTPUTS})
