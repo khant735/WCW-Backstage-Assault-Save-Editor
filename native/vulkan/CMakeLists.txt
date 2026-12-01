@@ -5,3 +5,8 @@ add_executable(WCWVulkanProbe probe.cpp)
 target_compile_features(WCWVulkanProbe PRIVATE cxx_std_17)
 target_link_libraries(WCWVulkanProbe PRIVATE Vulkan::Vulkan)
 install(TARGETS WCWVulkanProbe RUNTIME DESTINATION .)
+
+add_executable(WCWVulkanTextureTest texture_test.cpp)
+target_compile_features(WCWVulkanTextureTest PRIVATE cxx_std_17)
+target_link_libraries(WCWVulkanTextureTest PRIVATE Vulkan::Vulkan)
+install(TARGETS WCWVulkanTextureTest RUNTIME DESTINATION .)
