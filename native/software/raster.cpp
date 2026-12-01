@@ -101,6 +101,27 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
         p.ux=(b.y-c.y)*inv;p.uy=(c.x-b.x)*inv;
         p.vx=(c.y-a.y)*inv;p.vy=(a.x-c.x)*inv;
     }
+    // Preserve original triangle order within each tile for depth ties and alpha blending.
+    std::vector<std::vector<int>> bins;
+    bool indexed=false;
+    try {
+        bins.resize(nx*ny);
+        size_t references=0;
+        constexpr size_t max_references=8*1024*1024;
+        indexed=true;
+        for(int i=0;i<count;++i) {
+            const auto& p=prepared[i];
+            if(p.left>=p.right||p.top>=p.bottom)continue;
+            int tx0=p.left/tile,tx1=(p.right-1)/tile;
+            int ty0=p.top/tile,ty1=(p.bottom-1)/tile;
+            references+=size_t(tx1-tx0+1)*size_t(ty1-ty0+1);
+            if(references>max_references){indexed=false;break;}
+            for(int ty=ty0;ty<=ty1;++ty)
+                for(int tx=tx0;tx<=tx1;++tx)
+                    bins[ty*nx+tx].push_back(i);
+        }
+    } catch(...) {indexed=false;}
+    if(!indexed)bins.clear();
     std::atomic<int> next{0};
     auto run=[&] {
         for(;;) {
@@ -108,7 +129,9 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
             if(id>=nx*ny) break;
             int x0=(id%nx)*tile,y0=(id/nx)*tile;
             int x1=std::min(w,x0+tile),y1=std::min(h,y0+tile);
-            for(int i=0;i<count;++i) {
+            const int candidates=indexed?int(bins[id].size()):count;
+            for(int candidate=0;candidate<candidates;++candidate) {
+                const int i=indexed?bins[id][candidate]:candidate;
                 const auto& q=tris[i];const auto& a=q.a;const auto& b=q.b;const auto& c=q.c;
                 const auto& p=prepared[i];
                 int left=std::max(x0,p.left),right=std::min(x1,p.right);
