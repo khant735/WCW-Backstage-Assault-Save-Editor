@@ -1,0 +1,26 @@
+name: Native software renderer
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/software/**'
+      - '.github/workflows/software-renderer.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build DLL
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /std:c++17 /O2 /EHsc /LD /MT native\software\raster.cpp /link /OUT:wcw_raster.dll
+      - name: Test and benchmark
+        run: python native/software/test_raster.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wcw-native-software-x64
+          path: wcw_raster.dll
