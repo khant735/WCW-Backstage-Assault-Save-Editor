@@ -1458,7 +1458,14 @@ def model_preview(parent, path=None, appearance_source=None):
     for dll_path in (RESOURCE_DIR/'wcw_raster.dll',Path(sys.executable).resolve().parent/'wcw_raster.dll',Path(__file__).resolve().parent.parent/'wcw_raster.dll'):
         if not dll_path.is_file():continue
         try:
-            cpu_draw=C.CDLL(str(dll_path)).wcw_raster
+            cpu_library=C.CDLL(str(dll_path))
+            cpu_draw=cpu_library.wcw_raster
+            if hasattr(cpu_library,'wcw_raster_shutdown'):
+                import atexit
+                shutdown=cpu_library.wcw_raster_shutdown
+                shutdown.argtypes=[]
+                shutdown.restype=None
+                atexit.register(shutdown)
             cpu_draw.argtypes=[C.c_int,C.c_int,C.POINTER(C.c_uint8),C.POINTER(C.c_float),C.POINTER(C.c_int32),C.POINTER(CpuTriangle),C.c_int,C.c_int]
             cpu_draw.restype=C.c_int
             break
