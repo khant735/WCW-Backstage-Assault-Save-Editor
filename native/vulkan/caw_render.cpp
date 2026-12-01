@@ -8,6 +8,10 @@
 #include <iostream>
 #include <sstream>
 #include <cmath>
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#endif
 struct Context {
  VkInstance instance{};VkDevice device{};VkPhysicalDevice gpu{};VkQueue queue{};VkCommandPool pool{};uint32_t family{};
  static void check(VkResult r){if(r!=VK_SUCCESS)throw std::runtime_error("Vulkan error "+std::to_string(int(r)));}
@@ -32,7 +36,7 @@ struct Atlas {
 };
 int main(int argc,char** argv){
  try{
- if(argc!=4 && argc!=5){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right]");return 2;}
+ if(argc!=4 && argc!=5){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream]");return 2;}
  auto m=wcw::loadCandidateMesh(argv[1]);std::vector<uint8_t> rgba(256*256*4);std::ifstream f(argv[2],std::ios::binary);if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size())||f.peek()!=EOF)throw std::runtime_error("Expected 256x256 RGBA atlas");
  Context c;c.init();Atlas atlas(c);atlas.init();
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -41,7 +45,8 @@ int main(int argc,char** argv){
  wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
  // X is vertical; Y is candidate depth; Z is horizontal.
- bool session=argc==5 && std::string(argv[4])=="--session";
+ bool stream=argc==5 && std::string(argv[4])=="--stream";
+ bool session=(argc==5 && std::string(argv[4])=="--session")||stream;
  std::string view=argc==5&&!session?argv[4]:"front";
  float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!(extent>0))throw std::runtime_error("Empty bounds");float s=1.8f/extent;
  int horizontal=2,depth=1;float sign=1;
@@ -62,10 +67,16 @@ int main(int argc,char** argv){
  target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,transform,512,512);target.end(cmd);read.record(cmd,target);
  Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
  Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
- read.savePPM(argv[3]);
+ if(!stream)read.savePPM(argv[3]);
  };
  if(!session){frame(matrix);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;}
  VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);
+ // Stream protocol: a newline-terminated READY header, followed by
+ // one FRAME width height byte_count header and raw RGBA bytes per request.
+ // The command input consists of 16 whitespace-separated finite floats.
+#ifdef _WIN32
+ if(stream)_setmode(_fileno(stdout),_O_BINARY);
+#endif
  std::cout<<"READY "<<props.deviceName<<std::endl;
  std::string line;
  while(std::getline(std::cin,line)){
@@ -74,7 +85,9 @@ int main(int argc,char** argv){
  for(float& v:transform){if(!(input>>v)||!std::isfinite(v)){valid=false;break;}}
  std::string extra;if(input>>extra)valid=false;
  if(!valid){std::cout<<"ERROR invalid matrix"<<std::endl;continue;}
- frame(transform);std::cout<<"FRAME"<<std::endl;
+ frame(transform);
+ if(stream){auto pixels=read.pixels();std::cout<<"FRAME 512 512 "<<pixels.size()<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();}
+ else std::cout<<"FRAME"<<std::endl;
  }
  return 0;
  }catch(const std::exception& e){std::printf("FAIL: %s\n",e.what());return 1;}
