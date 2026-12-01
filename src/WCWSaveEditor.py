@@ -1044,7 +1044,32 @@ def pup_palette_image(raw, params):
     colors=[bytes([*((((v>>s)&31)*255//31) for s in (0,5,10)),255 if v else 0]) for v in pal]
     return Image.frombytes('RGBA',(w,h),b''.join(colors[i] for i in pixels))
 
-def export_native_v3o_candidate(raw, target):
+def decode_reference_psh_atlas(raw):
+    import struct
+    if raw[:4]!=b'SHPP' or len(raw)<16:raise ValueError("Invalid reference PSH")
+    count=struct.unpack_from('<I',raw,8)[0]
+    if count!=11:raise ValueError("Unexpected reference atlas directory")
+    atlas=Image.new('RGBA',(256,256))
+    occupied=set()
+    for i in range(count):
+        name,o=struct.unpack_from('<4sI',raw,16+i*8)
+        if o+16>len(raw):raise ValueError("Invalid PSH offset")
+        size=int.from_bytes(raw[o+1:o+4],'little')
+        w,h=struct.unpack_from('<HH',raw,o+4)
+        x,y=struct.unpack_from('<HH',raw,o+12);x*=2
+        p=o+size
+        if not w or not h or x+w>256 or y+h>256 or p+528>len(raw):raise ValueError("Invalid atlas region")
+        pixels,_=decode_refpack(raw[o+16:p])
+        if len(pixels)!=w*h or raw[p]!=0x23:raise ValueError("Invalid PSH pixels or palette")
+        palette=struct.unpack_from('<256H',raw,p+16)
+        colors=[bytes([*((v>>shift&31)*255//31 for shift in (0,5,10)),255 if v else 0]) for v in palette]
+        region={(a,b) for a in range(x,x+w) for b in range(y,y+h)}
+        if occupied&region:raise ValueError("Overlapping atlas regions")
+        occupied.update(region)
+        atlas.paste(Image.frombytes('RGBA',(w,h),b''.join(colors[v] for v in pixels)),(x,y))
+    return atlas
+
+def export_native_v3o_candidate(raw, target, atlas=False):
     """Decode original local-space geometry; skeletal transforms are not reconstructed."""
     import struct
     def u16(p):return struct.unpack_from('<H',raw,p)[0]
@@ -1081,6 +1106,7 @@ def export_native_v3o_candidate(raw, target):
         packet(list(ids[:3]),tri+40*(nt+i),3,(1,0,2))
     with Path(target).open('w',encoding='ascii') as f:
         f.write('# Original V3O local-space candidate; unresolved skeleton\n')
+        if atlas:f.write('mtllib body.mtl\nusemtl reference_atlas\n')
         for x,y,z in vertices:f.write(f'v {z} {x} {y}\n')
         for ids,uv in polygons:
             for u,v in uv:f.write(f'vt {u} {v}\n')
@@ -1110,7 +1136,11 @@ def native_body_preview(parent, appearance_source=None):
             if raw[:2]==bytes((16,251)):raw=decode_refpack(raw)[0]
             with tempfile.TemporaryDirectory() as folder:
                 target=Path(folder)/'body.obj'
-                export_native_v3o_candidate(raw,target)
+                reference=next((blob[o:o+z] for n,o,z in big_entries(blob,occurrences=True) if n.lower()=='caw_test.psh'),None)
+                if reference is None:raise ValueError("Original CAW reference atlas missing")
+                decode_reference_psh_atlas(reference).save(Path(folder)/'atlas.png')
+                (Path(folder)/'body.mtl').write_text('newmtl reference_atlas\nmap_Kd atlas.png\n',encoding='ascii')
+                export_native_v3o_candidate(raw,target,atlas=True)
                 model_preview(parent,str(target),appearance_source)
         except (ValueError,OSError,struct.error) as e:messagebox.showerror("Original body",str(e),parent=dlg)
     tk.Button(dlg,text="Preview original body",command=open_body).pack()
