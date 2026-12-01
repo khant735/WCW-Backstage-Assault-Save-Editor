@@ -28,16 +28,22 @@ struct Context {
  uint32_t type(uint32_t bits,VkMemoryPropertyFlags flags){VkPhysicalDeviceMemoryProperties p{};vkGetPhysicalDeviceMemoryProperties(gpu,&p);for(uint32_t i=0;i<p.memoryTypeCount;++i)if((bits&(1u<<i))&&(p.memoryTypes[i].propertyFlags&flags)==flags)return i;throw std::runtime_error("Memory type");}
 };
 struct Atlas {
- Context& c;VkImage image{};VkDeviceMemory memory{};VkImageView view{};
- explicit Atlas(Context& ctx):c(ctx){}
+ Context& c;uint32_t side;VkImage image{};VkDeviceMemory memory{};VkImageView view{};
+ explicit Atlas(Context& ctx,uint32_t size):c(ctx),side(size){}
  ~Atlas(){if(view)vkDestroyImageView(c.device,view,nullptr);if(image)vkDestroyImage(c.device,image,nullptr);if(memory)vkFreeMemory(c.device,memory,nullptr);}
- void init(){VkImageCreateInfo i{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};i.imageType=VK_IMAGE_TYPE_2D;i.format=VK_FORMAT_R8G8B8A8_UNORM;i.extent={256,256,1};i.mipLevels=1;i.arrayLayers=1;i.samples=VK_SAMPLE_COUNT_1_BIT;i.tiling=VK_IMAGE_TILING_OPTIMAL;i.usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;Context::check(vkCreateImage(c.device,&i,nullptr,&image));VkMemoryRequirements r{};vkGetImageMemoryRequirements(c.device,image,&r);VkMemoryAllocateInfo a{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};a.allocationSize=r.size;a.memoryTypeIndex=c.type(r.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);Context::check(vkAllocateMemory(c.device,&a,nullptr,&memory));Context::check(vkBindImageMemory(c.device,image,memory,0));VkImageViewCreateInfo v{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};v.image=image;v.viewType=VK_IMAGE_VIEW_TYPE_2D;v.format=i.format;v.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};Context::check(vkCreateImageView(c.device,&v,nullptr,&view));}
- void upload(VkCommandBuffer cmd,VkBuffer buffer){VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=image;b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);VkBufferImageCopy r{};r.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.imageExtent={256,256,1};vkCmdCopyBufferToImage(cmd,buffer,image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&r);b.oldLayout=b.newLayout;b.newLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;b.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&b);}
+ void init(){VkImageCreateInfo i{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};i.imageType=VK_IMAGE_TYPE_2D;i.format=VK_FORMAT_R8G8B8A8_UNORM;i.extent={side,side,1};i.mipLevels=1;i.arrayLayers=1;i.samples=VK_SAMPLE_COUNT_1_BIT;i.tiling=VK_IMAGE_TILING_OPTIMAL;i.usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;Context::check(vkCreateImage(c.device,&i,nullptr,&image));VkMemoryRequirements r{};vkGetImageMemoryRequirements(c.device,image,&r);VkMemoryAllocateInfo a{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};a.allocationSize=r.size;a.memoryTypeIndex=c.type(r.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);Context::check(vkAllocateMemory(c.device,&a,nullptr,&memory));Context::check(vkBindImageMemory(c.device,image,memory,0));VkImageViewCreateInfo v{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};v.image=image;v.viewType=VK_IMAGE_VIEW_TYPE_2D;v.format=i.format;v.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};Context::check(vkCreateImageView(c.device,&v,nullptr,&view));}
+ void upload(VkCommandBuffer cmd,VkBuffer buffer){VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=image;b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);VkBufferImageCopy r{};r.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.imageExtent={side,side,1};vkCmdCopyBufferToImage(cmd,buffer,image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&r);b.oldLayout=b.newLayout;b.newLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;b.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&b);}
 };
 int main(int argc,char** argv){
  try{
  if(argc!=4 && argc!=5 && argc!=7){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream [width height]]");return 2;}
- auto m=wcw::loadCandidateMesh(argv[1]);std::vector<uint8_t> rgba(256*256*4);std::ifstream f(argv[2],std::ios::binary);if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size())||f.peek()!=EOF)throw std::runtime_error("Expected 256x256 RGBA atlas");
+ auto m=wcw::loadCandidateMesh(argv[1]);
+ std::ifstream f(argv[2],std::ios::binary|std::ios::ate);
+ auto bytes=f.tellg();uint32_t side=0;
+ for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
+ if(!side)throw std::runtime_error("Invalid square RGBA atlas size");
+ f.seekg(0);std::vector<uint8_t> rgba(size_t(side)*side*4);
+ if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated RGBA atlas");
  uint32_t width=512,height=512;
  if(argc==7){
  if(std::string(argv[4])!="--stream")throw std::runtime_error("Dimensions require stream mode");
@@ -46,7 +52,8 @@ int main(int argc,char** argv){
  }
  Context c;c.init();VkPhysicalDeviceProperties limits{};vkGetPhysicalDeviceProperties(c.gpu,&limits);
  if(width>limits.limits.maxFramebufferWidth||height>limits.limits.maxFramebufferHeight||std::max(width,height)>limits.limits.maxImageDimension2D)throw std::runtime_error("Framebuffer exceeds device limits");
- Atlas atlas(c);atlas.init();
+ if(side>limits.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds GPU limits");
+ Atlas atlas(c,side);atlas.init();
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
  wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,width,height);
  wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
