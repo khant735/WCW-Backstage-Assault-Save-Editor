@@ -562,8 +562,47 @@ def configure_editor_window(window):
     window.geometry(f'{min(round(1280*scale),available_w)}x{min(round(720*scale),available_h)}')
     window.minsize(min(round(480*scale),available_w),min(round(420*scale),available_h))
     window.resizable(True,True)
+    install_window_modes(window)
+
+def install_window_modes(window):
+    previous={'geometry':None,'state':'normal'}
+    def set_mode(mode):
+        if mode=='Fullscreen':
+            if not bool(window.attributes('-fullscreen')):
+                previous['geometry']=window.geometry()
+                previous['state']=window.state()
+                window.attributes('-fullscreen',True)
+        else:
+            was_full=bool(window.attributes('-fullscreen'))
+            window.attributes('-fullscreen',False)
+            window.state('normal')
+            if was_full and previous['geometry']:
+                window.geometry(previous['geometry'])
+            if mode=='Maximised':
+                try:window.state('zoomed')
+                except tk.TclError:window.attributes('-zoomed',True)
+    def toggle(event=None):
+        if bool(window.attributes('-fullscreen')):
+            set_mode('Maximised' if previous['state']=='zoomed' else 'Windowed')
+        else:set_mode('Fullscreen')
+        return 'break'
+    def escape(event=None):
+        if bool(window.attributes('-fullscreen')):return toggle()
+    window.bind('<F11>',toggle,add='+')
+    window.bind('<Escape>',escape,add='+')
+    menu=tk.Menu(window,tearoff=False)
+    for mode in ('Windowed','Maximised','Fullscreen'):
+        menu.add_command(label=mode,command=lambda m=mode:set_mode(m))
+    window._wcw_window_mode_menu=menu
+    window._wcw_set_window_mode=set_mode
+    def popup(event):
+        menu.tk_popup(event.x_root,event.y_root)
+    window.bind('<Control-F11>',popup,add='+')
 
 def responsive_actions(frame, actions):
+    window=frame.winfo_toplevel()
+    if hasattr(window,'_wcw_window_mode_menu'):
+        actions=[('Window mode',lambda:window._wcw_window_mode_menu.tk_popup(frame.winfo_rootx(),frame.winfo_rooty()+frame.winfo_height())),*actions]
     buttons=[tk.Button(frame,text=label,command=fn) for label,fn in actions]
     menu=tk.Menu(frame,tearoff=False)
     for label,fn in actions:menu.add_command(label=label,command=fn)
@@ -1272,6 +1311,8 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
+    mode_button=tk.Menubutton(controls,text='Window mode',menu=win._wcw_window_mode_menu,relief='raised')
+    mode_button.pack(side='left')
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
     state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
     roll=tk.DoubleVar(value=0); show_grid=tk.BooleanVar(value=True); show_axes=tk.BooleanVar(value=True)
