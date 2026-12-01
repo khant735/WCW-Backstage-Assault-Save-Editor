@@ -1518,9 +1518,9 @@ def model_preview(parent, path=None, appearance_source=None):
         session=gpu_state.pop('session',None)
         if session is not None:session.close()
         gpu_state.clear()
-    def gpu_frame(w,h,ratio):
+    def gpu_frame(w,h,ratio,background):
         if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
-        if show_grid.get() or show_axes.get() or overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
+        if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
         triangles=[]
         selected=palette.get();isolated=isolate.get()
         for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
@@ -1546,7 +1546,9 @@ def model_preview(parent, path=None, appearance_source=None):
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
-            return Image.frombytes('RGBA',(fw,fh),raw),[],0,session.gpu
+            layer=Image.frombytes('RGBA',(fw,fh),raw)
+            if layer.size!=background.size:layer=layer.resize(background.size,Image.Resampling.BILINEAR)
+            return Image.alpha_composite(background,layer),[],0,session.gpu
         return work
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
@@ -1695,7 +1697,7 @@ def model_preview(parent, path=None, appearance_source=None):
             image=Image.new("RGBA",(w,h),"#20252b")
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
-            native=gpu_frame(w,h,ratio)
+            native=gpu_frame(w,h,ratio,image)
             using_gpu=native is not None
             if native is None and not native_failed:native=native_frame(image,points,w,h)
             if native is not None:
