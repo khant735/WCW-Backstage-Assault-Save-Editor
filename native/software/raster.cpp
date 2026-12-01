@@ -17,6 +17,60 @@
 #else
 #define API extern "C" __attribute__((visibility("default")))
 #endif
+#ifdef WCW_SSE
+#ifdef _MSC_VER
+#include <intrin.h>
+#define WCW_AVX_TARGET __declspec(noinline)
+#else
+#define WCW_AVX_TARGET __attribute__((target("avx2"),noinline))
+#endif
+static bool avx2_supported() {
+#ifdef _MSC_VER
+    int regs[4]; __cpuid(regs,0);
+    if(regs[0]<7)return false;
+    __cpuid(regs,1);
+    if((regs[2]&((1<<27)|(1<<28)))!=((1<<27)|(1<<28)))return false;
+    if((_xgetbv(0)&6)!=6)return false;
+    __cpuidex(regs,7,0);
+    return (regs[1]&(1<<5))!=0;
+#else
+    return __builtin_cpu_supports("avx2");
+#endif
+}
+static WCW_AVX_TARGET int coverage8(int x,float cx,float ux,float vx,float ur,float vr,
+    float az,float bz,float cz,const float* depth,float* us,float* vs,float* ts,float* zs) {
+    __m256 dx=_mm256_sub_ps(_mm256_add_ps(_mm256_setr_ps(float(x),float(x+1),float(x+2),float(x+3),float(x+4),float(x+5),float(x+6),float(x+7)),_mm256_set1_ps(.5f)),_mm256_set1_ps(cx));
+    __m256 u=_mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(ux),dx),_mm256_set1_ps(ur));
+    __m256 v=_mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(vx),dx),_mm256_set1_ps(vr));
+    __m256 t=_mm256_sub_ps(_mm256_sub_ps(_mm256_set1_ps(1.f),u),v);
+    __m256 eps=_mm256_set1_ps(-1e-8f);
+    __m256 mask=_mm256_and_ps(_mm256_and_ps(_mm256_cmp_ps(u,eps,_CMP_GE_OQ),_mm256_cmp_ps(v,eps,_CMP_GE_OQ)),_mm256_cmp_ps(t,eps,_CMP_GE_OQ));
+    __m256 z=_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(u,_mm256_set1_ps(az)),_mm256_mul_ps(v,_mm256_set1_ps(bz))),_mm256_mul_ps(t,_mm256_set1_ps(cz)));
+    int bits=_mm256_movemask_ps(_mm256_and_ps(mask,_mm256_cmp_ps(z,_mm256_loadu_ps(depth),_CMP_GT_OQ)));
+    if(bits){_mm256_storeu_ps(us,u);_mm256_storeu_ps(vs,v);_mm256_storeu_ps(ts,t);_mm256_storeu_ps(zs,z);}
+    _mm256_zeroupper();
+    return bits;
+}
+#endif
+API int wcw_raster_capabilities() {
+#ifdef WCW_SSE
+    static const int caps=3|(avx2_supported()?4:0);
+    return caps;
+#else
+    return 1;
+#endif
+}
+static std::atomic<int> requested_mode{0};
+API int wcw_raster_set_mode(int mode) {
+    if(mode!=0&&mode!=1&&mode!=2&&mode!=4)return -1;
+    if(mode&&!(wcw_raster_capabilities()&mode))return -1;
+    requested_mode.store(mode);
+    return 0;
+}
+API int wcw_raster_get_mode() {
+    int mode=requested_mode.load(),caps=wcw_raster_capabilities();
+    return mode?mode:((caps&4)?4:((caps&2)?2:1));
+}
 struct Vertex { float x,y,z,u,v; };
 struct Triangle {
     Vertex a,b,c;
@@ -83,6 +137,7 @@ API void wcw_raster_shutdown() {
 API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                    const Triangle* tris,int count,int workers) {
     if(w<=0||h<=0||w>8192||h>8192||count<0||!rgba||!depth||!picking||(!tris&&count)) return -1;
+    const int simd=wcw_raster_get_mode();
     constexpr int tile=32;
     const int nx=(w+tile-1)/tile,ny=(h+tile-1)/tile;
     struct Prepared {
@@ -164,7 +219,12 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                     };
                     int x=left;
 #ifdef WCW_SSE
-                    for(;x+4<=right;x+=4) {
+                    if(simd==4)for(;x+8<=right;x+=8) {
+                        float us[8],vs[8],ts[8],zs[8];
+                        int bits=coverage8(x,c.x,p.ux,p.vx,ur,vr,a.z,b.z,c.z,depth+y*w+x,us,vs,ts,zs);
+                        for(int lane=0;lane<8;++lane)if(bits&(1<<lane))shade(x+lane,us[lane],vs[lane],ts[lane],zs[lane]);
+                    }
+                    if(simd!=1)for(;x+4<=right;x+=4) {
                         __m128 dx=_mm_sub_ps(_mm_add_ps(_mm_setr_ps(float(x),float(x+1),float(x+2),float(x+3)),_mm_set1_ps(.5f)),_mm_set1_ps(c.x));
                         __m128 u=_mm_add_ps(_mm_mul_ps(_mm_set1_ps(p.ux),dx),_mm_set1_ps(ur));
                         __m128 v=_mm_add_ps(_mm_mul_ps(_mm_set1_ps(p.vx),dx),_mm_set1_ps(vr));
