@@ -36,7 +36,7 @@ struct Atlas {
 };
 int main(int argc,char** argv){
  try{
- if(argc!=4 && argc!=5 && argc!=7){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream [width height]]");return 2;}
+ if(argc!=4 && argc!=5 && argc!=7 && argc!=8){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream [width height]]");return 2;}
  auto m=wcw::loadCandidateMesh(argv[1]);
  std::ifstream f(argv[2],std::ios::binary|std::ios::ate);
  auto bytes=f.tellg();uint32_t side=0;
@@ -45,10 +45,12 @@ int main(int argc,char** argv){
  f.seekg(0);std::vector<uint8_t> rgba(size_t(side)*side*4);
  if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated RGBA atlas");
  uint32_t width=512,height=512;
- if(argc==7){
+ VkFilter filter=VK_FILTER_NEAREST;
+ if(argc>=7){
  if(std::string(argv[4])!="--stream")throw std::runtime_error("Dimensions require stream mode");
  auto dimension=[](const char* value){size_t used=0;std::string str(value);auto n=std::stoul(str,&used);if(used!=str.size()||n<1||n>4096)throw std::runtime_error("Invalid framebuffer dimension");return uint32_t(n);};
  width=dimension(argv[5]);height=dimension(argv[6]);
+ if(argc==8){std::string mode=argv[7];if(mode=="linear")filter=VK_FILTER_LINEAR;else if(mode!="nearest")throw std::runtime_error("Invalid texture filter");}
  }
  Context c;c.init();VkPhysicalDeviceProperties limits{};vkGetPhysicalDeviceProperties(c.gpu,&limits);
  if(width>limits.limits.maxFramebufferWidth||height>limits.limits.maxFramebufferHeight||std::max(width,height)>limits.limits.maxImageDimension2D)throw std::runtime_error("Framebuffer exceeds device limits");
@@ -57,7 +59,7 @@ int main(int argc,char** argv){
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
  wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,width,height);
  wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
- wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
+ wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view,filter);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
  // X is vertical; Y is candidate depth; Z is horizontal.
  bool stream=argc>=5 && std::string(argv[4])=="--stream";
