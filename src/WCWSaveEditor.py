@@ -1520,7 +1520,7 @@ def model_preview(parent, path=None, appearance_source=None):
         gpu_state.clear()
     def gpu_frame(w,h,ratio,background):
         if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
-        if polygon_colors:return None
+        if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):return None
         if any(v[0][3]!=255 or v[1] or v[2] or v[3] for v in overrides.values()):return None
         material_variants={}
         triangles=[];face_ids=[];effects=[]
@@ -1532,9 +1532,14 @@ def model_preview(parent, path=None, appearance_source=None):
                 corners=(0,j,j+1)
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
+                colors=polygon_colors.get(fi)
+                if colors:
+                    vs=tuple(v+tuple(colors[k]) for v,k in zip(vs,corners))
                 source=tex if valid else None
                 rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 light=group_lighting.get(face_groups[fi],(100,100,100,100))
+                # CPU applies body lighting after corner modulation; preserve that order via fallback.
+                if colors and tuple(light)!=(100,100,100,100):return None
                 if not valid:rgba=(255,255,255,255);brightness=100
                 variant=(id(source),tuple(rgba),brightness,tuple(light))
                 if variant not in material_variants:
