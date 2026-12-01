@@ -1553,6 +1553,52 @@ def model_preview(parent, path=None, appearance_source=None):
             tk.Button(dlg,text="Bind decompressed original PUP",command=apply).pack()
         tk.Button(win,text="Bind CAW palette material (experimental)",command=bind_slot_material).pack()
         archive_bindings={}
+        auto_bindings={}
+        def bind_observed():
+            folder=filedialog.askdirectory(parent=win,title="Folder containing CAW_PSX.BIG and selector correlation CSV")
+            if not folder:return
+            try:
+                folder=Path(folder)
+                blob=(folder/'CAW_PSX.BIG').read_bytes()
+                assets={n.lower():blob[o:o+z] for n,o,z in big_entries(blob,occurrences=True)}
+                allowed={'abs__':8,'hair_':3,'heads':2,'faces':2,'shirt':13,'pants':28,'boots':38,'kneep':36}
+                lookup={}
+                with (folder/'wcw_selector_resource_correlations.csv').open(encoding='utf-8',newline='') as f:
+                    for r in csv.DictReader(f):
+                        prefix=r['prefix'].lower();g=int(r['group'])
+                        if allowed.get(prefix)!=g or int(r['in_sample_matches'])!=64:continue
+                        lookup.setdefault((prefix,int(r['selector'])),set()).add(tuple(n.lower() for n in r['resources'].split(';') if n))
+                dlg=tk.Toplevel(win);dlg.title("Observed original texture mapping")
+                mat=ttk.Combobox(dlg,state='readonly',values=list(materials));mat.pack()
+                prefix=ttk.Combobox(dlg,state='readonly',values=list(allowed));prefix.pack()
+                index=tk.Spinbox(dlg,from_=0,to=15,width=5);index.pack()
+                tk.Label(dlg,text="Choose material, resource family and occurrence index (zero based).").pack()
+                if materials:mat.current(0)
+                prefix.current(0)
+                def apply():
+                    try:
+                        if mat.current()<0 or prefix.current()<0:return
+                        family=prefix.get();i=int(index.get())
+                        if not 0<=i<=15:raise ValueError("Invalid occurrence")
+                        mapping={}
+                        for (p,v),choices in lookup.items():
+                            if p!=family or len(choices)!=1:continue
+                            names=next(iter(choices))
+                            if i>=len(names) or names[i] not in assets:continue
+                            raw=assets[names[i]]
+                            if raw[:2]==bytes((16,251)):raw=decode_refpack(raw)[0]
+                            pup_palette_image(raw,None)
+                            mapping[v]=raw
+                        if not mapping:raise ValueError("No supported observed textures")
+                        key=mat.get()
+                        archive_bindings[key]=(allowed[family],mapping)
+                        slot_bindings.pop(key,None)
+                        last_snapshot[0]=None
+                        dlg.destroy()
+                    except (ValueError,OSError,KeyError) as e:messagebox.showerror("Observed mapping",str(e),parent=dlg)
+                tk.Button(dlg,text="Bind all observed selector values",command=apply).pack()
+            except (ValueError,OSError,KeyError) as e:messagebox.showerror("Observed mapping",str(e),parent=win)
+        tk.Button(win,text="Auto-map original texture family",command=bind_observed).pack()
         def bind_archive_material():
             p=filedialog.askopenfilename(parent=win,filetypes=[("Original BIG archive","*.big"),("All files","*")])
             if not p:return
