@@ -29,7 +29,7 @@ struct Atlas {
 };
 int main(int argc,char** argv){
  try{
- if(argc!=4){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm");return 2;}
+ if(argc!=4 && argc!=5){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right]");return 2;}
  auto m=wcw::loadCandidateMesh(argv[1]);std::vector<uint8_t> rgba(256*256*4);std::ifstream f(argv[2],std::ios::binary);if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size())||f.peek()!=EOF)throw std::runtime_error("Expected 256x256 RGBA atlas");
  Context c;c.init();Atlas atlas(c);atlas.init();
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -37,9 +37,18 @@ int main(int argc,char** argv){
  wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
  wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
- // Diagnostic orthographic view along Z; no modification of source geometry.
+ // X is vertical; Y is candidate depth; Z is horizontal.
+ std::string view=argc==5?argv[4]:"front";
  float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!(extent>0))throw std::runtime_error("Empty bounds");float s=1.8f/extent;
- float matrix[16]={s,0,0,0,0,-s,0,0,0,0,s*.5f,0,-s*(hi[0]+lo[0])*.5f,s*(hi[1]+lo[1])*.5f,.5f-s*(hi[2]+lo[2])*.25f,1};
+ int horizontal=2,depth=1;float sign=1;
+ if(view=="rear")sign=-1;
+ else if(view=="left"){horizontal=1;depth=2;sign=-1;}
+ else if(view=="right"){horizontal=1;depth=2;}
+ else if(view!="front")throw std::runtime_error("Unknown camera view");
+ float matrix[16]={};matrix[horizontal*4]=s*sign;matrix[1]=-s;matrix[depth*4+2]=s*.5f*sign*(depth==1?1:-1);
+ matrix[12]=-matrix[horizontal*4]*(hi[horizontal]+lo[horizontal])*.5f;
+ matrix[13]=s*(hi[0]+lo[0])*.5f;
+ matrix[14]=.5f-matrix[depth*4+2]*(hi[depth]+lo[depth])*.5f;matrix[15]=1;
  VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));atlas.upload(cmd,staging.get());target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,matrix,512,512);target.end(cmd);read.record(cmd,target);Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));read.savePPM(argv[3]);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;
  }catch(const std::exception& e){std::printf("FAIL: %s\n",e.what());return 1;}
 }
