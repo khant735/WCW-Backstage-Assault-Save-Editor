@@ -1,0 +1,32 @@
+name: Vulkan Windows x64
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/vulkan/**'
+      - '.github/workflows/vulkan-windows.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vulkan development libraries
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install vulkan:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S native/vulkan -B build/vulkan -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+      - name: Build
+        run: cmake --build build/vulkan --config Release
+      - name: Package
+        run: cmake --install build/vulkan --config Release --prefix dist/vulkan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WCWVulkanProbe-Windows-x64
+          path: dist/vulkan/
+          if-no-files-found: error
