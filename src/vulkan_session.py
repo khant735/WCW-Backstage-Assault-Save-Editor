@@ -6,7 +6,9 @@ import threading
 from pathlib import Path
 
 class VulkanSession:
-    def __init__(self, executable, mesh, atlas, timeout=15, width=512, height=512):
+    def __init__(self, executable, mesh, atlas, timeout=15, width=512, height=512, filtering='nearest'):
+        if filtering not in ('nearest','linear'):
+            raise ValueError('Invalid Vulkan texture filter')
         self.size = (int(width), int(height))
         if not all(1 <= n <= 4096 for n in self.size):
             raise ValueError('Invalid Vulkan framebuffer dimensions')
@@ -17,7 +19,7 @@ class VulkanSession:
         exe = Path(executable).resolve()
         self.process = subprocess.Popen(
             [str(exe), str(Path(mesh).resolve()), str(Path(atlas).resolve()),
-             'unused.ppm', '--stream', str(self.size[0]), str(self.size[1])], cwd=str(exe.parent),
+             'unused.ppm', '--stream', str(self.size[0]), str(self.size[1]), filtering], cwd=str(exe.parent),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.reader = threading.Thread(target=self._read, daemon=True)
