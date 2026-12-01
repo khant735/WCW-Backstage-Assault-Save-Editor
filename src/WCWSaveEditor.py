@@ -2,7 +2,7 @@ import tkinter as tk
 from PIL import Image, ImageTk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
-import csv, functools, operator, zlib, base64, sys
+import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
 SIZE=16384
@@ -562,14 +562,23 @@ def configure_editor_window(window):
 
 def responsive_actions(frame, actions):
     buttons=[tk.Button(frame,text=label,command=fn) for label,fn in actions]
-    previous=[0]
+    menu=tk.Menu(frame,tearoff=False)
+    for label,fn in actions:menu.add_command(label=label,command=fn)
+    compact=tk.Menubutton(frame,text='Editor actions  ▾',menu=menu,relief='raised')
+    previous=[None]
     def layout(event=None):
+        width=frame.winfo_width()
         cell=max(b.winfo_reqwidth() for b in buttons)+8
-        cols=max(1,min(len(buttons),frame.winfo_width()//cell))
+        cols=0 if width<850 else max(1,min(len(buttons),width//cell))
         if cols==previous[0]:return
-        previous[0]=cols
-        for i in range(len(buttons)):frame.grid_columnconfigure(i,weight=int(i<cols))
-        for i,b in enumerate(buttons):b.grid(row=i//cols,column=i%cols,sticky='ew',padx=2,pady=2)
+        old=previous[0];previous[0]=cols
+        for widget in [compact,*buttons]:widget.grid_forget()
+        for i in range(max(len(buttons),old or 0)+1):frame.grid_columnconfigure(i,weight=0)
+        if not cols:
+            frame.grid_columnconfigure(0,weight=1);compact.grid(row=0,column=0,sticky='ew',padx=3,pady=3)
+        else:
+            for i in range(cols):frame.grid_columnconfigure(i,weight=1)
+            for i,b in enumerate(buttons):b.grid(row=i//cols,column=i%cols,sticky='ew',padx=2,pady=2)
     frame.bind('<Configure>',layout)
     frame.after_idle(layout)
 
@@ -1945,10 +1954,52 @@ def roster_preview(parent):
     tk.Button(win,text="Open stationary reference ZIP (diagnostic)",command=lambda:stationary_reference_preview(win)).pack(pady=4)
     refresh()
 
+def display_scaling(root):
+    """Resolution-aware UI scale with explicit override, independent of GPU quality."""
+    settings_path=Path(os.environ.get('APPDATA',str(Path.home())))/'WCWBackstageAssaultSaveEditor'/'display.json'
+    base=float(root.tk.call('tk','scaling'))
+    sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
+    # DPI is already incorporated in Tk's base scaling. Avoid doubling Windows scaling.
+    automatic=max(.70,min(2.5,min(sw/1920,sh/1080)*((96/72)/max(base,.1))))
+    mode=tk.StringVar(master=root,value='Auto')
+    percent=tk.IntVar(master=root,value=100)
+    try:
+        if settings_path.is_file() and settings_path.stat().st_size<=4096:
+            config=json.loads(settings_path.read_text(encoding='utf-8'))
+            if config.get('mode')=='Manual' and isinstance(config.get('percent'),int) and 50<=config['percent']<=300:
+                mode.set('Manual');percent.set(config['percent'])
+    except (OSError,ValueError,TypeError):pass
+    def apply():
+        factor=automatic if mode.get()=='Auto' else max(.5,min(3.,percent.get()/100))
+        root.tk.call('tk','scaling',base*factor)
+        return factor
+    apply()
+    def dialog():
+        win=tk.Toplevel(root);win.title('Display and interface scaling')
+        win.transient(root);win.resizable(False,False)
+        ttk.Label(win,text='Scales fonts, buttons and controls. Model render quality is separate.').pack(padx=12,pady=8)
+        modes=ttk.Frame(win);modes.pack(fill='x',padx=12)
+        ttk.Radiobutton(modes,text='Automatic (screen size and Windows DPI)',variable=mode,value='Auto').pack(anchor='w')
+        ttk.Radiobutton(modes,text='Manual',variable=mode,value='Manual').pack(anchor='w')
+        tk.Scale(win,from_=50,to=300,resolution=5,orient='horizontal',variable=percent,label='Manual interface size (%)',length=320).pack(fill='x',padx=12)
+        ttk.Label(win,text='For multi-monitor DPI changes, reopen the editor after changing Windows scaling.').pack(padx=12,pady=8)
+        def save():
+            try:
+                settings_path.parent.mkdir(parents=True,exist_ok=True)
+                settings_path.write_text(json.dumps({'mode':mode.get(),'percent':percent.get()}),encoding='utf-8')
+            except OSError as e:
+                messagebox.showwarning('Display settings',str(e),parent=win)
+            apply();win.destroy()
+        ttk.Button(win,text='Apply and save',command=save).pack(pady=(0,12))
+    return dialog
+
 def enable_windows_dpi():
     """Set DPI awareness before creating Tk windows; preserve manifest settings."""
     if sys.platform!='win32':return
     import ctypes
+    try:
+        if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):return
+    except (AttributeError,OSError):pass
     try:
         if ctypes.windll.shcore.SetProcessDpiAwareness(1)==0:return
     except (AttributeError,OSError):
@@ -1958,7 +2009,7 @@ def enable_windows_dpi():
 
 def main():
     enable_windows_dpi()
-    root=tk.Tk();root.title('WCW Save Research Editor v26');configure_editor_window(root);data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v26');open_display=display_scaling(root);configure_editor_window(root);data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -2595,7 +2646,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    responsive_actions(bar, [('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)])
+    responsive_actions(bar, [('Display scale',open_display),('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)])
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
