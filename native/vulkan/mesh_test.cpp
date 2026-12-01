@@ -1,3 +1,4 @@
+#include "mesh_texture_binding.hpp"
 #include "offscreen_target.hpp"
 #include "mesh_pipeline.hpp"
 #include <cstdio>
