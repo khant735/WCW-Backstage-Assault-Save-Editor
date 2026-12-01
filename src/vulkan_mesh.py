@@ -5,7 +5,7 @@ import math
 import struct
 from PIL import Image
 
-def export_mesh(triangles, mesh_path, atlas_path):
+def export_mesh(triangles, mesh_path, atlas_path, repeat=False):
     # Each triangle is (three (x,y,z,u,v) vertices, PIL RGBA texture or None).
     triangles=list(triangles)
     if not 0<len(triangles)<=1000000:
@@ -52,7 +52,7 @@ def export_mesh(triangles, mesh_path, atlas_path):
         return result
     textures={id(t):t for _,t in triangles}
     for k in ordered:slot(textures[k])
-    payload=bytearray(struct.pack('<4sI',b'WCM1',len(triangles)))
+    payload=bytearray(struct.pack('<4sI',b'WCM2',len(triangles)))
     for vertices,texture in triangles:
         if len(vertices)!=3:raise ValueError('Expected triangle')
         ax,ay,w,h=slot(texture)
@@ -66,10 +66,6 @@ def export_mesh(triangles, mesh_path, atlas_path):
             if not all(math.isfinite(q) for q in (px,py,pz,u,v)):
                 raise ValueError('Nonfinite vertex')
             if texture is None:u=v=.5
-            if not (0<=u<=1 and 0<=v<=1):
-                raise ValueError('Repeating UV requires CPU renderer')
-            au=(ax+.5+u*(w-1))/side
-            av=(ay+.5+(1-v)*(h-1))/side
-            payload.extend(struct.pack('<5f4B2H',px,py,pz,au,av,*rgba,0,0))
+            payload.extend(struct.pack('<5f4B2H4fI',px,py,pz,u,1-v,*rgba,0,0,ax/side,ay/side,w/side,h/side,2 if repeat else 1))
     with open(mesh_path,'wb') as f:f.write(payload)
     with open(atlas_path,'wb') as f:f.write(atlas.tobytes())
