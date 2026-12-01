@@ -671,8 +671,17 @@ def responsive_actions(frame, actions):
 def game_assets(parent):
     dlg=compact_dialog(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
-    tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
-    listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
+    scale=max(.25,float(dlg.tk.call('tk','scaling'))*72/96)
+    tk.Label(dlg,textvariable=status,wraplength=round(650*scale)).pack(fill='x')
+    browser=ttk.Frame(dlg);browser.pack(fill='both',expand=True)
+    listing=tk.Listbox(browser,width=60,height=18)
+    vertical=ttk.Scrollbar(browser,orient='vertical',command=listing.yview)
+    horizontal=ttk.Scrollbar(browser,orient='horizontal',command=listing.xview)
+    listing.configure(yscrollcommand=vertical.set,xscrollcommand=horizontal.set)
+    browser.columnconfigure(0,weight=1);browser.rowconfigure(0,weight=1)
+    listing.grid(row=0,column=0,sticky='nsew')
+    vertical.grid(row=0,column=1,sticky='ns')
+    horizontal.grid(row=1,column=0,sticky='ew')
     sources={};active_disc=[];history=[];mounted={}
     def show(items):
         sources.clear();sources.update(items);listing.delete(0,'end')
