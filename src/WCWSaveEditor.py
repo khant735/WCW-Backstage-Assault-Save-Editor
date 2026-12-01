@@ -1455,6 +1455,9 @@ def model_preview(parent, path=None, appearance_source=None):
     class CpuTriangle(C.Structure):
         _fields_=[('a',CpuVertex),('b',CpuVertex),('c',CpuVertex),('texture',C.POINTER(C.c_uint8))]+[(n,C.c_int) for n in ('tw','th','face','wrap')]
     cpu_draw=None
+    simd=tk.StringVar(value='Automatic')
+    simd_modes={'Automatic':0}
+    simd_set=simd_get=None
     for dll_path in (RESOURCE_DIR/'wcw_raster.dll',Path(sys.executable).resolve().parent/'wcw_raster.dll',Path(__file__).resolve().parent.parent/'wcw_raster.dll'):
         if not dll_path.is_file():continue
         try:
@@ -1468,6 +1471,15 @@ def model_preview(parent, path=None, appearance_source=None):
                 atexit.register(shutdown)
             cpu_draw.argtypes=[C.c_int,C.c_int,C.POINTER(C.c_uint8),C.POINTER(C.c_float),C.POINTER(C.c_int32),C.POINTER(CpuTriangle),C.c_int,C.c_int]
             cpu_draw.restype=C.c_int
+            if all(hasattr(cpu_library,n) for n in ('wcw_raster_capabilities','wcw_raster_set_mode','wcw_raster_get_mode')):
+                caps=cpu_library.wcw_raster_capabilities
+                caps.argtypes=[];caps.restype=C.c_int
+                simd_set=cpu_library.wcw_raster_set_mode
+                simd_set.argtypes=[C.c_int];simd_set.restype=C.c_int
+                simd_get=cpu_library.wcw_raster_get_mode
+                simd_get.argtypes=[];simd_get.restype=C.c_int
+                supported=caps()
+                simd_modes.update({name:bit for name,bit in [('Scalar',1),('SSE',2),('AVX2',4)] if supported&bit})
             break
         except (OSError,AttributeError):cpu_draw=None
     active_backend='Python'
@@ -1522,6 +1534,7 @@ def model_preview(parent, path=None, appearance_source=None):
         C.memmove(depth,native_buffers['depth_reset'],n*4)
         C.memset(picking,255,n*4)
         ts=(CpuTriangle*len(triangles))(*triangles)
+        if simd_set is not None and simd_set(simd_modes[simd.get()])!=0:return None
         if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),0 if workers.get()=='Auto' else int(workers.get()))!=0:return None
         return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
     import time
@@ -1584,7 +1597,7 @@ def model_preview(parent, path=None, appearance_source=None):
             native=native_frame(image,points,w,h)
             if native is not None:
                 image,pixel_faces=native
-                active_backend='Native CPU '+workers.get()
+                active_backend='Native CPU '+workers.get()+' | '+({1:'Scalar',2:'SSE',4:'AVX2'}.get(simd_get(),'Unknown') if simd_get else 'Legacy DLL')
                 timings['raster']=time.perf_counter()-raster_start
                 present_start=time.perf_counter()
                 rendered=image
@@ -1992,6 +2005,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
     tk.OptionMenu(controls,backend,'Automatic','Python',command=draw).pack(side='left')
     tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
+    tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
