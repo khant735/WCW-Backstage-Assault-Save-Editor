@@ -1308,15 +1308,21 @@ def model_preview(parent, path=None, appearance_source=None):
         for mat,(tp,cl,window) in native_bindings.items():native_pages[mat]=native_vram.page(tp,cl,window)
 
     pixel_faces=[]; info=tk.StringVar(value='Ctrl-click a rendered pixel to inspect its polygon')
-    photo=None; rendered=None
+    photo=None; rendered=None; display_size=(1,1)
+    quality=tk.StringVar(value='Balanced')
     def draw(*args):
-        nonlocal photo, rendered, pixel_faces
+        nonlocal photo, rendered, pixel_faces, display_size
         rendered=None; pixel_faces=[]
         canvas.delete("all")
         yaw,pitch,zoom,px,py=state
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
-        scale=min(canvas.winfo_width(),canvas.winfo_height())*.85*zoom
-        cx=canvas.winfo_width()/2+px;cy=canvas.winfo_height()/2+py
+        dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
+        display_size=(dw,dh)
+        limit={'Performance':320,'Balanced':480,'High':720,'Native':max(dw,dh)}[quality.get()]
+        ratio=1 if wire.get() else min(1,limit/max(dw,dh))
+        w,h=max(1,round(dw*ratio)),max(1,round(dh*ratio))
+        scale=min(w,h)*.85*zoom
+        cx=w/2+px*ratio;cy=h/2+py*ratio
         cr,sr=math.cos(math.radians(roll.get())),math.sin(math.radians(roll.get()))
         def project(x,y,z):
             x,z=x*c+z*s,-x*s+z*c
@@ -1342,7 +1348,6 @@ def model_preview(parent, path=None, appearance_source=None):
 
         if not wire.get():
             from PIL import ImageDraw
-            w,h=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
             image=Image.new("RGBA",(w,h),"#20252b")
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
@@ -1394,7 +1399,7 @@ def model_preview(parent, path=None, appearance_source=None):
                                 color=tuple(round(color[k]*opacity+dst[k]*(1-opacity)) for k in range(3))+(255,)
                             pix[x,y]=color;depth[idx]=z;pixel_faces[idx]=fi
             rendered=image
-            photo=ImageTk.PhotoImage(image)
+            photo=ImageTk.PhotoImage(image.resize(display_size,Image.Resampling.BILINEAR) if image.size!=display_size else image)
             canvas.create_image(0,0,anchor="nw",image=photo)
             return
         guides(lambda a,b,c,w:canvas.create_line(*a,*b,fill=c,width=w),lambda p,t,c:canvas.create_text(*p,text=t,fill=c))
@@ -1610,8 +1615,10 @@ def model_preview(parent, path=None, appearance_source=None):
     def inspect_pixel(event):
         if rendered is None:return
         w,h=rendered.size
-        if not (0<=event.x<w and 0<=event.y<h):return
-        fi=pixel_faces[event.y*w+event.x]
+        dw,dh=display_size
+        if not (0<=event.x<dw and 0<=event.y<dh):return
+        x,y=min(w-1,event.x*w//dw),min(h-1,event.y*h//dh)
+        fi=pixel_faces[y*w+x]
         if fi<0:info.set("Background");return
         ti,mat=face_uv[fi]
         coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else None for i in ti])
@@ -1668,12 +1675,19 @@ def model_preview(parent, path=None, appearance_source=None):
         camera_vars[0].set(round(math.degrees(state[0])%360,1))
         camera_vars[1].set(round(math.degrees(state[1])%360,1))
         camera_vars[2].set(round(state[2],2))
+    camera_job=[None]
+    def queue_camera_draw():
+        if camera_job[0] is not None:return
+        def finish():
+            camera_job[0]=None
+            if canvas.winfo_exists():draw()
+        camera_job[0]=canvas.after(35,finish)
     def camera_change(index,value):
         v=float(value)
         if index<2:state[index]=math.radians(v)
         elif index==2:state[2]=v
         else:roll.set(v)
-        draw()
+        queue_camera_draw()
     def camera_step(index,delta):
         v=camera_vars[index].get()+delta
         v=max(.15,min(12,v)) if index==2 else v%360
@@ -1697,9 +1711,9 @@ def model_preview(parent, path=None, appearance_source=None):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
         if pan:state[3]+=dx;state[4]+=dy
         else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
-        draw()
+        queue_camera_draw()
     def zoom(event):
-        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();draw()
+        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
     def reset():
         state[:]=[0.,0.,1.,0.,0.];roll.set(0);sync_camera();draw()
     tk.Checkbutton(controls,text="Textures",variable=textured,command=draw).pack(side="left")
@@ -1720,6 +1734,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
+    tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
@@ -1933,7 +1948,7 @@ def enable_windows_dpi():
 
 def main():
     enable_windows_dpi()
-    root=tk.Tk();root.title('WCW Save Research Editor v25');configure_editor_window(root);data=None;baseline=None
+    root=tk.Tk();root.title('WCW Save Research Editor v26');configure_editor_window(root);data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
     header=ttk.Frame(root,padding=(8,6));header.pack(fill='x')
@@ -1942,11 +1957,19 @@ def main():
     icon.configure(image=placeholder);icon.pack()
     metadata=ttk.LabelFrame(header,text='Save information',padding=8);metadata.pack(side='left',fill='both',expand=True,padx=(10,0))
     fields={}
+    metadata_labels=[]
     for i,label in enumerate(('Title','File','Format','Product / identifier','Region','Save size / blocks','Icon frames','Game CRC16')):
         row=i%4;col=(i//4)*2
-        ttk.Label(metadata,text=label+':').grid(row=row,column=col,sticky='nw',padx=(0,6),pady=3)
+        key_label=ttk.Label(metadata,text=label+':');key_label.grid(row=row,column=col,sticky='nw',padx=(0,6),pady=3)
         fields[label]=tk.StringVar(value='—')
-        ttk.Label(metadata,textvariable=fields[label],wraplength=320).grid(row=row,column=col+1,sticky='nw',padx=(0,16),pady=3)
+        value_label=ttk.Label(metadata,textvariable=fields[label],wraplength=320);value_label.grid(row=row,column=col+1,sticky='nw',padx=(0,16),pady=3)
+        metadata_labels.append(value_label)
+    metadata.columnconfigure(1,weight=1);metadata.columnconfigure(3,weight=1)
+    def resize_metadata(event):
+        width=max(45,(event.width-240)//2)
+        for label in metadata_labels:
+            if int(label.cget('wraplength'))!=width:label.configure(wraplength=width)
+    metadata.bind('<Configure>',resize_metadata)
     ttk.Label(root,textvariable=status).pack(fill='x')
     hexframe=ttk.Frame(root);hexframe.pack(fill='both',expand=True)
     area=tk.Text(hexframe,font=('Consolas',11),wrap='none')
@@ -2106,13 +2129,17 @@ def main():
         view=area.yview()[0]
         area.config(state='normal');area.delete('1.0','end')
         area.insert('end','\n'.join(f'{i:04X}  '+data[i:i+16].hex(' ').upper()+'  '+''.join(chr(x) if 32<=x<127 else '.' for x in data[i:i+16]) for i in range(0,SIZE,16)))
+        active={c for c,v in enabled.items() if v.get()} if coloured.get() else set()
+        ranges={}
         for i in range(SIZE):
             c=lookup[i][2] if lookup[i] else 'Unknown'
             changed=baseline is not None and data[i]!=baseline[i]
-            if (coloured.get() and enabled[c].get()) or changed:
+            if c in active or changed:
                 for x,y in positions(i):
-                    if coloured.get() and enabled[c].get():area.tag_add(c,x,y)
-                    if changed:area.tag_add('changed',x,y)
+                    if c in active:ranges.setdefault(c,[]).extend((x,y))
+                    if changed:ranges.setdefault('changed',[]).extend((x,y))
+        for tag,indices in ranges.items():
+            for start in range(0,len(indices),2048):area.tag_add(tag,*indices[start:start+2048])
         area.config(state='disabled');area.yview_moveto(view)
         fields['Game CRC16'].set('Valid' if all(old==new for _,old,new in checksums(data)) else 'Needs repair on export')
     frames=[];frame_index=0
