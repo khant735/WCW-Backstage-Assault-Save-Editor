@@ -76,12 +76,12 @@ int main(int argc,char** argv){
  matrix[13]=s*(hi[0]+lo[0])*.5f;
  matrix[14]=.5f-matrix[depth*4+2]*(hi[depth]+lo[depth])*.5f;matrix[15]=1;
  VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));bool uploaded=false;
- auto frame=[&](const float* transform){
+ auto frame=[&](const float* transform,bool picking=false){
  Context::check(vkResetCommandBuffer(cmd,0));
  VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
  Context::check(vkBeginCommandBuffer(cmd,&b));
  if(!uploaded)atlas.upload(cmd,staging.get());
- target.begin(cmd,stream);pipeline.draw(cmd,mesh,binding.set,transform,width,height);target.end(cmd);read.record(cmd,target);
+ target.begin(cmd,stream);pipeline.draw(cmd,mesh,binding.set,transform,width,height,picking);target.end(cmd);read.record(cmd,target);
  Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
  Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
  if(!stream)read.savePPM(argv[3]);
@@ -100,9 +100,9 @@ int main(int argc,char** argv){
  if(line=="QUIT")break;
  std::istringstream input(line);float transform[16];bool valid=true;
  for(float& v:transform){if(!(input>>v)||!std::isfinite(v)){valid=false;break;}}
- std::string extra;if(input>>extra)valid=false;
+ std::string extra;bool picking=false;if(input>>extra){if(extra=="PICK"&&stream)picking=true;else valid=false;if(input>>extra)valid=false;}
  if(!valid){std::cout<<"ERROR invalid matrix"<<std::endl;continue;}
- frame(transform);
+ frame(transform,picking);
  if(stream){auto pixels=read.pixels();std::cout<<"FRAME "<<width<<" "<<height<<" "<<pixels.size()<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();}
  else std::cout<<"FRAME"<<std::endl;
  }
