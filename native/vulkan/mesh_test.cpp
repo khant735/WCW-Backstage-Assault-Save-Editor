@@ -1,9 +1,11 @@
+#include "candidate_mesh.hpp"
 #include "mesh_texture_binding.hpp"
 #include "offscreen_target.hpp"
 #include "mesh_pipeline.hpp"
 #include <cstdio>
-int main(){
+int main(int argc,char** argv){
  try{
+ if(argc==2){auto mesh=wcw::loadCandidateMesh(argv[1]);std::printf("Original candidate: %zu corners, %zu triangles\n",mesh.vertices.size(),mesh.indices.size()/3);return 0;}
  wcw::MeshData m;std::array<wcw::MeshVertex,4> p{};
  for(unsigned i=0;i<4;++i){p[i].position[0]=float(i);p[i].uv[0]=float(i*16);p[i].rgba[0]=128;p[i].tpage=0xb8;p[i].clut=0x4060;}
  m.append(p,4);p[0].uv[0]=99;m.append(p,3);
