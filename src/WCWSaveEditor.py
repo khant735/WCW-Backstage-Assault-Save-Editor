@@ -587,6 +587,21 @@ def fit_main_window(sw,sh,dpi_scale):
     factor=min(dpi_scale,max(1,sw-32*dpi_scale)/1280,max(1,sh-96*dpi_scale)/720)
     return max(.25,factor)
 
+def compact_dialog(parent):
+    """Fit secondary dialogs to requested content instead of a 720p canvas."""
+    win=tk.Toplevel(parent)
+    win.resizable(False,False)
+    def fit():
+        if not win.winfo_exists():return
+        win.update_idletasks()
+        scale=max(.25,float(win.tk.call('tk','scaling'))*72/96)
+        sw,sh=win.winfo_screenwidth(),win.winfo_screenheight()
+        w=min(win.winfo_reqwidth(),max(1,sw-round(32*scale)))
+        h=min(win.winfo_reqheight(),max(1,sh-round(96*scale)))
+        win.geometry(f'{w}x{h}+{max(0,(sw-w)//2)}+{max(0,(sh-h-round(48*scale))//2)}')
+    win.after_idle(fit)
+    return win
+
 def configure_editor_window(window):
     """Default to 720p client area, fitting smaller screens; allow larger displays."""
     scale=max(.5,float(window.tk.call('tk','scaling'))*72/96)
@@ -654,7 +669,7 @@ def responsive_actions(frame, actions):
     frame.after_idle(layout)
 
 def game_assets(parent):
-    dlg=tk.Toplevel(parent);dlg.title('Original game assets');configure_editor_window(dlg)
+    dlg=compact_dialog(parent);dlg.title('Original game assets')
     status=tk.StringVar(value='Select original BIN/CUE, extracted directory or BIG archive')
     tk.Label(dlg,textvariable=status,wraplength=650).pack(fill='x')
     listing=tk.Listbox(dlg,width=85,height=18);listing.pack(fill='both',expand=True)
@@ -705,7 +720,7 @@ def game_assets(parent):
         name=listing.get(ids[0])
         try:im,meta=decode_asset_image(sources[name]())
         except Exception as e:messagebox.showerror('Texture window',str(e),parent=dlg);return
-        win=tk.Toplevel(dlg);win.title('PS1 texture window: '+name)
+        win=compact_dialog(dlg);win.title('PS1 texture window: '+name)
         tk.Label(win,text='Source image treated as page origin (0,0); missing texels remain transparent.').pack()
         fields=tk.Frame(win);fields.pack()
         values=[]
@@ -729,7 +744,7 @@ def game_assets(parent):
         render()
     def vram_inspector():
         vram=PSXTextureVRAM()
-        win=tk.Toplevel(dlg);win.title('Native PS1 texture VRAM')
+        win=compact_dialog(dlg);win.title('Native PS1 texture VRAM')
         status=tk.StringVar(value='Select TIM assets in Game Assets and upload in order.')
         tk.Label(win,textvariable=status,wraplength=800).pack()
         image=tk.Label(win);image.pack()
@@ -763,7 +778,7 @@ def game_assets(parent):
             tk.Button(bar,text=n,command=fn).pack(side='left')
         show(vram.overview())
     def layer_compositor():
-        win=tk.Toplevel(dlg);win.title('Texture layer compositor')
+        win=compact_dialog(dlg);win.title('Texture layer compositor')
         layers=[];current=[None]
         lb=tk.Listbox(win,width=75,height=8);lb.pack(fill='x')
         preview=tk.Label(win);preview.pack()
@@ -850,7 +865,7 @@ def game_assets(parent):
             data=sources[listing.get(ids[0])]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
             original,meta=decode_psx_tim(data)
-            win=tk.Toplevel(dlg);win.title('PS1 STP and blending preview')
+            win=compact_dialog(dlg);win.title('PS1 STP and blending preview')
             palette=tk.IntVar(value=0);mode=tk.IntVar(value=0);overlay=tk.BooleanVar(value=True)
             bg=tk.StringVar(value='128,128,128')
             label=tk.Label(win);label.pack()
@@ -901,7 +916,7 @@ def game_assets(parent):
             data=sources[name]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
         except Exception as e:messagebox.showerror('Raw texture',str(e),parent=dlg);return
-        win=tk.Toplevel(dlg);win.title('Raw texture layout: '+name)
+        win=compact_dialog(dlg);win.title('Raw texture layout: '+name)
         tk.Label(win,text=f'{len(data):,} source bytes; offsets and stride are in bytes').pack()
         fields=tk.Frame(win);fields.pack()
         defaults=[('Width',64),('Height',64),('Row stride',128),('Pixel offset',0),('Bits per pixel',16),('Palette offset',0)]
@@ -939,7 +954,7 @@ def game_assets(parent):
             data=sources[name]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
             original,meta=decode_asset_image(data)
-            win=tk.Toplevel(dlg);win.title(name)
+            win=compact_dialog(dlg);win.title(name)
             tk.Label(win,text=str(meta),wraplength=800).pack()
             views=tk.Frame(win);views.pack()
             left=tk.Label(views);left.grid(row=1,column=0)
@@ -1022,7 +1037,7 @@ def game_assets(parent):
         except Exception as e:messagebox.showerror('Model inventory',str(e),parent=dlg)
     def portrait_catalogue():
         import io
-        win=tk.Toplevel(dlg);win.title('Portrait candidates')
+        win=compact_dialog(dlg);win.title('Portrait candidates')
         records=[]
         for name,reader in {**mounted,**sources}.items():
             if Path(name).suffix.lower() not in ('.png','.bmp','.jpg','.jpeg','.tim'):continue
@@ -1255,7 +1270,7 @@ def native_body_preview(parent, appearance_source=None):
         entries={n:(o,z) for n,o,z in big_entries(blob,occurrences=True) if n.lower().startswith('caw') and n.lower().endswith('.v3o')}
         if not entries:raise ValueError("No CAW V3O models found")
     except (OSError,ValueError) as e:messagebox.showerror("Original body",str(e),parent=parent);return
-    dlg=tk.Toplevel(parent);dlg.title("Original CAW body — local-space diagnostic")
+    dlg=compact_dialog(parent);dlg.title("Original CAW body — local-space diagnostic")
     tk.Label(dlg,text="Original geometry and candidate UVs; skeletal pose and atlas assembly unresolved.").pack()
     choice=ttk.Combobox(dlg,state='readonly',values=sorted(entries));choice.current(0);choice.pack()
     def open_body():
@@ -1505,7 +1520,7 @@ def model_preview(parent, path=None, appearance_source=None):
         key=mat if fi is None else fi
         if fi is None and mat=='Original materials':
             messagebox.showinfo('Native material','Select a named material first.',parent=win);return
-        dlg=tk.Toplevel(win);dlg.title('Native VRAM material: '+str(mat) if fi is None else f'Native VRAM polygon {fi}')
+        dlg=compact_dialog(win);dlg.title('Native VRAM material: '+str(mat) if fi is None else f'Native VRAM polygon {fi}')
         status=tk.StringVar(value='Upload TIM files in game order; UVs must be normalized to a full page.')
         tk.Label(dlg,textvariable=status,wraplength=550).pack()
         tp,cl,window=bindings.get(key,native_bindings.get(mat,(0,0,(0,0,0,0))))
@@ -1537,7 +1552,7 @@ def model_preview(parent, path=None, appearance_source=None):
         mat=palette.get()
         if mat not in materials:
             messagebox.showinfo("Material controls","Select a named material first.",parent=win);return
-        dlg=tk.Toplevel(win);dlg.title(f"Preview material: {mat}")
+        dlg=compact_dialog(win);dlg.title(f"Preview material: {mat}")
         rgba,rot,mu,mv,bright=overrides.get(mat,((255,255,255,255),0,False,False,100))
         values=[tk.IntVar(value=v) for v in (*rgba,rot,bright)]
         flips=[tk.BooleanVar(value=v) for v in (mu,mv)]
@@ -1612,7 +1627,7 @@ def model_preview(parent, path=None, appearance_source=None):
             use_native.set(bool(doc['native_enabled']));textured.set(True);draw()
         except Exception as e:messagebox.showerror('Appearance metadata',str(e),parent=win)
     def body_lighting(initial=None):
-        dlg=tk.Toplevel(win);dlg.title('Body group lighting')
+        dlg=compact_dialog(win);dlg.title('Body group lighting')
         groups=list(dict.fromkeys(face_groups))
         selected=tk.StringVar(value=initial if initial in groups else groups[0])
         combo=ttk.Combobox(dlg,textvariable=selected,values=groups,state='readonly');combo.pack()
@@ -1631,7 +1646,7 @@ def model_preview(parent, path=None, appearance_source=None):
         tk.Label(dlg,text='Uses OBJ group/object names, not verified native body-part IDs.').pack()
         load()
     def edit_polygon_color(fi):
-        dlg=tk.Toplevel(win);dlg.title(f'Polygon {fi} colour modulation')
+        dlg=compact_dialog(win);dlg.title(f'Polygon {fi} colour modulation')
         tk.Label(dlg,text='PS1-style RGB modulation: 128 = neutral; alpha 255 = opaque. Preview only.').pack()
         fields=tk.Frame(dlg);fields.pack()
         for j,n in enumerate(('Corner','Red','Green','Blue','Alpha')):tk.Label(fields,text=n).grid(row=0,column=j)
@@ -1664,7 +1679,7 @@ def model_preview(parent, path=None, appearance_source=None):
     def edit_polygon_uv(fi):
         ti,mat=face_uv[fi]
         coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else (0.,0.) for i in ti])
-        dlg=tk.Toplevel(win);dlg.title(f'Polygon {fi} UV coordinates')
+        dlg=compact_dialog(win);dlg.title(f'Polygon {fi} UV coordinates')
         tk.Label(dlg,text='Full-page PS1 pixel coordinates; U right, V down. Preview only.').pack()
         fields=tk.Frame(dlg);fields.pack()
         for j,n in enumerate(('Corner','U pixel','V pixel','Normalized OBJ UV')):tk.Label(fields,text=n).grid(row=0,column=j)
@@ -1715,7 +1730,7 @@ def model_preview(parent, path=None, appearance_source=None):
         ti,mat=face_uv[fi]
         coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else None for i in ti])
         info.set(f"Polygon {fi} | material {mat} | UV {coords}")
-        dlg=tk.Toplevel(win);dlg.title("Polygon texture and UV inspection")
+        dlg=compact_dialog(win);dlg.title("Polygon texture and UV inspection")
         tk.Label(dlg,text=f"Polygon {fi} | Material: {mat}\nTexture: {material_paths.get(mat)}\nNative binding: {native_bindings.get(mat) if use_native.get() else None}\nVertex indices: {faces[fi]}",wraplength=720,justify="left").pack(padx=8,pady=8)
         tk.Button(dlg,text='Body group lighting',command=lambda:body_lighting(face_groups[fi])).pack()
         tk.Label(dlg,text='Body group: '+face_groups[fi]).pack()
@@ -1845,7 +1860,7 @@ def model_preview(parent, path=None, appearance_source=None):
         slot_bindings={}
         original_materials=dict(materials)
         def bind_slot_material():
-            dlg=tk.Toplevel(win);dlg.title("Bind original PUP to CAW material")
+            dlg=compact_dialog(win);dlg.title("Bind original PUP to CAW material")
             mat=ttk.Combobox(dlg,state="readonly",values=list(materials));mat.pack()
             if materials:mat.current(0)
             _,rows=appearance_source()
@@ -1881,7 +1896,7 @@ def model_preview(parent, path=None, appearance_source=None):
                         prefix=r['prefix'].lower();g=int(r['group'])
                         if allowed.get(prefix)!=g or int(r['in_sample_matches'])!=64:continue
                         lookup.setdefault((prefix,int(r['selector'])),set()).add(tuple(n.lower() for n in r['resources'].split(';') if n))
-                dlg=tk.Toplevel(win);dlg.title("Observed original texture mapping")
+                dlg=compact_dialog(win);dlg.title("Observed original texture mapping")
                 mat=ttk.Combobox(dlg,state='readonly',values=list(materials));mat.pack()
                 prefix=ttk.Combobox(dlg,state='readonly',values=list(allowed));prefix.pack()
                 index=tk.Spinbox(dlg,from_=0,to=15,width=5);index.pack()
@@ -1929,7 +1944,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 if not entries:raise ValueError("No PUP entries found")
             except (ValueError,OSError) as e:
                 messagebox.showerror("Original textures",str(e),parent=win);return
-            dlg=tk.Toplevel(win);dlg.title("Bind archive textures by selector")
+            dlg=compact_dialog(win);dlg.title("Bind archive textures by selector")
             mat=ttk.Combobox(dlg,state="readonly",values=list(materials));mat.pack()
             if materials:mat.current(0)
             _,rows=appearance_source()
@@ -1994,7 +2009,7 @@ def model_preview(parent, path=None, appearance_source=None):
 
 def roster_preview(parent):
     """Browse locally exported models by database record and costume."""
-    win=tk.Toplevel(parent);win.title("Roster and costume preview");configure_editor_window(win)
+    win=compact_dialog(parent);win.title("Roster and costume preview")
     entries=roster()
     tk.Label(win,text="Select any roster record and costume. Models must be exported locally first.").pack(padx=12,pady=8)
     directory=tk.StringVar(value="")
@@ -2055,7 +2070,7 @@ def display_scaling(root):
         return target*72/96
     apply()
     def dialog():
-        win=tk.Toplevel(root);win.title('Display and interface scaling')
+        win=compact_dialog(root);win.title('Display and interface scaling')
         win.transient(root);win.resizable(False,False)
         ttk.Label(win,text='Scales fonts, buttons and controls. Model render quality is separate.').pack(padx=12,pady=8)
         modes=ttk.Frame(win);modes.pack(fill='x',padx=12)
@@ -2351,7 +2366,7 @@ def main():
         except Exception:messagebox.showerror('Edit','Invalid offset or byte')
     def settings():
         if data is None:return
-        win=tk.Toplevel(root);win.title("Unlabelled settings (experimental)")
+        win=compact_dialog(root);win.title("Unlabelled settings (experimental)")
         vals=[]
         for i in range(4):
             tk.Label(win,text=f"Setting {i+1} (0x{0x208+i:04X})").grid(row=i,column=0)
@@ -2368,7 +2383,7 @@ def main():
         tk.Button(win,text="Apply",command=apply).grid(row=4,columnspan=2)
     def options():
         if data is None:return
-        win=tk.Toplevel(root);win.title("Unlabelled binary options")
+        win=compact_dialog(root);win.title("Unlabelled binary options")
         vals=[tk.BooleanVar(value=bool(data[0x20C] & (1<<i))) for i in range(2)]
         for i,v in enumerate(vals):
             scaled_checkbox(win,text=f"Option {chr(65+i)} (bit {i})",variable=v).pack(anchor="w")
@@ -2378,7 +2393,7 @@ def main():
         tk.Button(win,text="Apply",command=apply).pack()
     def wrestlers():
         if data is None:return
-        win=tk.Toplevel(root);win.title("Wrestler unlocks — experimental");win.transient(root);win.grab_set()
+        win=compact_dialog(root);win.title("Wrestler unlocks — experimental");win.transient(root);win.grab_set()
         tk.Label(win,text="Checked = available candidate. Not yet tested in-game.").pack(pady=5)
         panel=tk.Frame(win);panel.pack();vals={}
         for i,name in roster():
@@ -2395,7 +2410,7 @@ def main():
         for label,fn in [("Unlock all 64 database IDs",all_available),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
     def costumes():
         if data is None:return
-        win=tk.Toplevel(root);win.title("Costume unlocks — experimental");win.transient(root);win.grab_set()
+        win=compact_dialog(root);win.title("Costume unlocks — experimental");win.transient(root);win.grab_set()
         tk.Label(win,text="Checked = available candidate. All listed costumes share one bit per wrestler.").pack(pady=5)
         panel=tk.Frame(win);panel.pack();vals={}
         for i,(name,ids) in sorted(costume_groups().items()):
@@ -2412,7 +2427,7 @@ def main():
         for label,fn in [("Unlock all listed costumes",all_available),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
     def arenas():
         if data is None:return
-        win=tk.Toplevel(root);win.title("Arena unlocks — experimental");win.transient(root);win.grab_set()
+        win=compact_dialog(root);win.title("Arena unlocks — experimental");win.transient(root);win.grab_set()
         tk.Label(win,text="Clear primary restrictions only; progression is preserved.").pack(pady=5)
         vals=[]
         for i,name in enumerate(ARENAS):
@@ -2428,7 +2443,7 @@ def main():
         for label,fn in [("Select all",all_available),("Apply unlocks",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
     def bonuses():
         if data is None:return
-        win=tk.Toplevel(root);win.title("CAW bonus points — experimental");win.transient(root);win.grab_set()
+        win=compact_dialog(root);win.title("CAW bonus points — experimental");win.transient(root);win.grab_set()
         tk.Label(win,text="Candidate earned points; ID 63 protected. Caps use original seven attributes.").pack()
         panel=tk.Frame(win);panel.pack(); vals={}; rows=bonus_roster()
         for i,(name,cap) in sorted(rows.items()):
@@ -2454,12 +2469,12 @@ def main():
         for label,fn in [("Max all",fill),("Restore original",restore),("Apply",apply),("Cancel",win.destroy)]:tk.Button(buttons,text=label,command=fn).pack(side="left")
     def records():
         if data is None:return
-        win=tk.Toplevel(root);win.title("CAW records — experimental");configure_editor_window(win);win.transient(root);win.grab_set()
+        win=compact_dialog(root);win.title("CAW records — experimental");win.transient(root);win.grab_set()
         tk.Label(win,text="Empty or uncertain slots protected. Attribute names and ninth value unresolved.").pack(pady=5)
         def appearance(slot):
             try: rows=appearance_rows(data,slot)
             except (ValueError,OSError,KeyError) as e: messagebox.showerror("Appearance",str(e),parent=win);return
-            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");configure_editor_window(dlg);dlg.transient(win)
+            dlg=compact_dialog(win);dlg.title(f"CAW slot {slot+1} — experimental appearance");dlg.transient(win)
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             crc_label=tk.Label(dlg);crc_label.pack()
             tk.Button(dlg,text='Open slot-linked local 3D model',command=lambda:model_preview(dlg,appearance_source=lambda:(slot,appearance_rows(data,slot)))).pack()
@@ -2505,7 +2520,7 @@ def main():
                 options=appearance_choices(group,row[4])
                 if not options:
                     messagebox.showinfo('Appearance','Unidentified group is protected.',parent=dlg);return
-                picker=tk.Toplevel(dlg);picker.title(row[1]);picker.transient(dlg);picker.grab_set()
+                picker=compact_dialog(dlg);picker.title(row[1]);picker.transient(dlg);picker.grab_set()
                 tk.Label(picker,text='Candidate original menu names; numeric IDs are authoritative for this editor.').pack(padx=10,pady=5)
                 combo=ttk.Combobox(picker,state='readonly',width=55,values=[label for _,label in options]);combo.pack(padx=10,pady=5)
                 if 0<=row[3]<len(options):combo.current(row[3])
@@ -2530,7 +2545,7 @@ def main():
                 row=next(r for r in appearance_rows(data,slot) if r[0]==group)
                 if group in (0,21,31) or not row[7] or not 0<=row[3]<row[4]:
                     messagebox.showinfo('Colour','No safely mapped parameter for this selection.',parent=dlg);return
-                picker=tk.Toplevel(dlg);picker.title('Experimental colour parameters');picker.transient(dlg);picker.grab_set()
+                picker=compact_dialog(dlg);picker.title('Experimental colour parameters');picker.transient(dlg);picker.grab_set()
                 tk.Label(picker,text='Raw tint swatch only; not an in-game palette preview.').pack(padx=12,pady=5)
                 combo=ttk.Combobox(picker,state='readonly',values=[f'Parameter {i+1}' for i in range(len(row[7]))]);combo.current(0);combo.pack()
                 values=[tk.IntVar(value=0) for _ in range(4)]
@@ -2557,7 +2572,7 @@ def main():
             def selective_copy():
                 names=roster()
                 slots=[i for i in range(8) if i!=slot and caw_values(data,i)[1]<64 and caw_values(data,i)[2]!=255]
-                picker=tk.Toplevel(dlg);picker.title('Selective appearance transfer');picker.transient(dlg);picker.grab_set()
+                picker=compact_dialog(dlg);picker.title('Selective appearance transfer');picker.transient(dlg);picker.grab_set()
                 source=ttk.Combobox(picker,state='readonly',width=45,values=[f'Original {i:02d} — {n}' for i,n in names]+[f'CAW slot {i+1}' for i in slots]);source.current(0);source.pack()
                 variant=ttk.Combobox(picker,state='readonly',values=['Costume 1','Costume 2','Costume 3','Costume 4']);variant.current(0);variant.pack()
                 flags={g:tk.BooleanVar(value=False) for g,*_ in rows if g not in (0,21,31)}
@@ -2594,7 +2609,7 @@ def main():
                 groups=[int(tree.item(i,'values')[0]) for i in tree.selection()]
                 if not groups:return
                 names=roster()
-                picker=tk.Toplevel(dlg);picker.title('Restore selected features from original preset');picker.transient(dlg);picker.grab_set()
+                picker=compact_dialog(dlg);picker.title('Restore selected features from original preset');picker.transient(dlg);picker.grab_set()
                 tk.Label(picker,text='Choose the original wrestler and costume to restore from. Only selected rows will change.').pack(padx=10,pady=6)
                 choice=ttk.Combobox(picker,state='readonly',values=[f'{i:02d} — {name}' for i,name in names],width=42);choice.current(0);choice.pack()
                 variant=ttk.Combobox(picker,state='readonly',values=['Costume 1','Costume 2','Costume 3','Costume 4']);variant.current(0);variant.pack()
@@ -2610,7 +2625,7 @@ def main():
             tk.Button(dlg,text='Restore selected rows from original preset',command=restore_feature).pack()
             def import_preset():
                 names=roster()
-                picker=tk.Toplevel(dlg);picker.title('Experimental original costume preset');picker.transient(dlg);picker.grab_set()
+                picker=compact_dialog(dlg);picker.title('Experimental original costume preset');picker.transient(dlg);picker.grab_set()
                 choice=ttk.Combobox(picker,state='readonly',values=[f'{i:02d} — {name}' for i,name in names],width=38);choice.current(0);choice.pack(padx=10,pady=8)
                 variant=ttk.Combobox(picker,state='readonly',values=['Preset 1','Preset 2','Preset 3','Preset 4']);variant.current(0);variant.pack()
                 def apply():
@@ -2622,7 +2637,7 @@ def main():
             tk.Button(dlg,text='Experimental: import original costume preset',command=import_preset).pack()
             tk.Button(dlg,text='Close',command=dlg.destroy).pack()
         def movesets(slot):
-            dlg=tk.Toplevel(win);dlg.title(f"Experimental move-set transfer — slot {slot+1}");dlg.transient(win);dlg.grab_set()
+            dlg=compact_dialog(win);dlg.title(f"Experimental move-set transfer — slot {slot+1}");dlg.transient(win);dlg.grab_set()
             original=get_moveset(data,slot)
             names=roster()
             sources=[i for i in range(8) if i!=slot and caw_values(data,i)[1]<64 and caw_values(data,i)[2]!=255]
@@ -2652,7 +2667,7 @@ def main():
             for label,fn in [('Apply selected source',apply),('Export backup',backup),('Import backup',load_backup),('Restore opening state',restore),('Close',dlg.destroy)]:tk.Button(dlg,text=label,command=fn).pack(pady=3)
         def edit_slot(slot):
             base,ident,other,attrs,points,ninth=caw_values(data,slot)
-            dlg=tk.Toplevel(win);dlg.title(f"CAW slot {slot+1}");dlg.transient(win);dlg.grab_set()
+            dlg=compact_dialog(win);dlg.title(f"CAW slot {slot+1}");dlg.transient(win);dlg.grab_set()
             names=[tk.StringVar(value=n) for n in caw_names(data,slot)]
             for i,var in enumerate(names):
                 tk.Label(dlg,text=f"Name {i+1}").grid(row=12+i,column=0)
@@ -2690,7 +2705,7 @@ def main():
             tk.Button(row,text="Appearance",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:appearance(i)).pack(side="right")
             tk.Button(row,text="Edit",state="disabled" if ident>=64 or other==255 else "normal",command=lambda i=slot:edit_slot(i)).pack(side="right")
     def resource_map():
-        win=tk.Toplevel(root);win.title("CAW resource research — candidate mappings");configure_editor_window(win)
+        win=compact_dialog(root);win.title("CAW resource research — candidate mappings")
         ttk.Label(win,text="Read-only cross-reference. Archive names are expected, not verified loads.").pack(pady=5)
         cols=("index","name","id","attire0","attire1","attire2","attire3","evidence")
         tree=ttk.Treeview(win,columns=cols,show="headings",height=22)
