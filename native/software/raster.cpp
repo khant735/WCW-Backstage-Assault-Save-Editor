@@ -8,6 +8,10 @@
 #include <mutex>
 #include <condition_variable>
 #include <functional>
+#if defined(_M_X64) || defined(__x86_64__)
+#include <immintrin.h>
+#define WCW_SSE 1
+#endif
 #ifdef _WIN32
 #define API extern "C" __declspec(dllexport)
 #else
@@ -139,29 +143,46 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                 if(left>=right||top>=bottom)continue;
                 for(int y=top;y<bottom;++y) {
                     float ur=p.uy*(y+.5f-c.y),vr=p.vy*(y+.5f-c.y);
-                    for(int x=left;x<right;++x) {
-                    float u=p.ux*(x+.5f-c.x)+ur;
-                    float v=p.vx*(x+.5f-c.x)+vr;
-                    float t=1-u-v;
-                    if(u< -1e-8f||v< -1e-8f||t< -1e-8f) continue;
-                    float z=u*a.z+v*b.z+t*c.z;
+                    auto shade=[&](int x,float u,float v,float t,float z) {
                     int p=y*w+x;
-                    if(!std::isfinite(z)||z<=depth[p]) continue;
+                    if(!std::isfinite(z)||z<=depth[p]) return;
                     const uint8_t fallback[4]={133,151,168,255};
                     const uint8_t* src=fallback;
                     if(q.texture&&q.tw>0&&q.th>0&&q.tw<=8192&&q.th<=8192) {
                         float su=u*a.u+v*b.u+t*c.u,sv=1-u*a.v-v*b.v-t*c.v;
-                        if(!std::isfinite(su)||!std::isfinite(sv)) continue;
+                        if(!std::isfinite(su)||!std::isfinite(sv)) return;
                         auto coord=[&](float f,int n){
                             f=q.wrap?f-std::floor(f):std::clamp(f,0.f,1.f);
                             return std::min(n-1,int(f*n));
                         };
                         src=q.texture+4*(coord(sv,q.th)*q.tw+coord(su,q.tw));
                     }
-                    if(!src[3]) continue;
+                    if(!src[3]) return;
                     auto* dst=rgba+4*p;
                     for(int k=0;k<3;++k) dst[k]=uint8_t((src[k]*src[3]+dst[k]*(255-src[3])+127)/255);
                     dst[3]=255;depth[p]=z;picking[p]=q.face;
+                    };
+                    int x=left;
+#ifdef WCW_SSE
+                    for(;x+4<=right;x+=4) {
+                        __m128 dx=_mm_sub_ps(_mm_add_ps(_mm_setr_ps(float(x),float(x+1),float(x+2),float(x+3)),_mm_set1_ps(.5f)),_mm_set1_ps(c.x));
+                        __m128 u=_mm_add_ps(_mm_mul_ps(_mm_set1_ps(p.ux),dx),_mm_set1_ps(ur));
+                        __m128 v=_mm_add_ps(_mm_mul_ps(_mm_set1_ps(p.vx),dx),_mm_set1_ps(vr));
+                        __m128 t=_mm_sub_ps(_mm_sub_ps(_mm_set1_ps(1.f),u),v);
+                        __m128 eps=_mm_set1_ps(-1e-8f);
+                        __m128 mask=_mm_and_ps(_mm_and_ps(_mm_cmpge_ps(u,eps),_mm_cmpge_ps(v,eps)),_mm_cmpge_ps(t,eps));
+                        __m128 z=_mm_add_ps(_mm_add_ps(_mm_mul_ps(u,_mm_set1_ps(a.z)),_mm_mul_ps(v,_mm_set1_ps(b.z))),_mm_mul_ps(t,_mm_set1_ps(c.z)));
+                        int bits=_mm_movemask_ps(_mm_and_ps(mask,_mm_cmpgt_ps(z,_mm_loadu_ps(depth+y*w+x))));
+                        if(!bits)continue;
+                        float us[4],vs[4],ts[4],zs[4];
+                        _mm_storeu_ps(us,u);_mm_storeu_ps(vs,v);_mm_storeu_ps(ts,t);_mm_storeu_ps(zs,z);
+                        for(int lane=0;lane<4;++lane)if(bits&(1<<lane))shade(x+lane,us[lane],vs[lane],ts[lane],zs[lane]);
+                    }
+#endif
+                    for(;x<right;++x) {
+                        float u=p.ux*(x+.5f-c.x)+ur,v=p.vx*(x+.5f-c.x)+vr,t=1-u-v;
+                        if(u< -1e-8f||v< -1e-8f||t< -1e-8f)continue;
+                        shade(x,u,v,t,u*a.z+v*b.z+t*c.z);
                     }
                 }
             }
