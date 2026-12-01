@@ -1720,7 +1720,14 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Checkbutton(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
-    canvas.bind("<Configure>",draw);canvas.bind("<ButtonPress-1>",start)
+    resize_job=[None]
+    def redraw_after_resize(event=None):
+        if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
+        def finish():
+            resize_job[0]=None
+            if canvas.winfo_exists():draw()
+        resize_job[0]=canvas.after(120,finish)
+    canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
@@ -1913,7 +1920,19 @@ def roster_preview(parent):
     tk.Button(win,text="Open stationary reference ZIP (diagnostic)",command=lambda:stationary_reference_preview(win)).pack(pady=4)
     refresh()
 
+def enable_windows_dpi():
+    """Set DPI awareness before creating Tk windows; preserve manifest settings."""
+    if sys.platform!='win32':return
+    import ctypes
+    try:
+        if ctypes.windll.shcore.SetProcessDpiAwareness(1)==0:return
+    except (AttributeError,OSError):
+        pass
+    try:ctypes.windll.user32.SetProcessDPIAware()
+    except (AttributeError,OSError):pass
+
 def main():
+    enable_windows_dpi()
     root=tk.Tk();root.title('WCW Save Research Editor v25');configure_editor_window(root);data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
