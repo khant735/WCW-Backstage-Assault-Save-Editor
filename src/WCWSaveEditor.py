@@ -1521,7 +1521,7 @@ def model_preview(parent, path=None, appearance_source=None):
     def gpu_frame(w,h,ratio,background):
         if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
-        triangles=[]
+        triangles=[];face_ids=[]
         selected=palette.get();isolated=isolate.get()
         for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
             if isolated and selected!='Original materials' and mat!=selected:continue
@@ -1530,7 +1530,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 corners=(0,j,j+1)
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
-                triangles.append((vs,tex if valid else None))
+                triangles.append((vs,tex if valid else None));face_ids.append(fi)
         gw,gh=min(w,4096),min(h,4096)
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
         key=(gw,gh,filtering,tuple((vs,id(tex)) for vs,tex in triangles))
@@ -1546,6 +1546,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
+            gpu_state.update(pick_matrix=matrix,face_ids=tuple(face_ids))
             layer=Image.frombytes('RGBA',(fw,fh),raw)
             if layer.size!=background.size:layer=layer.resize(background.size,Image.Resampling.BILINEAR)
             return Image.alpha_composite(background,layer),[],0,session.gpu
@@ -2011,15 +2012,41 @@ def model_preview(parent, path=None, appearance_source=None):
             draw();status.set('Original UV restored')
         for n,fn in [('Apply',apply),('Rotate 90 degrees',lambda:transform('rotate')),('Mirror U',lambda:transform('mirror U')),('Mirror V',lambda:transform('mirror V')),('Restore original',restore)]:
             tk.Button(dlg,text=n,command=fn).pack()
+    pick_pending=False
     def inspect_pixel(event):
+        nonlocal pick_pending
         if rendered is None:return
         w,h=rendered.size
         dw,dh=display_size
         if not (0<=event.x<dw and 0<=event.y<dh):return
         x,y=min(w-1,event.x*w//dw),min(h-1,event.y*h//dh)
         if len(pixel_faces)!=w*h:
-            info.set('Polygon picking requires CPU rendering');return
-        fi=pixel_faces[y*w+x]
+            if not active_backend.startswith('Vulkan GPU') or pending is not None or pick_pending:
+                info.set('Wait for the current render to finish');return
+            session=gpu_state.get('session')
+            matrix=gpu_state.get('pick_matrix')
+            ids=gpu_state.get('face_ids',())
+            if session is None or matrix is None:return
+            pick_pending=True
+            def pick():
+                fw,fh,raw=session.render(matrix,picking=True)
+                offset=4*(min(fh-1,y*fh//h)*fw+min(fw-1,x*fw//w))
+                r,g,b=raw[offset:offset+3]
+                index=r|(g<<8)|(b<<16)
+                return ids[index-1] if 0<index<=len(ids) else -1
+            future=executor.submit(pick)
+            def finish():
+                nonlocal pick_pending
+                if renderer_closed:return
+                if not future.done():canvas.after(8,finish);return
+                pick_pending=False
+                try:fi=future.result()
+                except Exception as exc:info.set('GPU picking failed: '+str(exc));return
+                inspect_face(fi)
+            canvas.after(8,finish)
+            return
+        inspect_face(pixel_faces[y*w+x])
+    def inspect_face(fi):
         if fi<0:info.set("Background");return
         ti,mat=face_uv[fi]
         coords=polygon_uv.get(fi,[uv[i] if 0<=i<len(uv) else None for i in ti])
