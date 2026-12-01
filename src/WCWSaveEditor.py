@@ -556,8 +556,11 @@ class PSXTextureVRAM:
 
 def configure_editor_window(window):
     """Default to 720p client area, fitting smaller screens; allow larger displays."""
-    window.geometry(f'{min(1280,max(480,window.winfo_screenwidth()-32))}x{min(720,max(420,window.winfo_screenheight()-96))}')
-    window.minsize(480,420)
+    scale=max(.5,float(window.tk.call('tk','scaling'))*72/96)
+    sw,sh=window.winfo_screenwidth(),window.winfo_screenheight()
+    available_w,available_h=max(1,sw-round(32*scale)),max(1,sh-round(96*scale))
+    window.geometry(f'{min(round(1280*scale),available_w)}x{min(round(720*scale),available_h)}')
+    window.minsize(min(round(480*scale),available_w),min(round(420*scale),available_h))
     window.resizable(True,True)
 
 def responsive_actions(frame, actions):
@@ -569,7 +572,7 @@ def responsive_actions(frame, actions):
     def layout(event=None):
         width=frame.winfo_width()
         cell=max(b.winfo_reqwidth() for b in buttons)+8
-        cols=0 if width<850 else max(1,min(len(buttons),width//cell))
+        cols=0 if width<850*float(frame.tk.call('tk','scaling'))*72/96 else max(1,min(len(buttons),width//cell))
         if cols==previous[0]:return
         old=previous[0];previous[0]=cols
         for widget in [compact,*buttons]:widget.grid_forget()
@@ -1958,9 +1961,16 @@ def display_scaling(root):
     """Resolution-aware UI scale with explicit override, independent of GPU quality."""
     settings_path=Path(os.environ.get('APPDATA',str(Path.home())))/'WCWBackstageAssaultSaveEditor'/'display.json'
     base=float(root.tk.call('tk','scaling'))
-    sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
-    # DPI is already incorporated in Tk's base scaling. Avoid doubling Windows scaling.
-    automatic=max(.70,min(2.5,min(sw/1920,sh/1080)*((96/72)/max(base,.1))))
+    # Use Windows DPI directly, not a second resolution-based multiplier.
+    if sys.platform=='win32':
+        import ctypes
+        try:
+            root.update_idletasks()
+            get_dpi=ctypes.windll.user32.GetDpiForWindow
+            get_dpi.argtypes=[ctypes.c_void_p];get_dpi.restype=ctypes.c_uint
+            dpi=get_dpi(root.winfo_id())
+            if dpi:base=dpi/72
+        except (AttributeError,OSError):pass
     mode=tk.StringVar(master=root,value='Auto')
     percent=tk.IntVar(master=root,value=100)
     try:
@@ -1970,18 +1980,18 @@ def display_scaling(root):
                 mode.set('Manual');percent.set(config['percent'])
     except (OSError,ValueError,TypeError):pass
     def apply():
-        factor=automatic if mode.get()=='Auto' else max(.5,min(3.,percent.get()/100))
-        root.tk.call('tk','scaling',base*factor)
-        return factor
+        target=base if mode.get()=='Auto' else (96/72)*max(.5,min(3.,percent.get()/100))
+        root.tk.call('tk','scaling',target)
+        return target*72/96
     apply()
     def dialog():
         win=tk.Toplevel(root);win.title('Display and interface scaling')
         win.transient(root);win.resizable(False,False)
         ttk.Label(win,text='Scales fonts, buttons and controls. Model render quality is separate.').pack(padx=12,pady=8)
         modes=ttk.Frame(win);modes.pack(fill='x',padx=12)
-        ttk.Radiobutton(modes,text='Automatic (screen size and Windows DPI)',variable=mode,value='Auto').pack(anchor='w')
+        ttk.Radiobutton(modes,text=f'Automatic (Windows DPI: {base*72/96*100:.0f}%)',variable=mode,value='Auto').pack(anchor='w')
         ttk.Radiobutton(modes,text='Manual',variable=mode,value='Manual').pack(anchor='w')
-        tk.Scale(win,from_=50,to=300,resolution=5,orient='horizontal',variable=percent,label='Manual interface size (%)',length=320).pack(fill='x',padx=12)
+        tk.Scale(win,from_=50,to=300,resolution=5,orient='horizontal',variable=percent,label='Absolute interface scale (%)',length=320).pack(fill='x',padx=12)
         ttk.Label(win,text='For multi-monitor DPI changes, reopen the editor after changing Windows scaling.').pack(padx=12,pady=8)
         def save():
             try:
@@ -1990,6 +2000,7 @@ def display_scaling(root):
             except OSError as e:
                 messagebox.showwarning('Display settings',str(e),parent=win)
             apply();win.destroy()
+            messagebox.showinfo('Display settings','Restart the editor to apply scaling consistently to all existing widgets.',parent=root)
         ttk.Button(win,text='Apply and save',command=save).pack(pady=(0,12))
     return dialog
 
