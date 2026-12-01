@@ -2075,6 +2075,13 @@ def main():
     style.configure('TButton',padding=(px(5),px(3)))
     style.configure('TCheckbutton',padding=px(2))
     style.configure('TScrollbar',arrowsize=px(14))
+    # Treeview rowheight is a pixel metric, not automatically DPI-scaled.
+    import tkinter.font as tkfont
+    table_font=tkfont.nametofont('TkDefaultFont',root=root)
+    heading_font=tkfont.nametofont('TkHeadingFont',root=root)
+    row_height=max(px(24),table_font.metrics('linespace')+px(6))
+    style.configure('Treeview',font=table_font,rowheight=row_height)
+    style.configure('Treeview.Heading',font=heading_font,padding=(px(5),px(4)))
     data=None;baseline=None
     bar=tk.Frame(root);bar.pack(fill='x')
     status=tk.StringVar(value='Open a WCW save or memory card')
