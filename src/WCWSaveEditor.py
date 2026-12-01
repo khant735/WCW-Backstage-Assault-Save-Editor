@@ -1484,6 +1484,8 @@ def model_preview(parent, path=None, appearance_source=None):
         except (OSError,AttributeError):cpu_draw=None
     active_backend='Python'
     native_buffers={}
+    tuning={}
+    native_worker_count=0
     from collections import OrderedDict
     native_texture_cache=OrderedDict()
     native_texture_bytes=0
@@ -1505,6 +1507,7 @@ def model_preview(parent, path=None, appearance_source=None):
             native_texture_bytes+=cost
         return entry
     def native_frame(image,points,w,h):
+        nonlocal native_worker_count
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
         triangles=[];buffers={}
@@ -1530,12 +1533,37 @@ def model_preview(parent, path=None, appearance_source=None):
                                   depth=(C.c_float*n)(),picking=(C.c_int32*n)(),
                                   depth_reset=bytes(C.c_float(float('-inf')))*n)
         rgba=native_buffers['rgba'];depth=native_buffers['depth'];picking=native_buffers['picking']
-        C.memmove(rgba,image.tobytes(),n*4)
-        C.memmove(depth,native_buffers['depth_reset'],n*4)
-        C.memset(picking,255,n*4)
+        background=image.tobytes()
         ts=(CpuTriangle*len(triangles))(*triangles)
-        if simd_set is not None and simd_set(simd_modes[simd.get()])!=0:return None
-        if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),0 if workers.get()=='Auto' else int(workers.get()))!=0:return None
+        def render_trial(mode,threads):
+            if simd_set is not None and simd_set(mode)!=0:return None
+            C.memmove(rgba,background,n*4)
+            C.memmove(depth,native_buffers['depth_reset'],n*4)
+            C.memset(picking,255,n*4)
+            started=time.perf_counter()
+            if cpu_draw(w,h,rgba,depth,picking,ts,len(ts),threads)!=0:return None
+            return time.perf_counter()-started
+        mode=simd_modes[simd.get()]
+        threads=0 if workers.get()=='Auto' else int(workers.get())
+        if simd_set is not None and (mode==0 or threads==0):
+            key=(w,h,len(ts),mode,threads)
+            if key not in tuning:
+                modes=[mode] if mode else [v for v in simd_modes.values() if v]
+                counts=[threads] if threads else [1,2,4,8]
+                tuning[key]={'queue':[(m,t) for m in modes for t in counts],'scores':{},'best':None}
+                if len(tuning)>16: tuning.pop(next(iter(tuning)))
+            trial=tuning[key]
+            if trial['queue']:
+                m,t=trial['queue'].pop(0)
+                elapsed=render_trial(m,t)
+                if elapsed is not None:
+                    trial['scores'][m,t]=elapsed
+                    trial['best']=min(trial['scores'],key=trial['scores'].get)
+                    native_worker_count=t
+                    return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
+            if trial['best'] is not None:mode,threads=trial['best']
+        if render_trial(mode,threads) is None:return None
+        native_worker_count=threads
         return Image.frombytes('RGBA',(w,h),bytes(rgba)),picking
     import time
     fps_text=tk.StringVar(value='Render FPS: —')
@@ -1597,7 +1625,7 @@ def model_preview(parent, path=None, appearance_source=None):
             native=native_frame(image,points,w,h)
             if native is not None:
                 image,pixel_faces=native
-                active_backend='Native CPU '+workers.get()+' | '+({1:'Scalar',2:'SSE',4:'AVX2'}.get(simd_get(),'Unknown') if simd_get else 'Legacy DLL')
+                active_backend='Native CPU '+(str(native_worker_count) if native_worker_count else workers.get())+' | '+({1:'Scalar',2:'SSE',4:'AVX2'}.get(simd_get(),'Unknown') if simd_get else 'Legacy DLL')
                 timings['raster']=time.perf_counter()-raster_start
                 present_start=time.perf_counter()
                 rendered=image
