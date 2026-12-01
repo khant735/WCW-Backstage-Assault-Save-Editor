@@ -66,8 +66,8 @@ public:
  OffscreenTarget(const OffscreenTarget&)=delete;
  OffscreenTarget& operator=(const OffscreenTarget&)=delete;
  // Caller waits for previous use before beginning another pass or destroying target.
- void begin(VkCommandBuffer cmd)const{
-  VkClearValue values[2]{};values[0].color.float32[3]=1;values[1].depthStencil.depth=1;
+ void begin(VkCommandBuffer cmd,bool transparent=false)const{
+  VkClearValue values[2]{};values[0].color.float32[3]=transparent?0.f:1.f;values[1].depthStencil.depth=1;
   VkRenderPassBeginInfo b{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};b.renderPass=pass;b.framebuffer=framebuffer;b.renderArea.extent={width,height};b.clearValueCount=2;b.pClearValues=values;
   vkCmdBeginRenderPass(cmd,&b,VK_SUBPASS_CONTENTS_INLINE);
  }
