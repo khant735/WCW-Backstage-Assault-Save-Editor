@@ -1521,10 +1521,16 @@ def model_preview(parent, path=None, appearance_source=None):
     def gpu_frame(w,h,ratio,background):
         if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
         if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):return None
-        if any(v[0][3]!=255 or v[1] or v[2] or v[3] for v in overrides.values()):return None
+        if any(v[0][3]!=255 for v in overrides.values()):return None
         material_variants={}
         triangles=[];face_ids=[];effects=[]
         selected=palette.get();isolated=isolate.get()
+        def transform_uv(u,v,rotation,mu,mv):
+            sv=1-v
+            if mu:u=1-u
+            if mv:sv=1-sv
+            angle=math.radians(rotation);rc,rs=math.cos(angle),math.sin(angle)
+            return .5+(u-.5)*rc-(sv-.5)*rs,1-(.5+(u-.5)*rs+(sv-.5)*rc)
         for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
             if isolated and selected!='Original materials' and mat!=selected:continue
             tex=active_texture(mat,fi) if textured.get() else None
@@ -1532,11 +1538,19 @@ def model_preview(parent, path=None, appearance_source=None):
                 corners=(0,j,j+1)
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
+                rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
+                if valid:
+                    transformed=[]
+                    for vertex in vs:
+                        u,v=transform_uv(vertex[3],vertex[4],rotation,mu,mv)
+                        # Do not clamp vertices individually: that changes interpolation across a face.
+                        if not (-1e-7<=u<=1+1e-7 and -1e-7<=v<=1+1e-7):return None
+                        transformed.append(vertex[:3]+(max(0.,min(1.,u)),max(0.,min(1.,v))))
+                    vs=tuple(transformed)
                 colors=polygon_colors.get(fi)
                 if colors:
                     vs=tuple(v+tuple(colors[k]) for v,k in zip(vs,corners))
                 source=tex if valid else None
-                rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 light=group_lighting.get(face_groups[fi],(100,100,100,100))
                 # CPU applies body lighting after corner modulation; preserve that order via fallback.
                 if colors and tuple(light)!=(100,100,100,100):return None
