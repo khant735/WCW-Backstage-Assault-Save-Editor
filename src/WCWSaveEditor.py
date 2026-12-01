@@ -1451,15 +1451,18 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
+    timings={'raster':0.,'present':0.}
     def draw(*args):
+        timings.update(raster=0.,present=0.)
         started=time.perf_counter()
         try:
             draw_frame(*args)
         finally:
             elapsed=max(time.perf_counter()-started,1e-9)
-            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | {quality.get()}')
+            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()}')
     def draw_frame(*args):
         nonlocal photo, rendered, pixel_faces, display_size
+        raster_start=time.perf_counter()
         rendered=None; pixel_faces=[]
         canvas.delete("all")
         yaw,pitch,zoom,px,py=state
@@ -1477,8 +1480,9 @@ def model_preview(parent, path=None, appearance_source=None):
             y,z=y*d-z*e,y*e+z*d
             x,y=x*cr-y*sr,x*sr+y*cr
             return cx+x*scale,cy-y*scale,z
-        points=[project(x,-y if flip.get() else y,z) for x,y,z in vertices]
-        floor=min(-v[1] if flip.get() else v[1] for v in vertices)
+        flip_y=flip.get()
+        points=[project(x,-y if flip_y else y,z) for x,y,z in vertices]
+        floor=min(-v[1] if flip_y else v[1] for v in vertices)
         def guides(line,label):
             def segment(a,b,color,width=1):
                 line(project(*a)[:2],project(*b)[:2],color,width)
@@ -1502,9 +1506,10 @@ def model_preview(parent, path=None, appearance_source=None):
             depth=[float("-inf")]*(w*h)
             pixel_faces=[-1]*(w*h)
             pix=image.load()
+            repeat_uv=wrap_uv.get();selected_material=palette.get();isolated=isolate.get();use_textures=textured.get()
             for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
-                if isolate.get() and palette.get()!="Original materials" and mat!=palette.get():continue
-                tex=active_texture(mat,fi) if textured.get() else None
+                if isolated and selected_material!="Original materials" and mat!=selected_material:continue
+                tex=active_texture(mat,fi) if use_textures else None
                 rgba,rotation,mirror_u,mirror_v,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
                 corner_colors=polygon_colors.get(fi)
                 light=group_lighting.get(face_groups[fi],(100,100,100,100))
@@ -1532,8 +1537,8 @@ def model_preview(parent, path=None, appearance_source=None):
                                 if mirror_u:su=1-su
                                 if mirror_v:sv=1-sv
                                 su,sv=.5+(su-.5)*rc-(sv-.5)*rs,.5+(su-.5)*rs+(sv-.5)*rc
-                                tx=math.floor(su*tw)%tw if wrap_uv.get() else max(0,min(tw-1,math.floor(su*tw)))
-                                ty=math.floor(sv*th)%th if wrap_uv.get() else max(0,min(th-1,math.floor(sv*th)))
+                                tx=math.floor(su*tw)%tw if repeat_uv else max(0,min(tw-1,math.floor(su*tw)))
+                                ty=math.floor(sv*th)%th if repeat_uv else max(0,min(th-1,math.floor(sv*th)))
                                 raw=tp[tx,ty]
                                 color=tuple(min(255,round(raw[k]*rgba[k]/255*brightness/100)) for k in range(3))+(round(raw[3]*rgba[3]/255),)
                             if corner_colors:
@@ -1546,9 +1551,12 @@ def model_preview(parent, path=None, appearance_source=None):
                                 dst=pix[x,y]; opacity=color[3]/255
                                 color=tuple(round(color[k]*opacity+dst[k]*(1-opacity)) for k in range(3))+(255,)
                             pix[x,y]=color;depth[idx]=z;pixel_faces[idx]=fi
+            timings['raster']=time.perf_counter()-raster_start
+            present_start=time.perf_counter()
             rendered=image
             photo=ImageTk.PhotoImage(image.resize(display_size,Image.Resampling.BILINEAR) if image.size!=display_size else image)
             canvas.create_image(0,0,anchor="nw",image=photo)
+            timings['present']=time.perf_counter()-present_start
             return
         guides(lambda a,b,c,w:canvas.create_line(*a,*b,fill=c,width=w),lambda p,t,c:canvas.create_text(*p,text=t,fill=c))
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
