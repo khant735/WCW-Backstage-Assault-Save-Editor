@@ -1520,8 +1520,10 @@ def model_preview(parent, path=None, appearance_source=None):
         gpu_state.clear()
     def gpu_frame(w,h,ratio,background):
         if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
-        if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
-        triangles=[];face_ids=[]
+        if polygon_colors:return None
+        if any(v[0][3]!=255 or v[1] or v[2] or v[3] for v in overrides.values()):return None
+        material_variants={}
+        triangles=[];face_ids=[];effects=[]
         selected=palette.get();isolated=isolate.get()
         for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
             if isolated and selected!='Original materials' and mat!=selected:continue
@@ -1530,10 +1532,18 @@ def model_preview(parent, path=None, appearance_source=None):
                 corners=(0,j,j+1)
                 valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
-                triangles.append((vs,tex if valid else None));face_ids.append(fi)
+                source=tex if valid else None
+                rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
+                light=group_lighting.get(face_groups[fi],(100,100,100,100))
+                if not valid:rgba=(255,255,255,255);brightness=100
+                variant=(id(source),tuple(rgba),brightness,tuple(light))
+                if variant not in material_variants:
+                    material_variants[variant]=source
+                triangles.append((vs,source));face_ids.append(fi)
+                effects.append(variant)
         gw,gh=min(w,4096),min(h,4096)
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
-        key=(gw,gh,filtering,tuple((vs,id(tex)) for vs,tex in triangles))
+        key=(gw,gh,filtering,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1541,7 +1551,19 @@ def model_preview(parent, path=None, appearance_source=None):
                 close_gpu()
                 with tempfile.TemporaryDirectory() as folder:
                     mesh=Path(folder)/'mesh.wcm';atlas=Path(folder)/'atlas.rgba'
-                    export_mesh(triangles,mesh,atlas)
+                    converted={}
+                    prepared=[]
+                    for (vs,source),effect in zip(triangles,effects):
+                        _,rgba,brightness,light=effect
+                        if effect not in converted:
+                            if rgba==(255,255,255,255) and brightness==100 and light==(100,100,100,100):
+                                converted[effect]=source
+                            else:
+                                base=source.convert('RGBA') if source is not None else Image.new('RGBA',(1,1),(133,151,168,255))
+                                lut=[min(255,round(min(255,round(n*rgba[k]/255*brightness/100))*light[k]*light[3]/10000)) for k in range(3) for n in range(256)]+list(range(256))
+                                converted[effect]=base.point(lut)
+                        prepared.append((vs,converted[effect]))
+                    export_mesh(prepared,mesh,atlas)
                     session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
