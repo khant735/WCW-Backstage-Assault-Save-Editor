@@ -43,8 +43,8 @@ public:
    stages[0].stage=VK_SHADER_STAGE_VERTEX_BIT;stages[0].module=vs;stages[0].pName="main";
    stages[1].stage=VK_SHADER_STAGE_FRAGMENT_BIT;stages[1].module=fs;stages[1].pName="main";
    VkVertexInputBindingDescription vb{0,sizeof(MeshVertex),VK_VERTEX_INPUT_RATE_VERTEX};
-   VkVertexInputAttributeDescription attrs[]={{0,0,VK_FORMAT_R32G32B32_SFLOAT,offsetof(MeshVertex,position)},{1,0,VK_FORMAT_R32G32_SFLOAT,offsetof(MeshVertex,uv)},{2,0,VK_FORMAT_R8G8B8A8_UNORM,offsetof(MeshVertex,rgba)}};
-   VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};vi.vertexBindingDescriptionCount=1;vi.pVertexBindingDescriptions=&vb;vi.vertexAttributeDescriptionCount=3;vi.pVertexAttributeDescriptions=attrs;
+   VkVertexInputAttributeDescription attrs[]={{0,0,VK_FORMAT_R32G32B32_SFLOAT,offsetof(MeshVertex,position)},{1,0,VK_FORMAT_R32G32_SFLOAT,offsetof(MeshVertex,uv)},{2,0,VK_FORMAT_R8G8B8A8_UNORM,offsetof(MeshVertex,rgba)},{3,0,VK_FORMAT_R32G32B32A32_SFLOAT,offsetof(MeshVertex,atlasRect)},{4,0,VK_FORMAT_R32_UINT,offsetof(MeshVertex,addressMode)}};
+   VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};vi.vertexBindingDescriptionCount=1;vi.pVertexBindingDescriptions=&vb;vi.vertexAttributeDescriptionCount=5;vi.pVertexAttributeDescriptions=attrs;
    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};ia.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};vp.viewportCount=1;vp.scissorCount=1;
    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};rs.polygonMode=VK_POLYGON_MODE_FILL;rs.cullMode=VK_CULL_MODE_NONE;rs.frontFace=VK_FRONT_FACE_COUNTER_CLOCKWISE;rs.lineWidth=1;
@@ -68,7 +68,8 @@ public:
   vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);
   vkCmdSetViewport(cmd,0,1,&vp);vkCmdSetScissor(cmd,0,1,&sc);
   vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&texture,0,nullptr);
-  vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,64,mvp);
+  vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,64,mvp);
+  uint32_t pick=picking?1u:0u;vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,64,4,&pick);
   mesh.bind(cmd);vkCmdDrawIndexed(cmd,mesh.indexCount,1,0,0,0);
  }
 };
