@@ -1118,6 +1118,31 @@ def export_native_v3o_candidate(raw, target, atlas=False):
             k+=len(ids)
     return len(vertices),len(polygons)
 
+def stationary_reference_preview(parent, appearance_source=None):
+    """Open an exported stationary reference without modifying the save."""
+    import tempfile, zipfile
+    p=filedialog.askopenfilename(parent=parent,title="Open stationary reference package",filetypes=[("Reference ZIP","*.zip")])
+    if not p:return
+    try:
+        with zipfile.ZipFile(p) as archive:
+            required=("body.obj","body.mtl","atlas.png")
+            members={}
+            for name in required:
+                matches=[i for i in archive.infolist() if not i.is_dir() and i.filename.replace("\\","/").split("/")[-1]==name]
+                if len(matches)!=1 or matches[0].file_size>16*1024*1024:
+                    raise ValueError("Missing, duplicate or oversized reference file: "+name)
+                members[name]=archive.read(matches[0])
+        folder=tempfile.TemporaryDirectory(prefix="wcw_reference_")
+        for name,content in members.items():
+            (Path(folder.name)/name).write_bytes(content)
+        # Retain assets for the lifetime of the parent window.
+        if not hasattr(parent,"_wcw_reference_folders"):
+            parent._wcw_reference_folders=[]
+        parent._wcw_reference_folders.append(folder)
+        model_preview(parent,str(Path(folder.name)/"body.obj"),appearance_source)
+    except (OSError,ValueError,zipfile.BadZipFile) as e:
+        messagebox.showerror("Stationary reference",str(e),parent=parent)
+
 def native_body_preview(parent, appearance_source=None):
     import tempfile,struct
     p=filedialog.askopenfilename(parent=parent,title="Select original MOD3D.BIG",filetypes=[("BIG archive","*.big")])
@@ -1812,6 +1837,7 @@ def roster_preview(parent):
     directory.trace_add("write",refresh)
     tk.Label(win,textvariable=status,wraplength=550).pack(pady=8)
     tk.Button(win,text="Open selected model",command=open_model).pack(pady=8)
+    tk.Button(win,text="Open stationary reference ZIP (diagnostic)",command=lambda:stationary_reference_preview(win)).pack(pady=4)
     refresh()
 
 def main():
@@ -2155,6 +2181,7 @@ def main():
             tk.Label(dlg,text="Candidate menu labels and item names; raw bytes are not interpreted as RGB.").pack()
             crc_label=tk.Label(dlg);crc_label.pack()
             tk.Button(dlg,text='Open slot-linked local 3D model',command=lambda:model_preview(dlg,appearance_source=lambda:(slot,appearance_rows(data,slot)))).pack()
+            tk.Button(dlg,text='Open stationary reference ZIP (diagnostic)',command=lambda:stationary_reference_preview(dlg,lambda:(slot,appearance_rows(data,slot)))).pack()
             tk.Button(dlg,text='Open original V3O body',command=lambda:native_body_preview(dlg,lambda:(slot,appearance_rows(data,slot)))).pack()
             cols=('Group','Category','Save offset','Value','Count','Candidate item','Parameter offset','Raw parameters')
             frame=tk.Frame(dlg);frame.pack(fill='both',expand=True)
