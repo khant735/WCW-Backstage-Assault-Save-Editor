@@ -2012,6 +2012,8 @@ def model_preview(parent, path=None, appearance_source=None):
         dw,dh=display_size
         if not (0<=event.x<dw and 0<=event.y<dh):return
         x,y=min(w-1,event.x*w//dw),min(h-1,event.y*h//dh)
+        if len(pixel_faces)!=w*h:
+            info.set('Polygon picking requires CPU rendering');return
         fi=pixel_faces[y*w+x]
         if fi<0:info.set("Background");return
         ti,mat=face_uv[fi]
