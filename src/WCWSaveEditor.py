@@ -1087,9 +1087,37 @@ def model_preview(parent, path=None):
     native_vram=PSXTextureVRAM();native_bindings={};native_pages={}
     polygon_bindings={};polygon_pages={};polygon_uv={};polygon_colors={}
     use_native=tk.BooleanVar(value=True)
+    texture_multiplier=tk.DoubleVar(value=1)
+    texture_filter=tk.StringVar(value='Bicubic')
+    texture_cache={}
+    texture_cache_bytes=0
+    texture_bar=tk.Frame(win);texture_bar.pack(fill='x')
+    tk.Label(texture_bar,text='Texture resolution').pack(side='left')
+    tk.Scale(texture_bar,from_=1,to=16,resolution=.5,orient='horizontal',variable=texture_multiplier,length=220).pack(side='left')
+    for preset in (1,2,4,8,12,16):
+        tk.Button(texture_bar,text=f'{preset}x',command=lambda n=preset:texture_multiplier.set(n)).pack(side='left')
+    tk.OptionMenu(texture_bar,texture_filter,'Nearest neighbour','Bilinear','Bicubic','Lanczos').pack(side='left')
+    tk.Button(texture_bar,text='Apply',command=lambda:draw()).pack(side='left')
     def active_texture(mat,fi=None):
-        if use_native.get() and fi in polygon_pages:return polygon_pages[fi]
-        return native_pages.get(mat,materials.get(mat)) if use_native.get() else materials.get(mat)
+        nonlocal texture_cache_bytes
+        if use_native.get() and fi in polygon_pages:source=polygon_pages[fi]
+        else:source=native_pages.get(mat,materials.get(mat)) if use_native.get() else materials.get(mat)
+        factor=texture_multiplier.get()
+        if source is None or factor==1:return source
+        key=(id(source),factor,texture_filter.get())
+        if key in texture_cache:return texture_cache[key][1]
+        from PIL import Image
+        mode={'Nearest neighbour':Image.Resampling.NEAREST,'Bilinear':Image.Resampling.BILINEAR,'Bicubic':Image.Resampling.BICUBIC,'Lanczos':Image.Resampling.LANCZOS}[texture_filter.get()]
+        size=tuple(max(1,round(n*factor)) for n in source.size)
+        cost=size[0]*size[1]*4
+        if cost>128*1024*1024:return source
+        while texture_cache and texture_cache_bytes+cost>128*1024*1024:
+            _,(_,_,used)=texture_cache.popitem()
+            texture_cache_bytes-=used
+        result=source.resize(size,mode)
+        texture_cache[key]=(source,result,cost)
+        texture_cache_bytes+=cost
+        return result
     def rebuild_native():
         native_pages.clear();polygon_pages.clear()
         for fi,(tp,cl,window) in polygon_bindings.items():polygon_pages[fi]=native_vram.page(tp,cl,window)
