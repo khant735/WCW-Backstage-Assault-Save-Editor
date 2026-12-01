@@ -1011,6 +1011,39 @@ def game_assets(parent):
         tk.Button(dlg,text=label,command=fn).pack(side='left')
 
 
+def pup_palette_image(raw, params):
+    """Experimental native PUP mask recolouring; mask order not runtime verified."""
+    import struct
+    if len(raw)<0x550 or raw[0x310:0x314]!=b'SHPP' or raw[0]>3:
+        raise ValueError("Expected decompressed original PUP")
+    w,h=struct.unpack_from('<HH',raw,0x334)
+    offset=0x350+w*h
+    if not w or not h or offset+512!=len(raw):raise ValueError("Invalid PUP bounds")
+    masks=[raw[0x10+i*256:0x110+i*256] for i in range(raw[0])]
+    if any(v not in (0,255) for m in masks for v in m):raise ValueError("Invalid PUP masks")
+    pal=list(struct.unpack_from('<256H',raw,offset))
+    def bright(c,p):
+        if p<128:return c*(p+((p*(128-p))>>8))>>7
+        d=p-128;p-=(d*(128-d))>>8
+        return min(255,(c*(255-p)+(p-128)*255)>>7)
+    def lum(v):return sum(k*(((v>>s)&31)<<3) for k,s in zip((29,60,11),(0,5,10)))//100
+    if params is not None:
+        if len(params)!=len(masks):raise ValueError("Mask count mismatch")
+        forward=[bright(128,p) for p in range(256)]
+        for mask,param in zip(masks,params):
+            ids=[i for i,v in enumerate(mask) if v and pal[i]]
+            if not ids:continue
+            avg=sum(lum(pal[i]) for i in ids)//len(ids)
+            inverse=min(range(256),key=lambda p:(abs(forward[p]-avg),-p))
+            for i in ids:
+                l=lum(pal[i])+128-inverse
+                if not 0<=l<256:l=255
+                rgb=[bright(v*l//255,param[3]) for v in param[:3]]
+                pal[i]=(pal[i]&0x8000)|(sum((v>>3)<<s for v,s in zip(rgb,(0,5,10))) or 0x421)
+    pixels=raw[0x340:0x340+w*h]
+    colors=[bytes([*((((v>>s)&31)*255//31) for s in (0,5,10)),255 if v else 0]) for v in pal]
+    return Image.frombytes('RGBA',(w,h),b''.join(colors[i] for i in pixels))
+
 def model_preview(parent, path=None, appearance_source=None):
     """Read-only viewer for locally reconstructed Wavefront OBJ geometry."""
     import math
@@ -1495,12 +1528,44 @@ def model_preview(parent, path=None, appearance_source=None):
     if appearance_source is not None:
         live=tk.StringVar()
         tk.Label(win,textvariable=live,wraplength=760).pack()
+        # Explicit diagnostic bindings: material -> (group, decompressed PUP).
+        slot_bindings={}
+        original_materials=dict(materials)
+        def bind_slot_material():
+            dlg=tk.Toplevel(win);dlg.title("Bind original PUP to CAW material")
+            mat=ttk.Combobox(dlg,state="readonly",values=list(materials));mat.pack()
+            if materials:mat.current(0)
+            _,rows=appearance_source()
+            groups=[r for r in rows if r[7] and r[0] not in (0,21,31)]
+            group=ttk.Combobox(dlg,state="readonly",values=[f"{r[0]}: {r[1]}" for r in groups]);group.pack()
+            if groups:group.current(0)
+            def apply():
+                if mat.current()<0 or group.current()<0:return
+                p=filedialog.askopenfilename(parent=dlg,filetypes=[("Decompressed PUP","*.pup"),("All files","*")])
+                if not p:return
+                try:
+                    raw=Path(p).read_bytes()
+                    pup_palette_image(raw, None)
+                    slot_bindings[mat.get()]=(groups[group.current()][0],raw)
+                    last_snapshot[0]=None
+                    dlg.destroy()
+                except (ValueError,OSError) as e:messagebox.showerror("PUP",str(e),parent=dlg)
+            tk.Button(dlg,text="Bind decompressed original PUP",command=apply).pack()
+        tk.Button(win,text="Bind CAW palette material (experimental)",command=bind_slot_material).pack()
         last_snapshot=[None]
         def sync_appearance():
             try:
                 slot,rows=appearance_source()
                 snapshot=tuple((r[0],r[3],r[7]) for r in rows)
                 if snapshot!=last_snapshot[0]:
+                    by_group={r[0]:r for r in rows}
+                    for mat,(g,raw) in slot_bindings.items():
+                        row=by_group[g]
+                        params=[bytes.fromhex(v) for v in row[7]]
+                        if len(params)!=raw[0]:
+                            materials[mat]=original_materials[mat]
+                            continue
+                        materials[mat]=pup_palette_image(raw,params)
                     last_snapshot[0]=snapshot
                     live.set(f"CAW slot {slot+1}: "+ " | ".join(f"{r[1]}={r[3]:02X}" for r in rows))
                     draw()
