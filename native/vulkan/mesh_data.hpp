@@ -11,6 +11,8 @@ struct MeshVertex {
  float uv[2];
  uint8_t rgba[4];
  uint16_t tpage,clut;
+ float atlasRect[4]{}; // normalized origin and extent
+ uint32_t addressMode=0; // 0 legacy, 1 clamp, 2 repeat
 };
 struct MeshData {
  std::vector<MeshVertex> vertices;
