@@ -18,3 +18,9 @@ enable_testing()
 add_test(NAME WCWCachePolicy COMMAND WCWCachePolicyTest)
 
 install(TARGETS WCWCachePolicyTest RUNTIME DESTINATION .)
+
+add_executable(WCWMeshTest mesh_test.cpp)
+target_compile_features(WCWMeshTest PRIVATE cxx_std_17)
+target_link_libraries(WCWMeshTest PRIVATE Vulkan::Vulkan)
+add_test(NAME WCWMeshTopology COMMAND WCWMeshTest)
+install(TARGETS WCWMeshTest RUNTIME DESTINATION .)
