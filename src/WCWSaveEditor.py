@@ -1506,6 +1506,45 @@ def model_preview(parent, path=None, appearance_source=None):
             native_texture_cache[key]=entry
             native_texture_bytes+=cost
         return entry
+    from vulkan_session import VulkanSession
+    from vulkan_mesh import export_mesh
+    from vulkan_camera import camera_matrix
+    import tempfile
+    gpu_state={}
+    gpu_failed=False
+    gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
+    def close_gpu():
+        session=gpu_state.pop('session',None)
+        if session is not None:session.close()
+        gpu_state.clear()
+    def gpu_frame(w,h,ratio):
+        if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
+        if show_grid.get() or show_axes.get() or overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
+        triangles=[]
+        selected=palette.get();isolated=isolate.get()
+        for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
+            if isolated and selected!='Original materials' and mat!=selected:continue
+            tex=active_texture(mat,fi) if textured.get() else None
+            for j in range(1,len(face)-1):
+                corners=(0,j,j+1)
+                valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
+                vs=tuple((*vertices[face[k]],*(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0.,0.)) for k in corners)
+                triangles.append((vs,tex if valid else None))
+        key=tuple((vs,id(tex)) for vs,tex in triangles)
+        yaw,pitch,zoom,px,py=state
+        matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
+        def work():
+            if gpu_state.get('key')!=key:
+                close_gpu()
+                with tempfile.TemporaryDirectory() as folder:
+                    mesh=Path(folder)/'mesh.wcm';atlas=Path(folder)/'atlas.rgba'
+                    export_mesh(triangles,mesh,atlas)
+                    session=VulkanSession(gpu_exe,mesh,atlas)
+                gpu_state.update(key=key,session=session,textures=triangles)
+            session=gpu_state['session']
+            gw,gh,raw=session.render(matrix)
+            return Image.frombytes('RGBA',(gw,gh),raw),[],0,session.gpu
+        return work
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
         if overrides or polygon_colors or any(tuple(v)!=(100,100,100,100) for v in group_lighting.values()):return None
@@ -1592,7 +1631,8 @@ def model_preview(parent, path=None, appearance_source=None):
             try:canvas.after_cancel(poll_id)
             except tk.TclError:pass
             poll_id=None
-        executor.shutdown(wait=False,cancel_futures=True)
+        executor.submit(close_gpu)
+        executor.shutdown(wait=False)
     canvas.bind('<Destroy>',close_renderer,add='+')
     def draw(*args):
         nonlocal redraw_pending
@@ -1608,7 +1648,7 @@ def model_preview(parent, path=None, appearance_source=None):
             elapsed=max(time.perf_counter()-started,1e-9)
             if pending is None and not renderer_closed:fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
     def draw_frame(*args):
-        nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed, poll_id
+        nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed, poll_id, gpu_failed
         active_backend='Python'
         raster_start=time.perf_counter()
         if wire.get():
@@ -1652,12 +1692,14 @@ def model_preview(parent, path=None, appearance_source=None):
             image=Image.new("RGBA",(w,h),"#20252b")
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
-            native=None if native_failed else native_frame(image,points,w,h)
+            native=gpu_frame(w,h,ratio)
+            using_gpu=native is not None
+            if native is None and not native_failed:native=native_frame(image,points,w,h)
             if native is not None:
                 target=display_size
                 pending=executor.submit(native)
                 def poll():
-                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id
+                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id, gpu_failed
                     poll_id=None
                     if renderer_closed:return
                     if not pending.done():
@@ -1667,12 +1709,13 @@ def model_preview(parent, path=None, appearance_source=None):
                     except Exception: result=None
                     pending=None
                     if result is None:
-                        native_failed=True
+                        if using_gpu:gpu_failed=True
+                        else:native_failed=True
                         redraw_pending=False
                         draw()
                         return
                     image,pixel_faces,count,mode=result
-                    active_backend='Native CPU '+str(count or 'Auto')+' | '+{1:'Scalar',2:'SSE',4:'AVX2'}.get(mode,'Legacy DLL')
+                    active_backend=('Vulkan GPU | '+mode) if using_gpu else ('Native CPU '+str(count or 'Auto')+' | '+{1:'Scalar',2:'SSE',4:'AVX2'}.get(mode,'Legacy DLL'))
                     display_size=target
                     rendered=image
                     present_start=time.perf_counter()
@@ -2086,7 +2129,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
-    tk.OptionMenu(controls,backend,'Automatic','Python',command=draw).pack(side='left')
+    tk.OptionMenu(controls,backend,'Automatic','Vulkan GPU','Native CPU','Python',command=draw).pack(side='left')
     tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
     tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
     resize_job=[None]
