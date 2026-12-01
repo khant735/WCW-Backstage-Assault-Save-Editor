@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <cmath>
 struct Context {
  VkInstance instance{};VkDevice device{};VkPhysicalDevice gpu{};VkQueue queue{};VkCommandPool pool{};uint32_t family{};
  static void check(VkResult r){if(r!=VK_SUCCESS)throw std::runtime_error("Vulkan error "+std::to_string(int(r)));}
@@ -13,10 +16,10 @@ struct Context {
  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.apiVersion=VK_API_VERSION_1_1;
  VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;check(vkCreateInstance(&ci,nullptr,&instance));
  uint32_t n=0;check(vkEnumeratePhysicalDevices(instance,&n,nullptr));std::vector<VkPhysicalDevice> devices(n);check(vkEnumeratePhysicalDevices(instance,&n,devices.data()));
- int best=-1;for(auto d:devices){VkPhysicalDeviceProperties p{};vkGetPhysicalDeviceProperties(d,&p);if(p.apiVersion<VK_API_VERSION_1_1)continue;uint32_t q=0;vkGetPhysicalDeviceQueueFamilyProperties(d,&q,nullptr);std::vector<VkQueueFamilyProperties> qs(q);vkGetPhysicalDeviceQueueFamilyProperties(d,&q,qs.data());for(uint32_t i=0;i<q;++i)if(qs[i].queueCount&&(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT)){int score=p.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU?2:1;if(score>best){best=score;gpu=d;family=i;}break;}}
+ int best=-1;for(auto d:devices){VkPhysicalDeviceProperties p{};vkGetPhysicalDeviceProperties(d,&p);if(p.apiVersion<VK_API_VERSION_1_1)continue;uint32_t q=0;vkGetPhysicalDeviceQueueFamilyProperties(d,&q,nullptr);std::vector<VkQueueFamilyProperties> qs(q);vkGetPhysicalDeviceQueueFamilyProperties(d,&q,qs.data());for(uint32_t i=0;i<q;++i)if(qs[i].queueCount&&(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT)){if(p.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU)continue;int score=p.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU?2:1;if(score>best){best=score;gpu=d;family=i;}break;}}
  if(!gpu)throw std::runtime_error("No graphics device");
  float priority=1;VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};qi.queueFamilyIndex=family;qi.queueCount=1;qi.pQueuePriorities=&priority;VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};di.queueCreateInfoCount=1;di.pQueueCreateInfos=&qi;check(vkCreateDevice(gpu,&di,nullptr,&device));vkGetDeviceQueue(device,family,0,&queue);
- VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pc.queueFamilyIndex=family;check(vkCreateCommandPool(device,&pc,nullptr,&pool));
+ VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pc.queueFamilyIndex=family;pc.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;check(vkCreateCommandPool(device,&pc,nullptr,&pool));
  }
  uint32_t type(uint32_t bits,VkMemoryPropertyFlags flags){VkPhysicalDeviceMemoryProperties p{};vkGetPhysicalDeviceMemoryProperties(gpu,&p);for(uint32_t i=0;i<p.memoryTypeCount;++i)if((bits&(1u<<i))&&(p.memoryTypes[i].propertyFlags&flags)==flags)return i;throw std::runtime_error("Memory type");}
 };
@@ -38,7 +41,8 @@ int main(int argc,char** argv){
  wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
  // X is vertical; Y is candidate depth; Z is horizontal.
- std::string view=argc==5?argv[4]:"front";
+ bool session=argc==5 && std::string(argv[4])=="--session";
+ std::string view=argc==5&&!session?argv[4]:"front";
  float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!(extent>0))throw std::runtime_error("Empty bounds");float s=1.8f/extent;
  int horizontal=2,depth=1;float sign=1;
  if(view=="rear")sign=-1;
@@ -49,6 +53,29 @@ int main(int argc,char** argv){
  matrix[12]=-matrix[horizontal*4]*(hi[horizontal]+lo[horizontal])*.5f;
  matrix[13]=s*(hi[0]+lo[0])*.5f;
  matrix[14]=.5f-matrix[depth*4+2]*(hi[depth]+lo[depth])*.5f;matrix[15]=1;
- VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));atlas.upload(cmd,staging.get());target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,matrix,512,512);target.end(cmd);read.record(cmd,target);Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));read.savePPM(argv[3]);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;
+ VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));bool uploaded=false;
+ auto frame=[&](const float* transform){
+ Context::check(vkResetCommandBuffer(cmd,0));
+ VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+ Context::check(vkBeginCommandBuffer(cmd,&b));
+ if(!uploaded)atlas.upload(cmd,staging.get());
+ target.begin(cmd);pipeline.draw(cmd,mesh,binding.set,transform,512,512);target.end(cmd);read.record(cmd,target);
+ Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
+ Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
+ read.savePPM(argv[3]);
+ };
+ if(!session){frame(matrix);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;}
+ VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);
+ std::cout<<"READY "<<props.deviceName<<std::endl;
+ std::string line;
+ while(std::getline(std::cin,line)){
+ if(line=="QUIT")break;
+ std::istringstream input(line);float transform[16];bool valid=true;
+ for(float& v:transform){if(!(input>>v)||!std::isfinite(v)){valid=false;break;}}
+ std::string extra;if(input>>extra)valid=false;
+ if(!valid){std::cout<<"ERROR invalid matrix"<<std::endl;continue;}
+ frame(transform);std::cout<<"FRAME"<<std::endl;
+ }
+ return 0;
  }catch(const std::exception& e){std::printf("FAIL: %s\n",e.what());return 1;}
 }
