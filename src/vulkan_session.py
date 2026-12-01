@@ -74,7 +74,7 @@ class VulkanSession:
             raise RuntimeError(value)
         return kind,value
 
-    def render(self, matrix):
+    def render(self, matrix, picking=False):
         values = tuple(float(v) for v in matrix)
         if len(values)!=16 or not all(math.isfinite(v) for v in values):
             raise ValueError('Expected 16 finite matrix values')
@@ -82,7 +82,7 @@ class VulkanSession:
             try:
                 if self.closed.is_set():
                     raise RuntimeError('Vulkan session closed')
-                self.process.stdin.write((' '.join(format(v,'.9g') for v in values)+'\n').encode('ascii'))
+                self.process.stdin.write((' '.join(format(v,'.9g') for v in values)+(' PICK' if picking else '')+'\n').encode('ascii'))
                 self.process.stdin.flush()
                 kind,value = self._receive()
                 if kind!='FRAME':
