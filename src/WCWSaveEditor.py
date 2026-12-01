@@ -1510,6 +1510,7 @@ def model_preview(parent, path=None, appearance_source=None):
     from vulkan_mesh import export_mesh
     from vulkan_camera import camera_matrix
     import tempfile
+    gpu_filter=tk.StringVar(value='Nearest')
     gpu_state={}
     gpu_failed=False
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
@@ -1531,7 +1532,8 @@ def model_preview(parent, path=None, appearance_source=None):
                 vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
                 triangles.append((vs,tex if valid else None))
         gw,gh=min(w,4096),min(h,4096)
-        key=(gw,gh,tuple((vs,id(tex)) for vs,tex in triangles))
+        filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
+        key=(gw,gh,filtering,tuple((vs,id(tex)) for vs,tex in triangles))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1540,7 +1542,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 with tempfile.TemporaryDirectory() as folder:
                     mesh=Path(folder)/'mesh.wcm';atlas=Path(folder)/'atlas.rgba'
                     export_mesh(triangles,mesh,atlas)
-                    session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh)
+                    session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
@@ -2133,6 +2135,8 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
     tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
     tk.OptionMenu(controls,backend,'Automatic','Vulkan GPU','Native CPU','Python',command=draw).pack(side='left')
+    tk.Label(controls,text='GPU filter').pack(side='left')
+    tk.OptionMenu(controls,gpu_filter,'Nearest','Bilinear',command=draw).pack(side='left')
     tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
     tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
     resize_job=[None]
