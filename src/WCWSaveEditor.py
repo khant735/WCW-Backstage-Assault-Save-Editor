@@ -1555,15 +1555,15 @@ def model_preview(parent, path=None, appearance_source=None):
                 if key not in tuning:
                     modes=[mode] if mode else [v for v in simd_modes.values() if v]
                     counts=[threads] if threads else [1,2,4,8]
-                    tuning[key]={'queue':[(m,t) for m in modes for t in counts],'scores':{},'best':None}
+                    tuning[key]={'queue':[(m,t) for _ in range(3) for m in modes for t in counts],'scores':{},'best':None}
                     if len(tuning)>16: tuning.pop(next(iter(tuning)))
                 trial=tuning[key]
                 if trial['queue']:
                     m,t=trial['queue'].pop(0)
                     elapsed=render_trial(m,t)
                     if elapsed is not None:
-                        trial['scores'][m,t]=elapsed
-                        trial['best']=min(trial['scores'],key=trial['scores'].get)
+                        trial['scores'].setdefault((m,t),[]).append(elapsed)
+                        trial['best']=min(trial['scores'],key=lambda k:statistics.median(trial['scores'][k]))
                         native_worker_count=t
                         return Image.frombytes('RGBA',(w,h),bytes(rgba)),(C.c_int32*n).from_buffer_copy(picking),native_worker_count,simd_get() if simd_get else 0
                 if trial['best'] is not None:mode,threads=trial['best']
@@ -1572,6 +1572,7 @@ def model_preview(parent, path=None, appearance_source=None):
             return Image.frombytes('RGBA',(w,h),bytes(rgba)),(C.c_int32*n).from_buffer_copy(picking),native_worker_count,simd_get() if simd_get else 0
         return work
     import time
+    import statistics
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
@@ -1581,11 +1582,21 @@ def model_preview(parent, path=None, appearance_source=None):
     pending=None
     redraw_pending=False
     native_failed=False
+    renderer_closed=False
+    poll_id=None
     def close_renderer(event):
-        if event.widget is canvas:executor.shutdown(wait=False,cancel_futures=True)
+        nonlocal renderer_closed,poll_id
+        if event.widget is not canvas:return
+        renderer_closed=True
+        if poll_id is not None:
+            try:canvas.after_cancel(poll_id)
+            except tk.TclError:pass
+            poll_id=None
+        executor.shutdown(wait=False,cancel_futures=True)
     canvas.bind('<Destroy>',close_renderer,add='+')
     def draw(*args):
         nonlocal redraw_pending
+        if renderer_closed:return
         if pending is not None:
             redraw_pending=True
             return
@@ -1595,9 +1606,9 @@ def model_preview(parent, path=None, appearance_source=None):
             draw_frame(*args)
         finally:
             elapsed=max(time.perf_counter()-started,1e-9)
-            fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
+            if pending is None and not renderer_closed:fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
     def draw_frame(*args):
-        nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed
+        nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed, poll_id
         active_backend='Python'
         raster_start=time.perf_counter()
         if wire.get():
@@ -1646,9 +1657,11 @@ def model_preview(parent, path=None, appearance_source=None):
                 target=display_size
                 pending=executor.submit(native)
                 def poll():
-                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size
+                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id
+                    poll_id=None
+                    if renderer_closed:return
                     if not pending.done():
-                        canvas.after(8,poll)
+                        poll_id=canvas.after(8,poll)
                         return
                     try: result=pending.result()
                     except Exception: result=None
@@ -1671,7 +1684,7 @@ def model_preview(parent, path=None, appearance_source=None):
                     if redraw_pending:
                         redraw_pending=False
                         canvas.after_idle(draw)
-                canvas.after(8,poll)
+                poll_id=canvas.after(8,poll)
                 return
             rendered=None;pixel_faces=[]
             canvas.delete("all")
