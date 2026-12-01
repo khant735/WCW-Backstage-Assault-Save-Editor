@@ -587,9 +587,40 @@ def fit_main_window(sw,sh,dpi_scale):
     factor=min(dpi_scale,max(1,sw-32*dpi_scale)/1280,max(1,sh-96*dpi_scale)/720)
     return max(.25,factor)
 
+def managed_window(parent):
+    """One foreground tool; preserve nested parent state and modal grabs."""
+    parent=parent.winfo_toplevel()
+    root=parent._root()
+    previous=getattr(parent,'_wcw_active_child',None)
+    if previous is not None and previous.winfo_exists():
+        previous.destroy()
+    win=tk.Toplevel(parent)
+    parent._wcw_active_child=win
+    old_grab=parent.grab_current()
+    hidden=parent is not root
+    def hide_parent():
+        if win.winfo_exists() and hidden and parent.winfo_exists():
+            parent.withdraw()
+    def restore(event):
+        if event.widget is not win:return
+        if not parent.winfo_exists():return
+        if getattr(parent,'_wcw_active_child',None) is not win:return
+        parent._wcw_active_child=None
+        def resume():
+            if not parent.winfo_exists() or getattr(parent,'_wcw_active_child',None) is not None:return
+            if hidden:
+                parent.deiconify();parent.lift()
+            if old_grab is parent:
+                try:parent.grab_set()
+                except tk.TclError:pass
+        parent.after_idle(resume)
+    win.bind('<Destroy>',restore,add='+')
+    win.after_idle(hide_parent)
+    return win
+
 def compact_dialog(parent):
     """Fit secondary dialogs to requested content instead of a 720p canvas."""
-    win=tk.Toplevel(parent)
+    win=managed_window(parent)
     win.resizable(False,False)
     def fit():
         if not win.winfo_exists():return
@@ -1356,7 +1387,7 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=tk.Toplevel(parent);win.title("CAW — read-only model preview");configure_editor_window(win);install_window_modes(win)
+    win=managed_window(parent);win.title("CAW — read-only model preview");configure_editor_window(win);install_window_modes(win)
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
