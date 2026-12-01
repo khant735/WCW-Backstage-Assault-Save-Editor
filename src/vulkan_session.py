@@ -6,7 +6,10 @@ import threading
 from pathlib import Path
 
 class VulkanSession:
-    def __init__(self, executable, mesh, atlas, timeout=15):
+    def __init__(self, executable, mesh, atlas, timeout=15, width=512, height=512):
+        self.size = (int(width), int(height))
+        if not all(1 <= n <= 4096 for n in self.size):
+            raise ValueError('Invalid Vulkan framebuffer dimensions')
         self.timeout = timeout
         self.events = queue.Queue(maxsize=2)
         self.closed = threading.Event()
@@ -14,7 +17,7 @@ class VulkanSession:
         exe = Path(executable).resolve()
         self.process = subprocess.Popen(
             [str(exe), str(Path(mesh).resolve()), str(Path(atlas).resolve()),
-             'unused.ppm', '--stream'], cwd=str(exe.parent),
+             'unused.ppm', '--stream', str(self.size[0]), str(self.size[1])], cwd=str(exe.parent),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.reader = threading.Thread(target=self._read, daemon=True)
@@ -49,7 +52,7 @@ class VulkanSession:
                 elif header.startswith('FRAME '):
                     _, w, h, n = header.split()
                     w,h,n = int(w),int(h),int(n)
-                    if (w,h)!=(512,512) or n!=w*h*4:
+                    if (w,h)!=self.size or n!=w*h*4:
                         raise RuntimeError('Invalid Vulkan framebuffer size')
                     pixels = pipe.read(n)
                     if len(pixels)!=n:
