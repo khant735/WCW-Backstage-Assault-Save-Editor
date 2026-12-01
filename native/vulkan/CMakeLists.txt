@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(WCWVulkanProbe LANGUAGES CXX)
+find_package(Vulkan REQUIRED)
+add_executable(WCWVulkanProbe probe.cpp)
+target_compile_features(WCWVulkanProbe PRIVATE cxx_std_17)
+target_link_libraries(WCWVulkanProbe PRIVATE Vulkan::Vulkan)
+install(TARGETS WCWVulkanProbe RUNTIME DESTINATION .)
