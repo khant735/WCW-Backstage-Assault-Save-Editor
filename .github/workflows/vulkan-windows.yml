@@ -15,14 +15,25 @@ jobs:
       - name: Install Vulkan development libraries
         shell: pwsh
         run: |
-          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install vulkan:x64-windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installed = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            Write-Host "Vulkan dependency installation attempt $attempt/3"
+            & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install vulkan:x64-windows
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+            if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+          }
+          if (-not $installed) { throw "vcpkg Vulkan installation failed after 3 attempts" }
       - name: Configure
         shell: pwsh
         run: |
           cmake -S native/vulkan -B build/vulkan -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
       - name: Build
         run: cmake --build build/vulkan --config Release
+      - name: Run cache policy regression tests
+        shell: pwsh
+        run: |
+          ctest --test-dir build/vulkan --build-config Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package
         run: cmake --install build/vulkan --config Release --prefix dist/vulkan
       - uses: actions/upload-artifact@v4
