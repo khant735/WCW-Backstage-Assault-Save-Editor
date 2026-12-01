@@ -57,7 +57,12 @@ def export_mesh(triangles, mesh_path, atlas_path):
         if len(vertices)!=3:raise ValueError('Expected triangle')
         ax,ay,w,h=slot(texture)
         payload.extend(struct.pack('<I',3))
-        for px,py,pz,u,v in vertices:
+        for vertex in vertices:
+            px,py,pz,u,v=vertex[:5]
+            rgba=tuple(vertex[5:]) if len(vertex)==9 else (128,128,128,255)
+            if len(vertex) not in (5,9) or any(not isinstance(c,int) or not 0<=c<=255 for c in rgba):
+                raise ValueError('Invalid vertex modulation')
+            if rgba[3]!=255:raise ValueError('Partial vertex transparency requires CPU renderer')
             if not all(math.isfinite(q) for q in (px,py,pz,u,v)):
                 raise ValueError('Nonfinite vertex')
             if texture is None:u=v=.5
@@ -65,6 +70,6 @@ def export_mesh(triangles, mesh_path, atlas_path):
                 raise ValueError('Repeating UV requires CPU renderer')
             au=(ax+.5+u*(w-1))/side
             av=(ay+.5+(1-v)*(h-1))/side
-            payload.extend(struct.pack('<5f4B2H',px,py,pz,au,av,128,128,128,255,0,0))
+            payload.extend(struct.pack('<5f4B2H',px,py,pz,au,av,*rgba,0,0))
     with open(mesh_path,'wb') as f:f.write(payload)
     with open(atlas_path,'wb') as f:f.write(atlas.tobytes())
