@@ -27,12 +27,12 @@ int main(int argc,char** argv){
   shader.setEnvInput(glslang::EShSourceGlsl,stage,glslang::EShClientVulkan,100);
   shader.setEnvClient(glslang::EShClientVulkan,glslang::EShTargetVulkan_1_0);
   shader.setEnvTarget(glslang::EShTargetSpv,glslang::EShTargetSpv_1_0);
-  if(!shader.parse(GetDefaultResources(),450,false,EShMsgSpvRules|EShMsgVulkanRules)){
+  if(!shader.parse(GetDefaultResources(),450,false,static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules))){
    std::cerr<<"GLSL compilation failed:\n"<<shader.getInfoLog()<<"\n"<<shader.getInfoDebugLog()<<"\n";break;
   }
   glslang::TProgram program;
   program.addShader(&shader);
-  if(!program.link(EShMsgSpvRules|EShMsgVulkanRules)){
+  if(!program.link(static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules))){
    std::cerr<<"GLSL linking failed:\n"<<program.getInfoLog()<<"\n";break;
   }
   auto* intermediate=program.getIntermediate(stage);
