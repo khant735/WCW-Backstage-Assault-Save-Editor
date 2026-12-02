@@ -57,10 +57,33 @@ jobs:
           foreach ($file in @('WCWCAWRender.exe','shaders/mesh.vert.spv','shaders/mesh.frag.spv')) {
             if (-not (Test-Path "build/vulkan-package/$file")) { throw "Missing Vulkan asset: $file" }
           }
+      - name: Collect Vulkan runtime dependencies
+        shell: pwsh
+        run: |
+          $loader = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows/bin/vulkan-1.dll'
+          if (Test-Path $loader) { Copy-Item $loader build/vulkan-package/ }
+          else { Write-Warning 'Vulkan loader not in vcpkg bin; installed system Vulkan runtime required' }
       - name: Install packager
         run: python -m pip install pyinstaller==6.12.0
       - name: Build Windows executable
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" --add-binary "build/vulkan-package/WCWCAWRender.exe;resources/vulkan" --add-data "build/vulkan-package/shaders;resources/vulkan/shaders" src/WCWSaveEditor.py
+        shell: pwsh
+        run: |
+          $extra = @()
+          if (Test-Path build/vulkan-package/vulkan-1.dll) { $extra += @("--add-binary","build/vulkan-package/vulkan-1.dll;resources/vulkan") }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" --add-binary "build/vulkan-package/WCWCAWRender.exe;resources/vulkan" --add-data "build/vulkan-package/shaders;resources/vulkan/shaders" --add-binary "build/vulkan-package/WCWVulkanProbe.exe;resources/vulkan" @extra src/WCWSaveEditor.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build unpacked Windows application
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name WCWBackstageAssaultSaveEditor --distpath dist-unpacked --workpath build-unpacked --add-data "resources;resources" src/WCWSaveEditor.py
+      - name: Stage external renderers
+        shell: pwsh
+        run: |
+          $root = 'dist-unpacked/WCWBackstageAssaultSaveEditor'
+          Copy-Item wcw_raster.dll $root
+          Copy-Item build/vulkan-package "$root/vulkan" -Recurse
+          Copy-Item README.md $root
+          $p = Start-Process -FilePath (Resolve-Path "$root/WCWBackstageAssaultSaveEditor.exe") -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Unpacked self-test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Unpacked self-test failed: $($p.ExitCode)" }
       - name: Smoke test executable
         shell: pwsh
         run: |
@@ -72,6 +95,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force packages | Out-Null
           Compress-Archive -Path dist/WCWBackstageAssaultSaveEditor.exe,README.md -DestinationPath packages/WCW-Save-Editor-Windows-x64.zip
+          Compress-Archive -Path dist-unpacked/WCWBackstageAssaultSaveEditor/* -DestinationPath packages/WCW-Save-Editor-Unpacked-x64.zip
           Compress-Archive -Path src,resources,tests,native,Launch_WCWSaveEditor.bat,README.md,DEVELOPMENT_HISTORY.md -DestinationPath packages/WCW-Save-Editor-Source.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -82,4 +106,9 @@ jobs:
         with:
           name: WCW-Save-Editor-Source
           path: packages/WCW-Save-Editor-Source.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WCW-Save-Editor-Unpacked-x64
+          path: packages/WCW-Save-Editor-Unpacked-x64.zip
           if-no-files-found: error
