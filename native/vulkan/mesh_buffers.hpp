@@ -38,8 +38,8 @@ public:
  VkBuffer get()const{return buffer;}
 };
 class MeshBuffers {
- static VkDeviceSize indexBytes(const MeshData& m){
-  if(m.indices.empty()||m.indices.size()%3||m.indices.size()>UINT32_MAX)throw std::invalid_argument("index count");
+ static VkDeviceSize indexBytes(const MeshData& m,uint32_t primitiveSize){
+  if((primitiveSize!=2&&primitiveSize!=3)||m.indices.empty()||m.indices.size()%primitiveSize||m.indices.size()>UINT32_MAX)throw std::invalid_argument("index count");
   for(auto i:m.indices)if(i>=m.vertices.size())throw std::invalid_argument("index outside mesh");
   return VkDeviceSize(m.indices.size())*sizeof(uint32_t);
  }
@@ -47,9 +47,9 @@ public:
  // Owner must wait for all referencing GPU submissions before destruction.
  MeshBuffer vertices,indices;
  uint32_t indexCount;
- MeshBuffers(VkPhysicalDevice gpu,VkDevice dev,const MeshData& m):
+ MeshBuffers(VkPhysicalDevice gpu,VkDevice dev,const MeshData& m,uint32_t primitiveSize=3):
  vertices(gpu,dev,m.vertices.data(),VkDeviceSize(m.vertices.size())*sizeof(MeshVertex),VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
- indices(gpu,dev,m.indices.data(),indexBytes(m),VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
+ indices(gpu,dev,m.indices.data(),indexBytes(m,primitiveSize),VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
  indexCount(static_cast<uint32_t>(m.indices.size())){}
  void bind(VkCommandBuffer cmd)const{
   VkBuffer v=vertices.get();VkDeviceSize offset=0;
