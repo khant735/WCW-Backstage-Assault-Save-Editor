@@ -14,13 +14,15 @@ class MeshTextureBinding {
  static void check(VkResult r,const char* s){if(r!=VK_SUCCESS)throw std::runtime_error(s);}
 public:
  VkDescriptorSet set=VK_NULL_HANDLE;
- MeshTextureBinding(VkDevice device,VkDescriptorSetLayout layout,VkImageView view,VkFilter filter=VK_FILTER_NEAREST):dev(device){
+ MeshTextureBinding(VkDevice device,VkDescriptorSetLayout layout,VkImageView view,VkFilter filter=VK_FILTER_NEAREST,uint32_t mipLevels=1,bool trilinear=false,float anisotropy=1.0f):dev(device){
   try{
    if(filter!=VK_FILTER_NEAREST&&filter!=VK_FILTER_LINEAR)throw std::invalid_argument("Unsupported sampler filter");
    VkSamplerCreateInfo s{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
    s.magFilter=filter;s.minFilter=filter;s.mipmapMode=VK_SAMPLER_MIPMAP_MODE_NEAREST;
    s.addressModeU=s.addressModeV=s.addressModeW=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-   s.maxLod=0;s.maxAnisotropy=1;
+   if(!mipLevels||anisotropy<1.0f)throw std::invalid_argument("Invalid sampler settings");
+   s.mipmapMode=trilinear?VK_SAMPLER_MIPMAP_MODE_LINEAR:VK_SAMPLER_MIPMAP_MODE_NEAREST;
+   s.maxLod=float(mipLevels-1);s.maxAnisotropy=anisotropy;s.anisotropyEnable=anisotropy>1.0f?VK_TRUE:VK_FALSE;
    check(vkCreateSampler(dev,&s,nullptr,&sampler),"Mesh sampler");
    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1};
    VkDescriptorPoolCreateInfo p{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};p.maxSets=1;p.poolSizeCount=1;p.pPoolSizes=&size;
