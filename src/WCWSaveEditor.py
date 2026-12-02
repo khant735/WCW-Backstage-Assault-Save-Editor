@@ -1520,6 +1520,7 @@ def model_preview(parent, path=None, appearance_source=None):
     cap_job=[None]
     gpu_dll_error=''
     gpu_state={}
+    gpu_geometry_cache={}
     gpu_failed=False
     gpu_error='Not tested'
     gpu_completed=0
@@ -1546,95 +1547,111 @@ def model_preview(parent, path=None, appearance_source=None):
             gpu_error='Unsupported polygon vertex alpha';return None
         if any(v[0][3]!=255 for v in overrides.values()):
             gpu_error='Unsupported material alpha';return None
-        direct_wire=wire.get() and gpu_transport.get()=='Direct (experimental)'
-        material_variants={}
-        triangles=[];face_ids=[];effects=[]
-        selected=palette.get();isolated=isolate.get()
-        def transform_uv(u,v,rotation,mu,mv):
-            sv=1-v
-            if mu:u=1-u
-            if mv:sv=1-sv
-            angle=math.radians(rotation);rc,rs=math.cos(angle),math.sin(angle)
-            return .5+(u-.5)*rc-(sv-.5)*rs,1-(.5+(u-.5)*rs+(sv-.5)*rc)
-        for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
-            if isolated and selected!='Original materials' and mat!=selected:continue
-            if direct_wire:continue
-            tex=active_texture(mat,fi) if textured.get() else None
-            for j in range(1,len(face)-1):
-                corners=(0,j,j+1)
-                valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
-                vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
-                rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
-                if valid:
-                    transformed=[]
-                    for vertex in vs:
-                        u,v=transform_uv(vertex[3],vertex[4],rotation,mu,mv)
-                        transformed.append(vertex[:3]+(u,v))
-                    vs=tuple(transformed)
-                colors=polygon_colors.get(fi)
-                if colors:
-                    vs=tuple(v+tuple(colors[k]) for v,k in zip(vs,corners))
-                source=tex if valid else None
-                light=group_lighting.get(face_groups[fi],(100,100,100,100))
-                # CPU applies body lighting after corner modulation; preserve that order via fallback.
-                if colors and tuple(light)!=(100,100,100,100):
-                    gpu_error=f'Polygon {fi}: combined corner colours and body lighting unsupported';return None
-                if not valid:rgba=(255,255,255,255);brightness=100
-                variant=(id(source),tuple(rgba),brightness,tuple(light))
-                if variant not in material_variants:
-                    material_variants[variant]=source
-                triangles.append((vs,source));face_ids.append(fi)
-                effects.append(variant)
         gw,gh=min(w,4096),min(h,4096)
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
         repeat=wrap_uv.get()
         transport=gpu_transport.get()
         direct=transport=='Direct (experimental)'
-        if direct and (direct_wire or show_grid.get() or show_axes.get()):
-            # Static world-space guide geometry, uploaded with the model.
-            fy=-1 if flip.get() else 1
-            floor=min(fy*v[1] for v in vertices)
-            def guide_segment(a,b,rgb,width):
-                a=tuple(a);b=tuple(b)
-                axis=max(range(3),key=lambda k:abs(b[k]-a[k]))
-                for offset_axis in range(3):
-                    if offset_axis==axis:continue
-                    corners=[]
-                    for p,sign in ((a,-1),(a,1),(b,1),(b,-1)):
-                        q=list(p);q[offset_axis]+=sign*width/2;q[1]*=fy
-                        corners.append(tuple(q)+(.5,.5))
-                    for indices in ((0,1,2),(0,2,3)):
-                        triangles.append((tuple(corners[i] for i in indices),None))
-                        effects.append(('guide',tuple(rgb),100,(100,100,100,100)))
-                        face_ids.append(-1)
-            if direct_wire:
-                seen=set()
-                for fi,(face,(_,mat)) in enumerate(zip(faces,face_uv)):
-                    if isolated and selected!='Original materials' and mat!=selected:continue
-                    for a,b in zip(face,face[1:]+face[:1]):
-                        edge=tuple(sorted((a,b)))
-                        if a==b or edge in seen:continue
-                        seen.add(edge)
-                        p,q=vertices[a],vertices[b]
-                        guide_segment((p[0],p[1]*fy,p[2]),(q[0],q[1]*fy,q[2]),(185,205,220,255),.002)
-            if show_grid.get():
-                for i in range(-10,11):
-                    q=i/10
-                    color=(72,82,92,255) if i%5==0 else (52,61,70,255)
-                    guide_segment((q,floor,-1),(q,floor,1),color,.0015)
-                    guide_segment((-1,floor,q),(1,floor,q),color,.0015)
-            if show_axes.get():
-                for axis,color in enumerate(((239,83,80,255),(102,187,106,255),(66,165,245,255))):
-                    a=(0.,floor,0.)
-                    for sign in (-1,1):
-                        b=list(a);b[axis]+=sign*.65
-                        guide_segment(a,b,color,.004)
+        # Cache prepared geometry independently of camera and viewport state.
+        # Snapshot mutable editor settings; texture objects are retained by the cache.
+        signature=(transport,wire.get(),textured.get(),palette.get(),isolate.get(),
+                   show_grid.get(),show_axes.get(),flip.get(),use_native.get(),
+                   texture_multiplier.get(),texture_filter.get(),
+                   repr(overrides),repr(group_lighting),repr(polygon_uv),repr(polygon_colors),
+                   tuple((k,id(v)) for k,v in materials.items()),
+                   tuple((k,id(v)) for k,v in native_pages.items()),
+                   tuple((k,id(v)) for k,v in polygon_pages.items()))
+        cached=gpu_geometry_cache.get('entry')
+        if cached is not None and cached[0]==signature:
+            _,triangles,face_ids,effects,geometry_key,camera_vertices=cached
+        else:
+            direct_wire=wire.get() and gpu_transport.get()=='Direct (experimental)'
+            material_variants={}
+            triangles=[];face_ids=[];effects=[]
+            selected=palette.get();isolated=isolate.get()
+            def transform_uv(u,v,rotation,mu,mv):
+                sv=1-v
+                if mu:u=1-u
+                if mv:sv=1-sv
+                angle=math.radians(rotation);rc,rs=math.cos(angle),math.sin(angle)
+                return .5+(u-.5)*rc-(sv-.5)*rs,1-(.5+(u-.5)*rs+(sv-.5)*rc)
+            for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
+                if isolated and selected!='Original materials' and mat!=selected:continue
+                if direct_wire:continue
+                tex=active_texture(mat,fi) if textured.get() else None
+                for j in range(1,len(face)-1):
+                    corners=(0,j,j+1)
+                    valid=tex is not None and (fi in polygon_uv or all(0<=ti[k]<len(uv) for k in corners))
+                    vs=tuple(tuple(vertices[face[k]]) + (tuple(polygon_uv[fi][k] if fi in polygon_uv else uv[ti[k]]) if valid else (0., 0.)) for k in corners)
+                    rgba,rotation,mu,mv,brightness=overrides.get(mat,((255,255,255,255),0,False,False,100))
+                    if valid:
+                        transformed=[]
+                        for vertex in vs:
+                            u,v=transform_uv(vertex[3],vertex[4],rotation,mu,mv)
+                            transformed.append(vertex[:3]+(u,v))
+                        vs=tuple(transformed)
+                    colors=polygon_colors.get(fi)
+                    if colors:
+                        vs=tuple(v+tuple(colors[k]) for v,k in zip(vs,corners))
+                    source=tex if valid else None
+                    light=group_lighting.get(face_groups[fi],(100,100,100,100))
+                    # CPU applies body lighting after corner modulation; preserve that order via fallback.
+                    if colors and tuple(light)!=(100,100,100,100):
+                        gpu_error=f'Polygon {fi}: combined corner colours and body lighting unsupported';return None
+                    if not valid:rgba=(255,255,255,255);brightness=100
+                    variant=(id(source),tuple(rgba),brightness,tuple(light))
+                    if variant not in material_variants:
+                        material_variants[variant]=source
+                    triangles.append((vs,source));face_ids.append(fi)
+                    effects.append(variant)
+            if direct and (direct_wire or show_grid.get() or show_axes.get()):
+                # Static world-space guide geometry, uploaded with the model.
+                fy=-1 if flip.get() else 1
+                floor=min(fy*v[1] for v in vertices)
+                def guide_segment(a,b,rgb,width):
+                    a=tuple(a);b=tuple(b)
+                    axis=max(range(3),key=lambda k:abs(b[k]-a[k]))
+                    for offset_axis in range(3):
+                        if offset_axis==axis:continue
+                        corners=[]
+                        for p,sign in ((a,-1),(a,1),(b,1),(b,-1)):
+                            q=list(p);q[offset_axis]+=sign*width/2;q[1]*=fy
+                            corners.append(tuple(q)+(.5,.5))
+                        for indices in ((0,1,2),(0,2,3)):
+                            triangles.append((tuple(corners[i] for i in indices),None))
+                            effects.append(('guide',tuple(rgb),100,(100,100,100,100)))
+                            face_ids.append(-1)
+                if direct_wire:
+                    seen=set()
+                    for fi,(face,(_,mat)) in enumerate(zip(faces,face_uv)):
+                        if isolated and selected!='Original materials' and mat!=selected:continue
+                        for a,b in zip(face,face[1:]+face[:1]):
+                            edge=tuple(sorted((a,b)))
+                            if a==b or edge in seen:continue
+                            seen.add(edge)
+                            p,q=vertices[a],vertices[b]
+                            guide_segment((p[0],p[1]*fy,p[2]),(q[0],q[1]*fy,q[2]),(185,205,220,255),.002)
+                if show_grid.get():
+                    for i in range(-10,11):
+                        q=i/10
+                        color=(72,82,92,255) if i%5==0 else (52,61,70,255)
+                        guide_segment((q,floor,-1),(q,floor,1),color,.0015)
+                        guide_segment((-1,floor,q),(1,floor,q),color,.0015)
+                if show_axes.get():
+                    for axis,color in enumerate(((239,83,80,255),(102,187,106,255),(66,165,245,255))):
+                        a=(0.,floor,0.)
+                        for sign in (-1,1):
+                            b=list(a);b[axis]+=sign*.65
+                            guide_segment(a,b,color,.004)
+            geometry_key=object()
+            camera_vertices=list(vertices)+[v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices
+            gpu_geometry_cache['entry']=(signature,triangles,face_ids,effects,geometry_key,camera_vertices)
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
         vsync=gpu_vsync.get()
-        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
+        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,geometry_key)
         yaw,pitch,zoom,px,py=state
-        matrix=camera_matrix(list(vertices)+ [v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
+        matrix=camera_matrix(camera_vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
             nonlocal gpu_dll_error
             if gpu_state.get('key')!=key:
