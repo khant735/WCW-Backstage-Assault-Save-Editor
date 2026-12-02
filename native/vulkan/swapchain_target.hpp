@@ -1,0 +1,50 @@
+#pragma once
+#include <vulkan/vulkan.h>
+#include <vector>
+#include <algorithm>
+#include <stdexcept>
+class SwapchainTarget {
+ VkDevice dev;
+ VkSwapchainKHR chain{};
+ VkSemaphore acquired{},finished{};
+ std::vector<VkImage> images;
+ VkExtent2D extent{};
+ static void check(VkResult r){if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)throw std::runtime_error("Swapchain error "+std::to_string(int(r)));}
+ void clear(){if(finished)vkDestroySemaphore(dev,finished,nullptr);if(acquired)vkDestroySemaphore(dev,acquired,nullptr);if(chain)vkDestroySwapchainKHR(dev,chain,nullptr);}
+public:
+ SwapchainTarget(VkPhysicalDevice gpu,VkDevice device,VkSurfaceKHR surface,uint32_t w,uint32_t h):dev(device){
+ try{
+ VkSurfaceCapabilitiesKHR caps{};check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu,surface,&caps));
+ if(!(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT))throw std::runtime_error("Swapchain transfer unsupported");
+ uint32_t n=0;check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu,surface,&n,nullptr));std::vector<VkSurfaceFormatKHR> formats(n);check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu,surface,&n,formats.data()));
+ VkSurfaceFormatKHR chosen{};bool found=false;
+ for(auto f:formats){if(f.format==VK_FORMAT_UNDEFINED)f.format=VK_FORMAT_B8G8R8A8_UNORM;if(f.format!=VK_FORMAT_B8G8R8A8_UNORM&&f.format!=VK_FORMAT_R8G8B8A8_UNORM)continue;VkFormatProperties p{};vkGetPhysicalDeviceFormatProperties(gpu,f.format,&p);if(p.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_DST_BIT){chosen=f;found=true;break;}}
+ VkFormatProperties src{};vkGetPhysicalDeviceFormatProperties(gpu,VK_FORMAT_R8G8B8A8_UNORM,&src);
+ if(!found||!(src.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_SRC_BIT))throw std::runtime_error("Swapchain blit format unsupported");
+ extent=caps.currentExtent;
+ if(extent.width==UINT32_MAX)extent={std::clamp(w,caps.minImageExtent.width,caps.maxImageExtent.width),std::clamp(h,caps.minImageExtent.height,caps.maxImageExtent.height)};
+ if(!extent.width||!extent.height)throw std::runtime_error("Window minimized");
+ VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};ci.surface=surface;ci.minImageCount=caps.minImageCount+1;if(caps.maxImageCount)ci.minImageCount=std::min(ci.minImageCount,caps.maxImageCount);
+ ci.imageFormat=chosen.format;ci.imageColorSpace=chosen.colorSpace;ci.imageExtent=extent;ci.imageArrayLayers=1;ci.imageUsage=VK_IMAGE_USAGE_TRANSFER_DST_BIT;ci.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;ci.preTransform=caps.currentTransform;ci.presentMode=VK_PRESENT_MODE_FIFO_KHR;ci.clipped=VK_TRUE;
+ for(auto a:{VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})if(caps.supportedCompositeAlpha&a){ci.compositeAlpha=a;break;}
+ check(vkCreateSwapchainKHR(dev,&ci,nullptr,&chain));check(vkGetSwapchainImagesKHR(dev,chain,&n,nullptr));images.resize(n);check(vkGetSwapchainImagesKHR(dev,chain,&n,images.data()));
+ VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};check(vkCreateSemaphore(dev,&si,nullptr,&acquired));check(vkCreateSemaphore(dev,&si,nullptr,&finished));
+ }catch(...){clear();throw;}
+ }
+ ~SwapchainTarget(){vkDeviceWaitIdle(dev);clear();}
+ SwapchainTarget(const SwapchainTarget&)=delete;
+ SwapchainTarget& operator=(const SwapchainTarget&)=delete;
+ uint32_t acquire(){uint32_t index=0;check(vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired,VK_NULL_HANDLE,&index));return index;}
+ void record(VkCommandBuffer cmd,uint32_t index,VkImage source,uint32_t w,uint32_t h){
+ VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=images.at(index);b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+ vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);
+ VkImageBlit region{};region.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};region.dstSubresource=region.srcSubresource;region.srcOffsets[1]={int32_t(w),int32_t(h),1};region.dstOffsets[1]={int32_t(extent.width),int32_t(extent.height),1};
+ vkCmdBlitImage(cmd,source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,b.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region,VK_FILTER_NEAREST);
+ b.oldLayout=b.newLayout;b.newLayout=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;b.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.dstAccessMask=0;
+ vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&b);
+ }
+ void present(VkQueue queue,VkCommandBuffer cmd,uint32_t index){
+ VkPipelineStageFlags stage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.waitSemaphoreCount=1;sub.pWaitSemaphores=&acquired;sub.pWaitDstStageMask=&stage;sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;sub.signalSemaphoreCount=1;sub.pSignalSemaphores=&finished;check(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));
+ VkPresentInfoKHR p{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};p.waitSemaphoreCount=1;p.pWaitSemaphores=&finished;p.swapchainCount=1;p.pSwapchains=&chain;p.pImageIndices=&index;auto result=vkQueuePresentKHR(queue,&p);check(vkQueueWaitIdle(queue));check(result);
+ }
+};
