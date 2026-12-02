@@ -8,6 +8,7 @@
 #include <iostream>
 #include <sstream>
 #include <cmath>
+#include <chrono>
 #ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
@@ -76,14 +77,20 @@ int main(int argc,char** argv){
  matrix[13]=s*(hi[0]+lo[0])*.5f;
  matrix[14]=.5f-matrix[depth*4+2]*(hi[depth]+lo[depth])*.5f;matrix[15]=1;
  VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;VkCommandBuffer cmd{};Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));bool uploaded=false;
+ using Clock=std::chrono::steady_clock;
+ auto ms=[](auto a,auto b){return std::chrono::duration<double,std::milli>(b-a).count();};
+ double record_ms=0,queue_ms=0,previous_pipe_ms=0;
  auto frame=[&](const float* transform,bool picking=false){
+ auto start=Clock::now();
  Context::check(vkResetCommandBuffer(cmd,0));
  VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
  Context::check(vkBeginCommandBuffer(cmd,&b));
  if(!uploaded)atlas.upload(cmd,staging.get());
  target.begin(cmd,stream);pipeline.draw(cmd,mesh,binding.set,transform,width,height,picking);target.end(cmd);read.record(cmd,target);
  Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;
+ auto recorded=Clock::now();
  Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));uploaded=true;
+ auto finished=Clock::now();record_ms=ms(start,recorded);queue_ms=ms(recorded,finished);
  if(!stream)read.savePPM(argv[3]);
  };
  if(!session){frame(matrix);std::printf("Rendered %zu triangles to %s\n",m.indices.size()/3,argv[3]);return 0;}
@@ -103,7 +110,7 @@ int main(int argc,char** argv){
  std::string extra;bool picking=false;if(input>>extra){if(extra=="PICK"&&stream)picking=true;else valid=false;if(input>>extra)valid=false;}
  if(!valid){std::cout<<"ERROR invalid matrix"<<std::endl;continue;}
  frame(transform,picking);
- if(stream){auto pixels=read.pixels();std::cout<<"FRAME "<<width<<" "<<height<<" "<<pixels.size()<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();}
+ if(stream){auto start=Clock::now();auto pixels=read.pixels();auto mapped=Clock::now();std::cout<<"FRAME "<<width<<" "<<height<<" "<<pixels.size()<<" "<<record_ms<<" "<<queue_ms<<" "<<ms(start,mapped)<<" "<<previous_pipe_ms<<"\n";std::cout.write(reinterpret_cast<const char*>(pixels.data()),static_cast<std::streamsize>(pixels.size()));std::cout.flush();previous_pipe_ms=ms(mapped,Clock::now());}
  else std::cout<<"FRAME"<<std::endl;
  }
  return 0;
