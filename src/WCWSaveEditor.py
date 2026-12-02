@@ -1515,6 +1515,8 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_failed=False
     gpu_error='Not tested'
     gpu_completed=0
+    gpu_profile={}
+    gpu_profile_samples=[]
     force_gpu=tk.BooleanVar(value=False)
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
     def close_gpu():
@@ -1605,10 +1607,15 @@ def model_preview(parent, path=None, appearance_source=None):
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
+            profile=dict(session.last_timing)
+            composite_start=time.perf_counter()
             gpu_state.update(pick_matrix=matrix,face_ids=tuple(face_ids))
             layer=Image.frombytes('RGBA',(fw,fh),raw)
             if layer.size!=background.size:layer=layer.resize(background.size,Image.Resampling.BILINEAR)
-            return Image.alpha_composite(background,layer),[],0,session.gpu
+            composed=Image.alpha_composite(background,layer)
+            profile['composite_ms']=(time.perf_counter()-composite_start)*1000
+            gpu_state['profile']=profile
+            return composed,[],0,session.gpu
         return work
     def native_frame(image,points,w,h):
         if cpu_draw is None or backend.get()=='Python' or w>8192 or h>8192:return None
@@ -1765,6 +1772,11 @@ def model_preview(parent, path=None, appearance_source=None):
             messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
         import subprocess
         report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}']
+        if gpu_profile_samples:
+            report.append(f'Vulkan profile (last {len(gpu_profile_samples)} frames; milliseconds):')
+            for key in sorted(gpu_profile):
+                vals=[p[key] for p in gpu_profile_samples if key in p]
+                if vals:report.append(f'{key}: last={gpu_profile[key]:.3f}, min={min(vals):.3f}, mean={sum(vals)/len(vals):.3f}, max={max(vals):.3f}')
         if gpu_exe is not None:
             for name in ('vulkan-1.dll','shaders/mesh.vert.spv','shaders/mesh.frag.spv','WCWVulkanProbe.exe'):
                 report.append(f'{name}: {(gpu_exe.parent/name).is_file()}')
@@ -1871,6 +1883,7 @@ def model_preview(parent, path=None, appearance_source=None):
             guide_draw=ImageDraw.Draw(image)
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
             native=gpu_frame(w,h,ratio,image)
+            preparation_ms=(time.perf_counter()-raster_start)*1000
             using_gpu=native is not None
             if native is None and backend.get()=='Vulkan GPU' and force_gpu.get():
                 active_backend='Vulkan unavailable';canvas.delete('all');return
@@ -1907,7 +1920,14 @@ def model_preview(parent, path=None, appearance_source=None):
                     canvas.delete("all")
                     canvas.create_image(0,0,anchor='nw',image=photo)
                     elapsed=max(time.perf_counter()-raster_start,1e-9)
+                    if using_gpu:
+                        gpu_profile.clear();gpu_profile.update(gpu_state.get('profile',{}))
+                        gpu_profile.update(preparation_ms=preparation_ms,presentation_ms=(time.perf_counter()-present_start)*1000,total_ms=elapsed*1000)
+                        gpu_profile_samples.append(dict(gpu_profile))
+                        if len(gpu_profile_samples)>240:del gpu_profile_samples[0]
                     record_fps(elapsed,config)
+                    if using_gpu:
+                        fps_text.set(fps_text.get()+'\n'+ ' | '.join(f'{k}: {gpu_profile[k]:.1f} ms' for k in ('queue_ms','pipe_read_ms','presentation_ms') if k in gpu_profile))
                     if redraw_pending:
                         redraw_pending=False
                         canvas.after_idle(draw)
