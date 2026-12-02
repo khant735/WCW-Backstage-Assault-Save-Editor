@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --install build/vulkan --config Release --prefix build/vulkan-package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($file in @('WCWCAWRender.exe','shaders/mesh.vert.spv','shaders/mesh.frag.spv')) {
+          foreach ($file in @('WCWCAWRender.exe','WCWVulkanRenderer.dll','shaders/mesh.vert.spv','shaders/mesh.frag.spv')) {
             if (-not (Test-Path "build/vulkan-package/$file")) { throw "Missing Vulkan asset: $file" }
           }
       - name: Collect Vulkan runtime dependencies
@@ -70,7 +70,7 @@ jobs:
         run: |
           $extra = @()
           if (Test-Path build/vulkan-package/vulkan-1.dll) { $extra += @("--add-binary","build/vulkan-package/vulkan-1.dll;resources/vulkan") }
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" --add-binary "build/vulkan-package/WCWCAWRender.exe;resources/vulkan" --add-data "build/vulkan-package/shaders;resources/vulkan/shaders" --add-binary "build/vulkan-package/WCWVulkanProbe.exe;resources/vulkan" @extra src/WCWSaveEditor.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name WCWBackstageAssaultSaveEditor --add-data "resources;resources" --add-binary "wcw_raster.dll;resources" --add-binary "build/vulkan-package/WCWCAWRender.exe;resources/vulkan" --add-binary "build/vulkan-package/WCWVulkanRenderer.dll;resources/vulkan" --add-data "build/vulkan-package/shaders;resources/vulkan/shaders" --add-binary "build/vulkan-package/WCWVulkanProbe.exe;resources/vulkan" @extra src/WCWSaveEditor.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build unpacked Windows application
         run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name WCWBackstageAssaultSaveEditor --distpath dist-unpacked --workpath build-unpacked --add-data "resources;resources" src/WCWSaveEditor.py
