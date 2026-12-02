@@ -1518,8 +1518,12 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
     def close_gpu():
         session=gpu_state.pop('session',None)
-        if session is not None:session.close()
-        gpu_state.clear()
+        folder=gpu_state.pop('folder',None)
+        try:
+            if session is not None:session.close()
+        finally:
+            if folder is not None:folder.cleanup()
+            gpu_state.clear()
     def gpu_frame(w,h,ratio,background):
         nonlocal gpu_error
         if backend.get()!='Vulkan GPU' or gpu_failed:return None
@@ -1573,8 +1577,10 @@ def model_preview(parent, path=None, appearance_source=None):
         def work():
             if gpu_state.get('key')!=key:
                 close_gpu()
-                with tempfile.TemporaryDirectory() as folder:
-                    mesh=Path(folder)/'mesh.wcm';atlas=Path(folder)/'atlas.rgba'
+                folder=tempfile.TemporaryDirectory()
+                gpu_state['folder']=folder
+                try:
+                    mesh=Path(folder.name)/'mesh.wcm';atlas=Path(folder.name)/'atlas.rgba'
                     converted={}
                     prepared=[]
                     for (vs,source),effect in zip(triangles,effects):
@@ -1589,6 +1595,9 @@ def model_preview(parent, path=None, appearance_source=None):
                         prepared.append((vs,converted[effect]))
                     export_mesh(prepared,mesh,atlas,repeat=repeat)
                     session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
+                except BaseException:
+                    close_gpu()
+                    raise
                 gpu_state.update(key=key,session=session,textures=triangles)
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
