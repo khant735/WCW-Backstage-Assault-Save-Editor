@@ -1661,6 +1661,31 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
+    fps_stats={}
+    def fps_config():
+        return (backend.get(),bool(textured.get()),bool(wire.get()),quality.get(),canvas.winfo_width(),canvas.winfo_height())
+    def record_fps(elapsed,config):
+        key=(active_backend,)+config
+        n,total,lo,hi=fps_stats.get(key,(0,0.,float('inf'),0.))
+        fps=1/max(elapsed,1e-9)
+        n+=1;total+=elapsed;lo=min(lo,fps);hi=max(hi,fps)
+        fps_stats[key]=(n,total,lo,hi)
+        requested,tex,edges,q,w,h=config
+        fps_text.set(f'{active_backend} | Requested: {requested}\nFPS {fps:.1f} | Lowest {lo:.1f} | Average {n/total:.1f} | Highest {hi:.1f}\nTextures: {"On" if tex else "Off"} | Wireframe: {"On" if edges else "Off"} | {q} | View {w}x{h} | Frames {n}')
+        fps_overlay.configure(justify='left',fg='#65e695' if active_backend.startswith('Vulkan') else '#8bcaff' if active_backend.startswith('Native') else '#ffc080')
+    def show_fps_stats():
+        dlg=compact_dialog(win);dlg.title('Renderer FPS statistics')
+        cols=('Actual renderer','Requested','Textures','Wireframe','Quality','Viewport','Frames','Lowest','Average','Highest')
+        tree=ttk.Treeview(dlg,columns=cols,show='headings',height=min(16,max(4,len(fps_stats))))
+        for c in cols:
+            tree.heading(c,text=c);tree.column(c,width=180 if c=='Actual renderer' else 105 if c in ('Requested','Viewport') else 75,stretch=False)
+        tree.pack(fill='both',expand=True)
+        for (actual,requested,tex,edges,q,w,h),(n,total,lo,hi) in fps_stats.items():
+            tree.insert('', 'end',values=(actual,requested,'On' if tex else 'Off','On' if edges else 'Off',q,f'{w}x{h}',n,f'{lo:.1f}',f'{n/total:.1f}',f'{hi:.1f}'))
+        bar=ttk.Scrollbar(dlg,orient='horizontal',command=tree.xview);bar.pack(fill='x');tree.configure(xscrollcommand=bar.set)
+        def reset():
+            fps_stats.clear();fps_text.set('FPS statistics reset');dlg.destroy();draw()
+        tk.Button(dlg,text='Reset statistics',command=reset).pack()
     timings={'raster':0.,'present':0.}
     import concurrent.futures
     executor=concurrent.futures.ThreadPoolExecutor(max_workers=1,thread_name_prefix='wcw-render')
@@ -1688,15 +1713,14 @@ def model_preview(parent, path=None, appearance_source=None):
             return
         timings.update(raster=0.,present=0.)
         started=time.perf_counter()
-        try:
-            draw_frame(*args)
-        finally:
-            elapsed=max(time.perf_counter()-started,1e-9)
-            if pending is None and not renderer_closed:fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Raster {timings["raster"]*1000:.1f} ms | Present {timings["present"]*1000:.1f} ms | {quality.get()} | {active_backend}')
+        config=fps_config()
+        draw_frame(*args)
+        if pending is None and not renderer_closed:record_fps(max(time.perf_counter()-started,1e-9),config)
     def draw_frame(*args):
         nonlocal photo, rendered, pixel_faces, display_size, active_backend, pending, redraw_pending, native_failed, poll_id, gpu_failed
         active_backend='Python'
         raster_start=time.perf_counter()
+        config=fps_config()
         if wire.get():
             rendered=None;pixel_faces=[]
             canvas.delete('all')
@@ -1769,7 +1793,7 @@ def model_preview(parent, path=None, appearance_source=None):
                     canvas.delete("all")
                     canvas.create_image(0,0,anchor='nw',image=photo)
                     elapsed=max(time.perf_counter()-raster_start,1e-9)
-                    fps_text.set(f'Render FPS: {1/elapsed:.1f} | Frame: {elapsed*1000:.1f} ms | Present {(time.perf_counter()-present_start)*1000:.1f} ms | {active_backend}')
+                    record_fps(elapsed,config)
                     if redraw_pending:
                         redraw_pending=False
                         canvas.after_idle(draw)
@@ -2208,6 +2232,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.OptionMenu(controls,gpu_filter,'Nearest','Bilinear',command=draw).pack(side='left')
     tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
     tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
+    tk.Button(controls,text='FPS statistics',command=show_fps_stats).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
