@@ -1,5 +1,6 @@
 """Persistent WCWCAWRender binary stream transport. No Tk calls."""
 import math
+import time
 import queue
 import subprocess
 import threading
@@ -14,6 +15,7 @@ class VulkanSession:
         if not all(1 <= n <= 4096 for n in self.size):
             raise ValueError('Invalid Vulkan framebuffer dimensions')
         self.timeout = timeout
+        self.last_timing = {}
         self.events = queue.Queue(maxsize=2)
         self.closed = threading.Event()
         self.lock = threading.Lock()
@@ -68,14 +70,18 @@ class VulkanSession:
                 if header.startswith('READY '):
                     self._emit(('READY', header[6:]))
                 elif header.startswith('FRAME '):
-                    _, w, h, n = header.split()
+                    _, w, h, n, *metrics = header.split()
+                    if len(metrics) not in (0,4):raise RuntimeError('Invalid timing header')
+                    timing=dict(zip(('record_ms','queue_ms','map_copy_ms','previous_pipe_write_ms'),map(float,metrics)))
                     w,h,n = int(w),int(h),int(n)
                     if (w,h)!=self.size or n!=w*h*4:
                         raise RuntimeError('Invalid Vulkan framebuffer size')
+                    start=time.perf_counter()
                     pixels = pipe.read(n)
+                    timing['pipe_read_ms']=(time.perf_counter()-start)*1000
                     if len(pixels)!=n:
                         raise RuntimeError('Truncated Vulkan framebuffer')
-                    self._emit(('FRAME',(w,h,pixels)))
+                    self._emit(('FRAME',(w,h,pixels,timing)))
                 else:
                     raise RuntimeError(header)
         except Exception as exc:
@@ -98,12 +104,16 @@ class VulkanSession:
             try:
                 if self.closed.is_set():
                     raise RuntimeError('Vulkan session closed')
+                start=time.perf_counter()
                 self.process.stdin.write((' '.join(format(v,'.9g') for v in values)+(' PICK' if picking else '')+'\n').encode('ascii'))
                 self.process.stdin.flush()
                 kind,value = self._receive()
                 if kind!='FRAME':
                     raise RuntimeError('Unexpected Vulkan response')
-                return value
+                w,h,pixels,timing=value
+                timing['roundtrip_ms']=(time.perf_counter()-start)*1000
+                self.last_timing=timing
+                return w,h,pixels
             except BaseException as exc:
                 details = self.diagnostics()
                 self.close()
