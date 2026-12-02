@@ -104,7 +104,7 @@ struct Session {
  void present(const float* matrix){
   if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
-  auto index=swapchain->acquire();begin();target->begin(cmd,false);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
+  auto index=swapchain->acquire();begin();target->begin(cmd,false,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
  }
  void render(const float* matrix,bool pick,uint8_t* out,size_t size){
   if(!read)throw std::runtime_error("Readback unavailable in presentation session");
