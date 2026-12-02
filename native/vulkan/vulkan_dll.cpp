@@ -76,7 +76,7 @@ struct Session {
  VkCommandBuffer cmd{};
  std::string gpu;
  uint32_t w,h;
- Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr):w(width),h(height){
+ Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true):w(width),h(height){
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
   auto m=wcw::loadCandidateMesh(meshPath);
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
@@ -92,7 +92,7 @@ struct Session {
   target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
   pipeline=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders);
   binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
-  if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h);
+  if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync);
   else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -131,4 +131,8 @@ WCW_API void* wcw_vk_create_direct(const char* mesh,const char* atlas,const char
 }
 WCW_API int wcw_vk_present(void* handle,const float* matrix){
  try{last_error.clear();if(!handle)throw std::runtime_error("Invalid session");static_cast<Session*>(handle)->present(matrix);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
+}
+
+WCW_API void* wcw_vk_create_direct_mode(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window,int vsync){
+ try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
 }
