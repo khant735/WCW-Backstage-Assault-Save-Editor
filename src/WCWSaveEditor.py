@@ -1514,6 +1514,7 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_state={}
     gpu_failed=False
     gpu_error='Not tested'
+    gpu_completed=0
     force_gpu=tk.BooleanVar(value=False)
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
     def close_gpu():
@@ -1529,9 +1530,11 @@ def model_preview(parent, path=None, appearance_source=None):
         if backend.get()!='Vulkan GPU' or gpu_failed:return None
         if gpu_exe is None:
             gpu_error='WCWCAWRender.exe not found';return None
-        gpu_error='Model features incompatible with Vulkan export'
-        if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):return None
-        if any(v[0][3]!=255 for v in overrides.values()):return None
+        gpu_error='Preparing Vulkan frame'
+        if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):
+            gpu_error='Unsupported polygon vertex alpha';return None
+        if any(v[0][3]!=255 for v in overrides.values()):
+            gpu_error='Unsupported material alpha';return None
         material_variants={}
         triangles=[];face_ids=[];effects=[]
         selected=palette.get();isolated=isolate.get()
@@ -1561,7 +1564,8 @@ def model_preview(parent, path=None, appearance_source=None):
                 source=tex if valid else None
                 light=group_lighting.get(face_groups[fi],(100,100,100,100))
                 # CPU applies body lighting after corner modulation; preserve that order via fallback.
-                if colors and tuple(light)!=(100,100,100,100):return None
+                if colors and tuple(light)!=(100,100,100,100):
+                    gpu_error=f'Polygon {fi}: combined corner colours and body lighting unsupported';return None
                 if not valid:rgba=(255,255,255,255);brightness=100
                 variant=(id(source),tuple(rgba),brightness,tuple(light))
                 if variant not in material_variants:
@@ -1760,7 +1764,7 @@ def model_preview(parent, path=None, appearance_source=None):
         if pending is not None:
             messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
         import subprocess
-        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}']
+        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}']
         if gpu_exe is not None:
             for name in ('vulkan-1.dll','shaders/mesh.vert.spv','shaders/mesh.frag.spv','WCWVulkanProbe.exe'):
                 report.append(f'{name}: {(gpu_exe.parent/name).is_file()}')
@@ -1875,7 +1879,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 target=display_size
                 pending=executor.submit(native)
                 def poll():
-                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id, gpu_failed, gpu_error
+                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id, gpu_failed, gpu_error, gpu_completed
                     poll_id=None
                     if renderer_closed:return
                     if not pending.done():
@@ -1894,6 +1898,8 @@ def model_preview(parent, path=None, appearance_source=None):
                         return
                     image,pixel_faces,count,mode=result
                     active_backend=('Vulkan GPU | '+mode) if using_gpu else ('Native CPU '+str(count or 'Auto')+' | '+{1:'Scalar',2:'SSE',4:'AVX2'}.get(mode,'Legacy DLL'))
+                    if using_gpu:
+                        gpu_completed+=1;gpu_error='None — Vulkan frame completed successfully'
                     display_size=target
                     rendered=image
                     present_start=time.perf_counter()
