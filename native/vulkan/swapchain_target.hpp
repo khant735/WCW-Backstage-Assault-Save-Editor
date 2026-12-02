@@ -12,7 +12,7 @@ class SwapchainTarget {
  static void check(VkResult r){if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)throw std::runtime_error("Swapchain error "+std::to_string(int(r)));}
  void clear(){if(finished)vkDestroySemaphore(dev,finished,nullptr);if(acquired)vkDestroySemaphore(dev,acquired,nullptr);if(chain)vkDestroySwapchainKHR(dev,chain,nullptr);}
 public:
- SwapchainTarget(VkPhysicalDevice gpu,VkDevice device,VkSurfaceKHR surface,uint32_t w,uint32_t h):dev(device){
+ SwapchainTarget(VkPhysicalDevice gpu,VkDevice device,VkSurfaceKHR surface,uint32_t w,uint32_t h,bool vsync=true):dev(device){
  try{
  VkSurfaceCapabilitiesKHR caps{};check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu,surface,&caps));
  if(!(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT))throw std::runtime_error("Swapchain transfer unsupported");
@@ -26,6 +26,7 @@ public:
  if(!extent.width||!extent.height)throw std::runtime_error("Window minimized");
  VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};ci.surface=surface;ci.minImageCount=caps.minImageCount+1;if(caps.maxImageCount)ci.minImageCount=std::min(ci.minImageCount,caps.maxImageCount);
  ci.imageFormat=chosen.format;ci.imageColorSpace=chosen.colorSpace;ci.imageExtent=extent;ci.imageArrayLayers=1;ci.imageUsage=VK_IMAGE_USAGE_TRANSFER_DST_BIT;ci.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;ci.preTransform=caps.currentTransform;ci.presentMode=VK_PRESENT_MODE_FIFO_KHR;ci.clipped=VK_TRUE;
+ if(!vsync){uint32_t count=0;check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&count,nullptr));std::vector<VkPresentModeKHR> modes(count);check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&count,modes.data()));for(auto mode:{VK_PRESENT_MODE_IMMEDIATE_KHR,VK_PRESENT_MODE_MAILBOX_KHR})if(std::find(modes.begin(),modes.end(),mode)!=modes.end()){ci.presentMode=mode;break;}}
  for(auto a:{VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})if(caps.supportedCompositeAlpha&a){ci.compositeAlpha=a;break;}
  check(vkCreateSwapchainKHR(dev,&ci,nullptr,&chain));check(vkGetSwapchainImagesKHR(dev,chain,&n,nullptr));images.resize(n);check(vkGetSwapchainImagesKHR(dev,chain,&n,images.data()));
  VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};check(vkCreateSemaphore(dev,&si,nullptr,&acquired));check(vkCreateSemaphore(dev,&si,nullptr,&finished));
