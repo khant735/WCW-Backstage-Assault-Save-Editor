@@ -675,6 +675,7 @@ def install_window_modes(window,canvas):
     def escape(event=None):
         if previous['layout'] is not None:return toggle()
     window.bind('<F11>',toggle,add='+')
+    canvas.bind('<Double-Button-1>',toggle,add='+')
     window.bind('<Escape>',escape,add='+')
     menu=tk.Menu(window,tearoff=False)
     for label,mode in [('Windowed','Windowed'),('Maximised','Maximised'),('Fullscreen renderer','Fullscreen')]:
@@ -2409,7 +2410,11 @@ def model_preview(parent, path=None, appearance_source=None):
         queue_camera_draw()
     def camera_step(index,delta):
         v=camera_vars[index].get()+delta
-        v=max(.15,min(12,v)) if index==2 else v%360
+        if index==2:
+            v=round(v,2)
+            if v>12:v=.15
+            elif v<.15:v=12
+        else:v=v%360
         camera_vars[index].set(v);camera_change(index,v)
     def cardinal(degrees):
         state[0]=math.radians(degrees);state[1]=0.;roll.set(0);sync_camera();draw()
@@ -2417,15 +2422,18 @@ def model_preview(parent, path=None, appearance_source=None):
     for i,(name,low,high,step) in enumerate((("Yaw",0,360,1),("Pitch",0,360,1),("Zoom",.15,12,.05),("R / Roll",0,360,1))):
         row=tk.Frame(camera_bar);row.pack(fill="x")
         tk.Label(row,text=name,width=10,anchor="w").pack(side="left")
-        tk.Button(row,text="-",command=lambda i=i,step=step:camera_step(i,-step)).pack(side="left")
+        tk.Button(row,text="-",repeatdelay=350,repeatinterval=60,command=lambda i=i,step=step:camera_step(i,-step)).pack(side="left")
         tk.Scale(row,from_=low,to=high,resolution=step,orient="horizontal",variable=camera_vars[i],command=lambda v,i=i:camera_change(i,v)).pack(side="left",fill="x",expand=True)
-        tk.Button(row,text="+",command=lambda i=i,step=step:camera_step(i,step)).pack(side="left")
+        tk.Button(row,text="+",repeatdelay=350,repeatinterval=60,command=lambda i=i,step=step:camera_step(i,step)).pack(side="left")
     directions=tk.Frame(camera_bar);directions.pack()
-    for name,degrees in (("North",0),("East",90),("South",180),("West",270)):
+    for i,name in enumerate(("N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW")):
+        degrees=i*22.5
         tk.Button(directions,text=name,command=lambda d=degrees:cardinal(d)).pack(side="left")
     scaled_checkbox(directions,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
     scaled_checkbox(directions,text="Grid",variable=show_grid,command=draw).pack(side="left")
-    def start(event):last[:]=[event.x,event.y]
+    def start(event):
+        canvas.focus_set()
+        last[:]=[event.x,event.y]
     def drag(event,pan=False):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
         if pan:state[3]+=dx;state[4]+=dy
@@ -2475,6 +2483,14 @@ def model_preview(parent, path=None, appearance_source=None):
             resize_job[0]=None
             if canvas.winfo_exists():draw()
         resize_job[0]=canvas.after(120,finish)
+    def hot_toggle(var,action=draw):
+        var.set(not var.get());action();return "break"
+    for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw)):
+        win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
+    def arrow_camera(index,delta):
+        camera_step(index,delta);return "break"
+    for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1)):
+        canvas.bind("<"+key+">",lambda e,i=index,d=delta:arrow_camera(i,d))
     canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
