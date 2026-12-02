@@ -3,6 +3,7 @@ import math
 import queue
 import subprocess
 import threading
+import tempfile
 from pathlib import Path
 
 class VulkanSession:
@@ -17,11 +18,16 @@ class VulkanSession:
         self.closed = threading.Event()
         self.lock = threading.Lock()
         exe = Path(executable).resolve()
-        self.process = subprocess.Popen(
+        self.error_log = tempfile.TemporaryFile(mode='w+b')
+        try:
+            self.process = subprocess.Popen(
             [str(exe), str(Path(mesh).resolve()), str(Path(atlas).resolve()),
              'unused.ppm', '--stream', str(self.size[0]), str(self.size[1]), filtering], cwd=str(exe.parent),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.error_log,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        except BaseException:
+            self.error_log.close()
+            raise
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
         try:
@@ -29,9 +35,19 @@ class VulkanSession:
             if kind != 'READY':
                 raise RuntimeError('Vulkan startup failed: '+str(value))
             self.gpu = value
-        except BaseException:
+        except BaseException as exc:
+            details = self.diagnostics()
             self.close()
-            raise
+            raise RuntimeError(f'{exc}; {details}') from exc
+
+    def diagnostics(self):
+        code = self.process.poll()
+        try:
+            self.error_log.seek(0)
+            detail = self.error_log.read(16384).decode('utf-8', errors='replace').strip()
+        except (OSError, ValueError):
+            detail = ''
+        return f'Vulkan process exit code: {code}; stderr: {detail or "(empty)"}'
 
     def _emit(self, item):
         while not self.closed.is_set():
@@ -88,9 +104,10 @@ class VulkanSession:
                 if kind!='FRAME':
                     raise RuntimeError('Unexpected Vulkan response')
                 return value
-            except BaseException:
+            except BaseException as exc:
+                details = self.diagnostics()
                 self.close()
-                raise
+                raise RuntimeError(f'{exc}; {details}') from exc
 
     def close(self):
         self.closed.set()
@@ -102,6 +119,6 @@ class VulkanSession:
         except subprocess.TimeoutExpired:
             pass
         self.reader.join(timeout=2)
-        for stream in (p.stdin,p.stdout):
+        for stream in (p.stdin,p.stdout,self.error_log):
             if stream is not None:
                 stream.close()
