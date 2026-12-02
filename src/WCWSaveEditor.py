@@ -1582,7 +1582,10 @@ def model_preview(parent, path=None, appearance_source=None):
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
         repeat=wrap_uv.get()
         transport=gpu_transport.get()
-        key=(gw,gh,filtering,repeat,transport,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
+        direct=transport=='Direct (experimental)'
+        hwnd=canvas.winfo_id() if direct else None
+        viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
+        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1609,10 +1612,10 @@ def model_preview(parent, path=None, appearance_source=None):
                     session=None
                     gpu_dll_error=''
                     if transport!='EXE only' and gpu_dll is not None:
-                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering)
+                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd)
                         except Exception as exc:gpu_dll_error=str(exc)
                     if session is None:
-                        if transport=='DLL only':raise RuntimeError(gpu_dll_error or 'Vulkan DLL missing')
+                        if transport in ('DLL only','Direct (experimental)'):raise RuntimeError(gpu_dll_error or 'Vulkan DLL missing')
                         if gpu_exe is None:raise RuntimeError(gpu_dll_error or 'Vulkan EXE missing')
                         session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
                 except BaseException:
@@ -1622,6 +1625,10 @@ def model_preview(parent, path=None, appearance_source=None):
             session=gpu_state['session']
             fw,fh,raw=session.render(matrix)
             profile=dict(session.last_timing)
+            if direct:
+                gpu_state['profile']=profile
+                gpu_state.pop('pick_matrix',None)
+                return None,[],0,session.gpu
             composite_start=time.perf_counter()
             gpu_state.update(pick_matrix=matrix,face_ids=tuple(face_ids))
             layer=Image.frombytes('RGBA',(fw,fh),raw)
@@ -1855,6 +1862,9 @@ def model_preview(parent, path=None, appearance_source=None):
         active_backend='Python'
         raster_start=time.perf_counter()
         config=fps_config()
+        direct_requested=backend.get()=='Vulkan GPU' and gpu_transport.get()=='Direct (experimental)' and not wire.get() and not gpu_failed
+        if not direct_requested and gpu_state.get('session') is not None and getattr(gpu_state['session'],'direct',False):
+            executor.submit(close_gpu).result()
         if wire.get():
             rendered=None;pixel_faces=[]
             canvas.delete('all')
@@ -1893,14 +1903,17 @@ def model_preview(parent, path=None, appearance_source=None):
 
         if not wire.get():
             from PIL import ImageDraw
-            image=Image.new("RGBA",(w,h),"#20252b")
-            guide_draw=ImageDraw.Draw(image)
-            guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
+            image=None if direct_requested else Image.new("RGBA",(w,h),"#20252b")
+            if image is not None:
+                guide_draw=ImageDraw.Draw(image)
+                guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
             native=gpu_frame(w,h,ratio,image)
             preparation_ms=(time.perf_counter()-raster_start)*1000
             using_gpu=native is not None
             if native is None and backend.get()=='Vulkan GPU' and force_gpu.get():
                 active_backend='Vulkan unavailable';canvas.delete('all');return
+            if native is None and image is None:
+                image=Image.new('RGBA',(w,h),'#20252b')
             if native is None and not native_failed:native=native_frame(image,points,w,h)
             if native is not None:
                 target=display_size
@@ -1930,9 +1943,10 @@ def model_preview(parent, path=None, appearance_source=None):
                     display_size=target
                     rendered=image
                     present_start=time.perf_counter()
-                    photo=ImageTk.PhotoImage(image.resize(target,Image.Resampling.BILINEAR) if image.size!=target else image)
-                    canvas.delete("all")
-                    canvas.create_image(0,0,anchor='nw',image=photo)
+                    if image is not None:
+                        photo=ImageTk.PhotoImage(image.resize(target,Image.Resampling.BILINEAR) if image.size!=target else image)
+                        canvas.delete("all")
+                        canvas.create_image(0,0,anchor='nw',image=photo)
                     elapsed=max(time.perf_counter()-raster_start,1e-9)
                     if using_gpu:
                         gpu_profile.clear();gpu_profile.update(gpu_state.get('profile',{}))
@@ -2384,7 +2398,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,textvariable=benchmark_label,command=start_benchmark).pack(side='left')
     tk.Button(controls,text='Test Vulkan',command=vulkan_diagnostics).pack(side='left')
     tk.Button(controls,text='Retry Vulkan',command=retry_vulkan).pack(side='left')
-    tk.OptionMenu(controls,gpu_transport,'DLL preferred','DLL only','EXE only',command=lambda _:retry_vulkan()).pack(side='left')
+    tk.OptionMenu(controls,gpu_transport,'DLL preferred','DLL only','EXE only','Direct (experimental)',command=lambda _:retry_vulkan()).pack(side='left')
     scaled_checkbox(controls,text='Force Vulkan',variable=force_gpu,command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
