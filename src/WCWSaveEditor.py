@@ -1662,6 +1662,9 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
     fps_stats={}
+    benchmark=None
+    benchmark_results=[]
+    benchmark_label=tk.StringVar(value='Benchmark')
     def fps_config():
         return (backend.get(),bool(textured.get()),bool(wire.get()),quality.get(),canvas.winfo_width(),canvas.winfo_height())
     def record_fps(elapsed,config):
@@ -1672,7 +1675,69 @@ def model_preview(parent, path=None, appearance_source=None):
         fps_stats[key]=(n,total,lo,hi)
         requested,tex,edges,q,w,h=config
         fps_text.set(f'{active_backend} | Requested: {requested}\nFPS {fps:.1f} | Lowest {lo:.1f} | Average {n/total:.1f} | Highest {hi:.1f}\nTextures: {"On" if tex else "Off"} | Wireframe: {"On" if edges else "Off"} | {q} | View {w}x{h} | Frames {n}')
+        benchmark_sample(elapsed,config)
         fps_overlay.configure(justify='left',fg='#65e695' if active_backend.startswith('Vulkan') else '#8bcaff' if active_backend.startswith('Native') else '#ffc080')
+    def benchmark_sample(elapsed,config):
+        if benchmark is None or not benchmark.get('awaiting'):return
+        benchmark['awaiting']=False
+        if config!=benchmark['config']:
+            benchmark['cancel']=True
+        if benchmark['frame']>=4:
+            benchmark['samples'].append((active_backend,elapsed))
+        benchmark['frame']+=1
+        canvas.after_idle(benchmark_step)
+    def benchmark_step():
+        nonlocal benchmark
+        if benchmark is None or renderer_closed:return
+        if pending is not None:
+            canvas.after(20,benchmark_step);return
+        b=benchmark
+        if b['cancel'] or b['index']>=len(b['cases']):
+            for var,value in b['saved']:var.set(value)
+            state[:]=b['camera']
+            benchmark=None;benchmark_label.set('Benchmark')
+            draw()
+            if benchmark_results:
+                path=filedialog.asksaveasfilename(parent=win,defaultextension='.csv',initialfile='wcw-render-benchmark.csv',filetypes=[('CSV report','*.csv')])
+                if path:
+                    import csv
+                    with open(path,'w',newline='',encoding='utf-8') as f:
+                        writer=csv.writer(f)
+                        writer.writerow(('Requested','SIMD','Threads','Filter','Quality','Textures','Wireframe','Actual','Viewport','Frames','Lowest FPS','Average FPS','Highest FPS','Status'))
+                        writer.writerows(benchmark_results)
+            return
+        case=b['cases'][b['index']]
+        requested,mode,threads,filtering,q,tex,edges=case
+        if b['frame']==0:
+            for var,value in zip((backend,simd,workers,gpu_filter,quality,textured,wire),case):var.set(value)
+            b['config']=fps_config()
+        if b['frame']>=28:
+            groups={}
+            for actual,elapsed in b['samples']:groups.setdefault(actual,[]).append(elapsed)
+            for actual,values in groups.items():
+                expected='Python' if edges or requested=='Python' else requested
+                status='Wireframe canvas' if edges else 'OK' if requested=='Automatic' or actual.startswith(expected) else 'Fallback'
+                benchmark_results.append((*case,actual,f"{b['config'][4]}x{b['config'][5]}",len(values),1/max(values),len(values)/sum(values),1/min(values),status))
+            b['index']+=1;b['frame']=0;b['samples']=[]
+            canvas.after_idle(benchmark_step);return
+        benchmark_label.set(f"Stop {b['index']+1}/{len(b['cases'])} ({b['frame']}/28)")
+        state[:]=b['camera'];state[0]=2*math.pi*((b['frame']-4)%24)/24
+        b['awaiting']=True
+        draw()
+    def start_benchmark():
+        nonlocal benchmark
+        if benchmark is not None:
+            benchmark['cancel']=True;return
+        if pending is not None:
+            messagebox.showinfo('Benchmark','Wait for the current frame to finish.',parent=win);return
+        if not messagebox.askyesno('Full benchmark','Test all available renderers, CPU modes, thread counts, quality levels and texture/wireframe combinations? This may take a long time. Do not move or resize the viewer during testing. Click Stop to cancel.',parent=win):return
+        configs=[('Python','Automatic','Auto','Nearest'),('Automatic','Automatic','Auto','Nearest')]
+        if gpu_exe is not None:configs.extend(('Vulkan GPU','Automatic','Auto',f) for f in ('Nearest','Bilinear'))
+        if cpu_draw is not None:configs.extend(('Native CPU',m,t,'Nearest') for m in simd_modes for t in ('1','2','4','8','Auto'))
+        cases=[(*c,q,tex,edges) for c in configs for q in ('Performance','Balanced','High','Native') for tex in (True,False) for edges in (False,True)]
+        benchmark_results.clear()
+        benchmark={'cases':cases,'index':0,'frame':0,'samples':[],'cancel':False,'awaiting':False,'camera':state[:],'saved':[(v,v.get()) for v in (backend,simd,workers,gpu_filter,quality,textured,wire)]}
+        benchmark_step()
     def show_fps_stats():
         dlg=compact_dialog(win);dlg.title('Renderer FPS statistics')
         cols=('Actual renderer','Requested','Textures','Wireframe','Quality','Viewport','Frames','Lowest','Average','Highest')
@@ -2233,6 +2298,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
     tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
     tk.Button(controls,text='FPS statistics',command=show_fps_stats).pack(side='left')
+    tk.Button(controls,textvariable=benchmark_label,command=start_benchmark).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
