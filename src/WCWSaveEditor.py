@@ -1507,10 +1507,13 @@ def model_preview(parent, path=None, appearance_source=None):
             native_texture_bytes+=cost
         return entry
     from vulkan_session import VulkanSession
+    from vulkan_dll import VulkanDLLSession
     from vulkan_mesh import export_mesh
     from vulkan_camera import camera_matrix
     import tempfile
     gpu_filter=tk.StringVar(value='Nearest')
+    gpu_transport=tk.StringVar(value='DLL preferred')
+    gpu_dll_error=''
     gpu_state={}
     gpu_failed=False
     gpu_error='Not tested'
@@ -1519,6 +1522,7 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_profile_samples=[]
     force_gpu=tk.BooleanVar(value=False)
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
+    gpu_dll=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWVulkanRenderer.dll',Path(sys.executable).resolve().parent/'vulkan'/'WCWVulkanRenderer.dll') if p.is_file()),None)
     def close_gpu():
         session=gpu_state.pop('session',None)
         folder=gpu_state.pop('folder',None)
@@ -1530,8 +1534,8 @@ def model_preview(parent, path=None, appearance_source=None):
     def gpu_frame(w,h,ratio,background):
         nonlocal gpu_error
         if backend.get()!='Vulkan GPU' or gpu_failed:return None
-        if gpu_exe is None:
-            gpu_error='WCWCAWRender.exe not found';return None
+        if gpu_exe is None and gpu_dll is None:
+            gpu_error='Vulkan renderer not found';return None
         gpu_error='Preparing Vulkan frame'
         if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):
             gpu_error='Unsupported polygon vertex alpha';return None
@@ -1577,10 +1581,12 @@ def model_preview(parent, path=None, appearance_source=None):
         gw,gh=min(w,4096),min(h,4096)
         filtering='linear' if gpu_filter.get()=='Bilinear' else 'nearest'
         repeat=wrap_uv.get()
-        key=(gw,gh,filtering,repeat,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
+        transport=gpu_transport.get()
+        key=(gw,gh,filtering,repeat,transport,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
+            nonlocal gpu_dll_error
             if gpu_state.get('key')!=key:
                 close_gpu()
                 folder=tempfile.TemporaryDirectory()
@@ -1600,7 +1606,15 @@ def model_preview(parent, path=None, appearance_source=None):
                                 converted[effect]=base.point(lut)
                         prepared.append((vs,converted[effect]))
                     export_mesh(prepared,mesh,atlas,repeat=repeat)
-                    session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
+                    session=None
+                    gpu_dll_error=''
+                    if transport!='EXE only' and gpu_dll is not None:
+                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering)
+                        except Exception as exc:gpu_dll_error=str(exc)
+                    if session is None:
+                        if transport=='DLL only':raise RuntimeError(gpu_dll_error or 'Vulkan DLL missing')
+                        if gpu_exe is None:raise RuntimeError(gpu_dll_error or 'Vulkan EXE missing')
+                        session=VulkanSession(gpu_exe,mesh,atlas,width=gw,height=gh,filtering=filtering)
                 except BaseException:
                     close_gpu()
                     raise
@@ -1771,7 +1785,7 @@ def model_preview(parent, path=None, appearance_source=None):
         if pending is not None:
             messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
         import subprocess
-        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}']
+        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}',f'Vulkan transport: {gpu_transport.get()}',f'Vulkan DLL: {gpu_dll}',f'DLL startup error: {gpu_dll_error or "None"}']
         if gpu_profile_samples:
             report.append(f'Vulkan profile (last {len(gpu_profile_samples)} frames; milliseconds):')
             for key in sorted(gpu_profile):
@@ -2370,6 +2384,7 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,textvariable=benchmark_label,command=start_benchmark).pack(side='left')
     tk.Button(controls,text='Test Vulkan',command=vulkan_diagnostics).pack(side='left')
     tk.Button(controls,text='Retry Vulkan',command=retry_vulkan).pack(side='left')
+    tk.OptionMenu(controls,gpu_transport,'DLL preferred','DLL only','EXE only',command=lambda _:retry_vulkan()).pack(side='left')
     scaled_checkbox(controls,text='Force Vulkan',variable=force_gpu,command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
