@@ -1513,13 +1513,19 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_filter=tk.StringVar(value='Nearest')
     gpu_state={}
     gpu_failed=False
+    gpu_error='Not tested'
+    force_gpu=tk.BooleanVar(value=False)
     gpu_exe=next((p for p in (RESOURCE_DIR/'vulkan'/'WCWCAWRender.exe',Path(sys.executable).resolve().parent/'vulkan'/'WCWCAWRender.exe') if p.is_file()),None)
     def close_gpu():
         session=gpu_state.pop('session',None)
         if session is not None:session.close()
         gpu_state.clear()
     def gpu_frame(w,h,ratio,background):
-        if backend.get()!='Vulkan GPU' or gpu_failed or gpu_exe is None:return None
+        nonlocal gpu_error
+        if backend.get()!='Vulkan GPU' or gpu_failed:return None
+        if gpu_exe is None:
+            gpu_error='WCWCAWRender.exe not found';return None
+        gpu_error='Model features incompatible with Vulkan export'
         if any(c[3]!=255 for colors in polygon_colors.values() for c in colors):return None
         if any(v[0][3]!=255 for v in overrides.values()):return None
         material_variants={}
@@ -1675,6 +1681,8 @@ def model_preview(parent, path=None, appearance_source=None):
         fps_stats[key]=(n,total,lo,hi)
         requested,tex,edges,q,w,h=config
         fps_text.set(f'{active_backend} | Requested: {requested}\nFPS {fps:.1f} | Lowest {lo:.1f} | Average {n/total:.1f} | Highest {hi:.1f}\nTextures: {"On" if tex else "Off"} | Wireframe: {"On" if edges else "Off"} | {q} | View {w}x{h} | Frames {n}')
+        if requested=='Vulkan GPU' and not edges and not active_backend.startswith('Vulkan GPU'):
+            fps_text.set(fps_text.get()+'\nVulkan fallback: '+gpu_error[:350])
         benchmark_sample(elapsed,config)
         fps_overlay.configure(justify='left',fg='#65e695' if active_backend.startswith('Vulkan') else '#8bcaff' if active_backend.startswith('Native') else '#ffc080')
     def benchmark_sample(elapsed,config):
@@ -1738,6 +1746,28 @@ def model_preview(parent, path=None, appearance_source=None):
         benchmark_results.clear()
         benchmark={'cases':cases,'index':0,'frame':0,'samples':[],'cancel':False,'awaiting':False,'camera':state[:],'saved':[(v,v.get()) for v in (backend,simd,workers,gpu_filter,quality,textured,wire)]}
         benchmark_step()
+    def vulkan_diagnostics():
+        nonlocal gpu_failed,gpu_error
+        if pending is not None:
+            messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
+        import subprocess
+        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}']
+        if gpu_exe is not None:
+            for name in ('vulkan-1.dll','shaders/mesh.vert.spv','shaders/mesh.frag.spv','WCWVulkanProbe.exe'):
+                report.append(f'{name}: {(gpu_exe.parent/name).is_file()}')
+            probe=gpu_exe.parent/'WCWVulkanProbe.exe'
+            if probe.is_file():
+                try:
+                    p=subprocess.run([str(probe)],cwd=str(probe.parent),capture_output=True,text=True,errors='replace',timeout=15,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                    report.extend([f'Probe exit: {p.returncode}',p.stdout,p.stderr])
+                except Exception as exc:report.append(str(exc))
+        messagebox.showinfo('Vulkan diagnostics','\n'.join(report),parent=win)
+        path=filedialog.asksaveasfilename(parent=win,initialfile='wcw-vulkan-diagnostics.txt',defaultextension='.txt')
+        if path:Path(path).write_text('\n'.join(report),encoding='utf-8')
+    def retry_vulkan():
+        nonlocal gpu_failed,gpu_error
+        if pending is not None:return
+        gpu_failed=False;gpu_error='Retrying';backend.set('Vulkan GPU');wire.set(False);draw()
     def show_fps_stats():
         dlg=compact_dialog(win);dlg.title('Renderer FPS statistics')
         cols=('Actual renderer','Requested','Textures','Wireframe','Quality','Viewport','Frames','Lowest','Average','Highest')
@@ -1829,19 +1859,23 @@ def model_preview(parent, path=None, appearance_source=None):
             guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
             native=gpu_frame(w,h,ratio,image)
             using_gpu=native is not None
+            if native is None and backend.get()=='Vulkan GPU' and force_gpu.get():
+                active_backend='Vulkan unavailable';canvas.delete('all');return
             if native is None and not native_failed:native=native_frame(image,points,w,h)
             if native is not None:
                 target=display_size
                 pending=executor.submit(native)
                 def poll():
-                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id, gpu_failed
+                    nonlocal pending, redraw_pending, native_failed, photo, rendered, pixel_faces, active_backend, display_size, poll_id, gpu_failed, gpu_error
                     poll_id=None
                     if renderer_closed:return
                     if not pending.done():
                         poll_id=canvas.after(8,poll)
                         return
                     try: result=pending.result()
-                    except Exception: result=None
+                    except Exception as exc:
+                        if using_gpu:gpu_error=str(exc)
+                        result=None
                     pending=None
                     if result is None:
                         if using_gpu:gpu_failed=True
@@ -2299,6 +2333,9 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
     tk.Button(controls,text='FPS statistics',command=show_fps_stats).pack(side='left')
     tk.Button(controls,textvariable=benchmark_label,command=start_benchmark).pack(side='left')
+    tk.Button(controls,text='Test Vulkan',command=vulkan_diagnostics).pack(side='left')
+    tk.Button(controls,text='Retry Vulkan',command=retry_vulkan).pack(side='left')
+    scaled_checkbox(controls,text='Force Vulkan',variable=force_gpu,command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
