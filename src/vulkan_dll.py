@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 class VulkanDLLSession:
-    def __init__(self, executable, mesh, atlas, width=512, height=512, filtering='nearest', window=None):
+    def __init__(self, executable, mesh, atlas, width=512, height=512, filtering='nearest', window=None, vsync=True):
         self.handle = None
         self.direct = window is not None
         self.size = (int(width), int(height))
@@ -25,13 +25,14 @@ class VulkanDLLSession:
             }
             if self.direct:
                 signatures['wcw_vk_create_direct']=(C.c_void_p,signatures['wcw_vk_create'][1]+[C.c_void_p])
+                signatures['wcw_vk_create_direct_mode']=(C.c_void_p,signatures['wcw_vk_create_direct'][1]+[C.c_int])
                 signatures['wcw_vk_present']=(C.c_int,[C.c_void_p,C.POINTER(C.c_float)])
             for name,(restype,args) in signatures.items():
                 fn=getattr(self.lib,name);fn.restype=restype;fn.argtypes=args
             if self.lib.wcw_vk_abi()!=1:raise RuntimeError('Unsupported Vulkan DLL ABI')
             if filtering not in ('nearest','linear'):raise ValueError('Invalid filter')
             args=(os.fsencode(mesh),os.fsencode(atlas),os.fsencode(dll.parent/'shaders'),*self.size,int(filtering=='linear'))
-            self.handle=self.lib.wcw_vk_create_direct(*args,window) if self.direct else self.lib.wcw_vk_create(*args)
+            self.handle=self.lib.wcw_vk_create_direct_mode(*args,window,int(vsync)) if self.direct else self.lib.wcw_vk_create(*args)
             if not self.handle:raise RuntimeError(self.error())
             self.gpu=self.lib.wcw_vk_device(self.handle).decode('utf-8','replace') + (' (Direct)' if self.direct else ' (DLL)')
             self.buffer=None if self.direct else (C.c_uint8*(self.size[0]*self.size[1]*4))()
