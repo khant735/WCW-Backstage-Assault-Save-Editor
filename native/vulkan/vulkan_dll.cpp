@@ -8,6 +8,7 @@
 #include "mesh_pipeline.hpp"
 #include "mesh_texture_binding.hpp"
 #include "frame_readback.hpp"
+#include "swapchain_target.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -71,10 +72,11 @@ struct Session {
  std::unique_ptr<wcw::MeshPipeline> pipeline;
  std::unique_ptr<wcw::MeshTextureBinding> binding;
  std::unique_ptr<wcw::FrameReadback> read;
+ std::unique_ptr<SwapchainTarget> swapchain;
  VkCommandBuffer cmd{};
  std::string gpu;
  uint32_t w,h;
- Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear):w(width),h(height){
+ Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr):w(width),h(height){
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
   auto m=wcw::loadCandidateMesh(meshPath);
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
@@ -83,14 +85,15 @@ struct Session {
   if(!side)throw std::runtime_error("Invalid atlas");
   f.seekg(0);std::vector<uint8_t> rgba(size_t(side)*side*4);
   if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated atlas");
-  f.close();c.init();VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);gpu=props.deviceName;
+  f.close();c.init(window);VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);gpu=props.deviceName;
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
   mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m);
   target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
   pipeline=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders);
   binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
-  read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
+  if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h);
+  else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
   begin();atlas->upload(cmd,staging.get());submit();
@@ -98,7 +101,13 @@ struct Session {
  ~Session(){if(c.device)vkDeviceWaitIdle(c.device);}
  void begin(){Context::check(vkResetCommandBuffer(cmd,0));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));}
  void submit(){Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));}
+ void present(const float* matrix){
+  if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
+  for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
+  auto index=swapchain->acquire();begin();target->begin(cmd,false);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
+ }
  void render(const float* matrix,bool pick,uint8_t* out,size_t size){
+  if(!read)throw std::runtime_error("Readback unavailable in presentation session");
   if(!matrix||!out||size!=size_t(w)*h*4)throw std::runtime_error("Invalid frame buffer");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
   begin();target->begin(cmd,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,pick);target->end(cmd);read->record(cmd,*target);submit();
@@ -116,3 +125,10 @@ WCW_API int wcw_vk_render(void* handle,const float* matrix,int picking,uint8_t* 
  try{last_error.clear();if(!handle)throw std::runtime_error("Invalid session");static_cast<Session*>(handle)->render(matrix,picking!=0,out,size);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
 }
 WCW_API void wcw_vk_destroy(void* handle){delete static_cast<Session*>(handle);}
+
+WCW_API void* wcw_vk_create_direct(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window){
+ try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
+}
+WCW_API int wcw_vk_present(void* handle,const float* matrix){
+ try{last_error.clear();if(!handle)throw std::runtime_error("Invalid session");static_cast<Session*>(handle)->present(matrix);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
+}
