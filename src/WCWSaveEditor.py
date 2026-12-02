@@ -1583,11 +1583,40 @@ def model_preview(parent, path=None, appearance_source=None):
         repeat=wrap_uv.get()
         transport=gpu_transport.get()
         direct=transport=='Direct (experimental)'
+        if direct and (show_grid.get() or show_axes.get()):
+            # Static world-space guide geometry, uploaded with the model.
+            fy=-1 if flip.get() else 1
+            floor=min(fy*v[1] for v in vertices)
+            def guide_segment(a,b,rgb,width):
+                a=tuple(a);b=tuple(b)
+                axis=max(range(3),key=lambda k:abs(b[k]-a[k]))
+                for offset_axis in range(3):
+                    if offset_axis==axis:continue
+                    corners=[]
+                    for p,sign in ((a,-1),(a,1),(b,1),(b,-1)):
+                        q=list(p);q[offset_axis]+=sign*width/2;q[1]*=fy
+                        corners.append(tuple(q)+(.5,.5))
+                    for indices in ((0,1,2),(0,2,3)):
+                        triangles.append((tuple(corners[i] for i in indices),None))
+                        effects.append(('guide',tuple(rgb),100,(100,100,100,100)))
+                        face_ids.append(-1)
+            if show_grid.get():
+                for i in range(-10,11):
+                    q=i/10
+                    color=(72,82,92,255) if i%5==0 else (52,61,70,255)
+                    guide_segment((q,floor,-1),(q,floor,1),color,.0015)
+                    guide_segment((-1,floor,q),(1,floor,q),color,.0015)
+            if show_axes.get():
+                for axis,color in enumerate(((239,83,80,255),(102,187,106,255),(66,165,245,255))):
+                    a=(0.,floor,0.)
+                    for sign in (-1,1):
+                        b=list(a);b[axis]+=sign*.65
+                        guide_segment(a,b,color,.004)
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
         key=(gw,gh,filtering,repeat,transport,hwnd,viewport,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
-        matrix=camera_matrix(vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
+        matrix=camera_matrix(list(vertices)+ [v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
             nonlocal gpu_dll_error
             if gpu_state.get('key')!=key:
@@ -1601,7 +1630,9 @@ def model_preview(parent, path=None, appearance_source=None):
                     for (vs,source),effect in zip(triangles,effects):
                         _,rgba,brightness,light=effect
                         if effect not in converted:
-                            if rgba==(255,255,255,255) and brightness==100 and light==(100,100,100,100):
+                            if effect[0]=='guide':
+                                converted[effect]=Image.new('RGBA',(1,1),rgba)
+                            elif rgba==(255,255,255,255) and brightness==100 and light==(100,100,100,100):
                                 converted[effect]=source
                             else:
                                 base=source.convert('RGBA') if source is not None else Image.new('RGBA',(1,1),(133,151,168,255))
