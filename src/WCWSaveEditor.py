@@ -1541,6 +1541,7 @@ def model_preview(parent, path=None, appearance_source=None):
             gpu_error='Unsupported polygon vertex alpha';return None
         if any(v[0][3]!=255 for v in overrides.values()):
             gpu_error='Unsupported material alpha';return None
+        direct_wire=wire.get() and gpu_transport.get()=='Direct (experimental)'
         material_variants={}
         triangles=[];face_ids=[];effects=[]
         selected=palette.get();isolated=isolate.get()
@@ -1552,6 +1553,7 @@ def model_preview(parent, path=None, appearance_source=None):
             return .5+(u-.5)*rc-(sv-.5)*rs,1-(.5+(u-.5)*rs+(sv-.5)*rc)
         for fi,(face,(ti,mat)) in enumerate(zip(faces,face_uv)):
             if isolated and selected!='Original materials' and mat!=selected:continue
+            if direct_wire:continue
             tex=active_texture(mat,fi) if textured.get() else None
             for j in range(1,len(face)-1):
                 corners=(0,j,j+1)
@@ -1583,7 +1585,7 @@ def model_preview(parent, path=None, appearance_source=None):
         repeat=wrap_uv.get()
         transport=gpu_transport.get()
         direct=transport=='Direct (experimental)'
-        if direct and (show_grid.get() or show_axes.get()):
+        if direct and (direct_wire or show_grid.get() or show_axes.get()):
             # Static world-space guide geometry, uploaded with the model.
             fy=-1 if flip.get() else 1
             floor=min(fy*v[1] for v in vertices)
@@ -1600,6 +1602,16 @@ def model_preview(parent, path=None, appearance_source=None):
                         triangles.append((tuple(corners[i] for i in indices),None))
                         effects.append(('guide',tuple(rgb),100,(100,100,100,100)))
                         face_ids.append(-1)
+            if direct_wire:
+                seen=set()
+                for fi,(face,(_,mat)) in enumerate(zip(faces,face_uv)):
+                    if isolated and selected!='Original materials' and mat!=selected:continue
+                    for a,b in zip(face,face[1:]+face[:1]):
+                        edge=tuple(sorted((a,b)))
+                        if a==b or edge in seen:continue
+                        seen.add(edge)
+                        p,q=vertices[a],vertices[b]
+                        guide_segment((p[0],p[1]*fy,p[2]),(q[0],q[1]*fy,q[2]),(185,205,220,255),.002)
             if show_grid.get():
                 for i in range(-10,11):
                     q=i/10
@@ -1893,10 +1905,10 @@ def model_preview(parent, path=None, appearance_source=None):
         active_backend='Python'
         raster_start=time.perf_counter()
         config=fps_config()
-        direct_requested=backend.get()=='Vulkan GPU' and gpu_transport.get()=='Direct (experimental)' and not wire.get() and not gpu_failed
+        direct_requested=backend.get()=='Vulkan GPU' and gpu_transport.get()=='Direct (experimental)' and not gpu_failed
         if not direct_requested and gpu_state.get('session') is not None and getattr(gpu_state['session'],'direct',False):
             executor.submit(close_gpu).result()
-        if wire.get():
+        if wire.get() and not direct_requested:
             rendered=None;pixel_faces=[]
             canvas.delete('all')
         yaw,pitch,zoom,px,py=state
@@ -1932,7 +1944,7 @@ def model_preview(parent, path=None, appearance_source=None):
                         segment(a,b,color,2)
                         label(project(*b)[:2],("+" if sign>0 else "-")+"XYZ"[axis],color)
 
-        if not wire.get():
+        if not wire.get() or direct_requested:
             from PIL import ImageDraw
             image=None if direct_requested else Image.new("RGBA",(w,h),"#20252b")
             if image is not None:
@@ -1943,6 +1955,10 @@ def model_preview(parent, path=None, appearance_source=None):
             using_gpu=native is not None
             if native is None and backend.get()=='Vulkan GPU' and force_gpu.get():
                 active_backend='Vulkan unavailable';canvas.delete('all');return
+            if native is None and direct_requested and wire.get():
+                gpu_failed=True
+                canvas.after_idle(draw)
+                return
             if native is None and image is None:
                 image=Image.new('RGBA',(w,h),'#20252b')
             if native is None and not native_failed:native=native_frame(image,points,w,h)
