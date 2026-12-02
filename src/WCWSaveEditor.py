@@ -1513,6 +1513,10 @@ def model_preview(parent, path=None, appearance_source=None):
     import tempfile
     gpu_filter=tk.StringVar(value='Nearest')
     gpu_transport=tk.StringVar(value='DLL preferred')
+    gpu_vsync=tk.BooleanVar(value=True)
+    fps_limit=tk.StringVar(value='Unlimited')
+    last_draw_start=[0.0]
+    cap_job=[None]
     gpu_dll_error=''
     gpu_state={}
     gpu_failed=False
@@ -1626,7 +1630,8 @@ def model_preview(parent, path=None, appearance_source=None):
                         guide_segment(a,b,color,.004)
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
-        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
+        vsync=gpu_vsync.get()
+        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,tuple((vs,effect) for (vs,tex),effect in zip(triangles,effects)))
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(list(vertices)+ [v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1655,7 +1660,7 @@ def model_preview(parent, path=None, appearance_source=None):
                     session=None
                     gpu_dll_error=''
                     if transport!='EXE only' and gpu_dll is not None:
-                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd)
+                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd,vsync=vsync)
                         except Exception as exc:gpu_dll_error=str(exc)
                     if session is None:
                         if transport in ('DLL only','Direct (experimental)'):raise RuntimeError(gpu_dll_error or 'Vulkan DLL missing')
@@ -1835,7 +1840,7 @@ def model_preview(parent, path=None, appearance_source=None):
         if pending is not None:
             messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
         import subprocess
-        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}',f'Vulkan transport: {gpu_transport.get()}',f'Vulkan DLL: {gpu_dll}',f'DLL startup error: {gpu_dll_error or "None"}']
+        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}',f'Vulkan transport: {gpu_transport.get()}',f'VSync requested: {gpu_vsync.get()}',f'FPS cap: {fps_limit.get()}',f'Vulkan DLL: {gpu_dll}',f'DLL startup error: {gpu_dll_error or "None"}']
         if gpu_profile_samples:
             report.append(f'Vulkan profile (last {len(gpu_profile_samples)} frames; milliseconds):')
             for key in sorted(gpu_profile):
@@ -1895,6 +1900,19 @@ def model_preview(parent, path=None, appearance_source=None):
         if pending is not None:
             redraw_pending=True
             return
+        now=time.perf_counter()
+        cap=fps_limit.get()
+        delay=0 if cap=='Unlimited' else 1/int(cap)-(now-last_draw_start[0])
+        if delay>0:
+            if cap_job[0] is None:
+                def capped_draw():
+                    cap_job[0]=None
+                    draw()
+                cap_job[0]=canvas.after(max(1,math.ceil(delay*1000)),capped_draw)
+            return
+        if cap_job[0] is not None:
+            canvas.after_cancel(cap_job[0]);cap_job[0]=None
+        last_draw_start[0]=now
         timings.update(raster=0.,present=0.)
         started=time.perf_counter()
         config=fps_config()
@@ -2446,6 +2464,9 @@ def model_preview(parent, path=None, appearance_source=None):
     tk.Button(controls,text='Test Vulkan',command=vulkan_diagnostics).pack(side='left')
     tk.Button(controls,text='Retry Vulkan',command=retry_vulkan).pack(side='left')
     tk.OptionMenu(controls,gpu_transport,'DLL preferred','DLL only','EXE only','Direct (experimental)',command=lambda _:retry_vulkan()).pack(side='left')
+    scaled_checkbox(controls,text='VSync',variable=gpu_vsync,command=lambda:retry_vulkan()).pack(side='left')
+    tk.Label(controls,text='FPS cap').pack(side='left')
+    tk.OptionMenu(controls,fps_limit,'Unlimited','30','60','75','90','120','144','165','240','360',command=draw).pack(side='left')
     scaled_checkbox(controls,text='Force Vulkan',variable=force_gpu,command=draw).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
