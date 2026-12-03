@@ -90,25 +90,33 @@ jobs:
           $p = Start-Process -FilePath (Resolve-Path 'dist/WCWBackstageAssaultSaveEditor.exe') -ArgumentList '--self-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Executable self-test timed out' }
           if ($p.ExitCode -ne 0) { throw "Executable self-test failed: $($p.ExitCode)" }
-      - name: Package distributions
+      - name: Stage standalone distribution
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force packages | Out-Null
-          Compress-Archive -Path dist/WCWBackstageAssaultSaveEditor.exe,README.md -DestinationPath packages/WCW-Save-Editor-Windows-x64.zip
-          Compress-Archive -Path dist-unpacked/WCWBackstageAssaultSaveEditor/* -DestinationPath packages/WCW-Save-Editor-Unpacked-x64.zip
-          Compress-Archive -Path src,resources,tests,native,Launch_WCWSaveEditor.bat,README.md,DEVELOPMENT_HISTORY.md -DestinationPath packages/WCW-Save-Editor-Source.zip
+          New-Item -ItemType Directory -Force packages/standalone | Out-Null
+          Copy-Item dist/WCWBackstageAssaultSaveEditor.exe,README.md packages/standalone/
       - uses: actions/upload-artifact@v4
         with:
           name: WCW-Save-Editor-Windows-x64
-          path: packages/WCW-Save-Editor-Windows-x64.zip
+          path: packages/standalone/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: WCW-Save-Editor-Source
-          path: packages/WCW-Save-Editor-Source.zip
+          path: |
+            src/
+            resources/
+            tests/
+            native/
+            Launch_WCWSaveEditor.bat
+            README.md
+            DEVELOPMENT_HISTORY.md
+            .github/workflows/
           if-no-files-found: error
+          include-hidden-files: true
       - uses: actions/upload-artifact@v4
         with:
           name: WCW-Save-Editor-Unpacked-x64
-          path: packages/WCW-Save-Editor-Unpacked-x64.zip
+          path: dist-unpacked/WCWBackstageAssaultSaveEditor/
           if-no-files-found: error
+          include-hidden-files: true
