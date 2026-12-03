@@ -640,7 +640,7 @@ def configure_editor_window(window):
     available_w,available_h=max(1,sw-round(32*scale)),max(1,sh-round(96*scale))
     window.geometry(f'{min(round(1280*scale),available_w)}x{min(round(720*scale),available_h)}')
     window.minsize(min(round(480*scale),available_w),min(round(420*scale),available_h))
-    window.resizable(True,True)
+    window.resizable(False,False)
 
 def install_window_modes(window,canvas):
     previous={'geometry':None,'state':'normal','layout':None}
@@ -669,7 +669,7 @@ def install_window_modes(window,canvas):
             else:window.state('normal')
     def toggle(event=None):
         if previous['layout'] is not None:
-            set_mode('Maximised' if previous['state']=='zoomed' else 'Windowed')
+            set_mode('Windowed')
         else:set_mode('Fullscreen')
         return 'break'
     def escape(event=None):
@@ -678,7 +678,7 @@ def install_window_modes(window,canvas):
     canvas.bind('<Double-Button-1>',toggle,add='+')
     window.bind('<Escape>',escape,add='+')
     menu=tk.Menu(window,tearoff=False)
-    for label,mode in [('Windowed','Windowed'),('Maximised','Maximised'),('Fullscreen renderer','Fullscreen')]:
+    for label,mode in [('Windowed','Windowed'),('Fullscreen renderer','Fullscreen')]:
         menu.add_command(label=label,command=lambda m=mode:set_mode(m))
     return menu
 
@@ -2481,21 +2481,41 @@ def model_preview(parent, path=None, appearance_source=None):
     scaled_checkbox(controls,text="Flip Y",variable=flip,command=draw).pack(side="left")
     tk.Button(controls,text="Reset camera",command=reset).pack(side="left")
     tk.Button(controls,text="Export PNG",command=export_png).pack(side="left")
-    tk.OptionMenu(controls,quality,'Performance','Balanced','High','Native',command=draw).pack(side='left')
-    tk.OptionMenu(controls,backend,'Automatic','Vulkan GPU','Native CPU','Python',command=draw).pack(side='left')
-    tk.Label(controls,text='GPU filter').pack(side='left')
-    tk.OptionMenu(controls,gpu_filter,'Nearest','Bilinear',command=draw).pack(side='left')
-    tk.OptionMenu(controls,workers,'Auto','1','2','4','8',command=draw).pack(side='left')
-    tk.OptionMenu(controls,simd,*simd_modes,command=draw).pack(side='left')
-    tk.Button(controls,text='FPS statistics',command=show_fps_stats).pack(side='left')
-    tk.Button(controls,textvariable=benchmark_label,command=start_benchmark).pack(side='left')
-    tk.Button(controls,text='Test Vulkan',command=vulkan_diagnostics).pack(side='left')
-    tk.Button(controls,text='Retry Vulkan',command=retry_vulkan).pack(side='left')
-    tk.OptionMenu(controls,gpu_transport,'DLL preferred','DLL only','EXE only','Direct (experimental)',command=lambda _:retry_vulkan()).pack(side='left')
-    scaled_checkbox(controls,text='VSync',variable=gpu_vsync,command=lambda:retry_vulkan()).pack(side='left')
-    tk.Label(controls,text='FPS cap').pack(side='left')
-    tk.OptionMenu(controls,fps_limit,'Unlimited','30','60','75','90','120','144','165','240','360',command=draw).pack(side='left')
-    scaled_checkbox(controls,text='Force Vulkan',variable=force_gpu,command=draw).pack(side='left')
+    graphics_dialog=[None]
+    def graphics_options():
+        if graphics_dialog[0] is not None and graphics_dialog[0].winfo_exists():
+            graphics_dialog[0].lift();return
+        panel=tk.Toplevel(win);graphics_dialog[0]=panel
+        panel.title('Graphics Options');panel.transient(win);panel.resizable(False,False)
+        panel.columnconfigure(1,weight=1)
+        tk.Label(panel,text="Rendering quality",anchor='w').grid(row=0,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,quality,'Performance','Balanced','High','Native',command=draw).grid(row=0,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Renderer",anchor='w').grid(row=1,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,backend,'Automatic','Vulkan GPU','Native CPU','Python',command=draw).grid(row=1,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="GPU filtering",anchor='w').grid(row=2,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,gpu_filter,'Nearest','Bilinear',command=draw).grid(row=2,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="CPU workers",anchor='w').grid(row=3,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,workers,'Auto','1','2','4','8',command=draw).grid(row=3,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="CPU SIMD",anchor='w').grid(row=4,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,simd,*simd_modes,command=draw).grid(row=4,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="FPS statistics",anchor='w').grid(row=5,column=0,sticky='w',padx=8,pady=3)
+        tk.Button(panel,text='FPS statistics',command=show_fps_stats).grid(row=5,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Benchmark",anchor='w').grid(row=6,column=0,sticky='w',padx=8,pady=3)
+        tk.Button(panel,textvariable=benchmark_label,command=start_benchmark).grid(row=6,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Test Vulkan",anchor='w').grid(row=7,column=0,sticky='w',padx=8,pady=3)
+        tk.Button(panel,text='Test Vulkan',command=vulkan_diagnostics).grid(row=7,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Retry Vulkan",anchor='w').grid(row=8,column=0,sticky='w',padx=8,pady=3)
+        tk.Button(panel,text='Retry Vulkan',command=retry_vulkan).grid(row=8,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Vulkan transport",anchor='w').grid(row=9,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,gpu_transport,'DLL preferred','DLL only','EXE only','Direct (experimental)',command=lambda _:retry_vulkan()).grid(row=9,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Vertical synchronisation",anchor='w').grid(row=10,column=0,sticky='w',padx=8,pady=3)
+        scaled_checkbox(panel,text='VSync',variable=gpu_vsync,command=lambda:retry_vulkan()).grid(row=10,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="FPS limit",anchor='w').grid(row=11,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,fps_limit,'Unlimited','30','60','75','90','120','144','165','240','360',command=draw).grid(row=11,column=1,sticky='ew',padx=8,pady=3)
+        tk.Label(panel,text="Force Vulkan",anchor='w').grid(row=12,column=0,sticky='w',padx=8,pady=3)
+        scaled_checkbox(panel,text='Force Vulkan',variable=force_gpu,command=draw).grid(row=12,column=1,sticky='ew',padx=8,pady=3)
+        tk.Button(panel,text='Close',command=panel.destroy).grid(row=13,column=0,columnspan=2,pady=8)
+    tk.Button(controls,text='Graphics Options',command=graphics_options).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
         if resize_job[0] is not None:canvas.after_cancel(resize_job[0])
