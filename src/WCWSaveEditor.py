@@ -587,7 +587,7 @@ def fit_main_window(sw,sh,dpi_scale):
     factor=min(dpi_scale,max(1,sw-32*dpi_scale)/1280,max(1,sh-96*dpi_scale)/720)
     return max(.25,factor)
 
-def managed_window(parent):
+def managed_window(parent, hide_root=False):
     """One foreground tool; preserve nested parent state and modal grabs."""
     parent=parent.winfo_toplevel()
     root=parent._root()
@@ -597,7 +597,7 @@ def managed_window(parent):
     win=tk.Toplevel(parent)
     parent._wcw_active_child=win
     old_grab=parent.grab_current()
-    hidden=parent is not root
+    hidden=hide_root or parent is not root
     def hide_parent():
         if win.winfo_exists() and hidden and parent.winfo_exists():
             parent.withdraw()
@@ -1392,7 +1392,7 @@ def model_preview(parent, path=None, appearance_source=None):
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
-    win=managed_window(parent);win.title("CAW — read-only model preview");configure_editor_window(win)
+    win=managed_window(parent,hide_root=True);win.title("CAW — read-only model preview");configure_editor_window(win)
     tk.Label(win,text=f"{len(vertices)} vertices | {len(faces)} polygons | Local OBJ; not linked to CAW slot").pack()
     tk.Label(win,text="Drag: rotate | Right drag: pan | Wheel: zoom | Textured / solid / wireframe").pack()
     controls=tk.Frame(win);controls.pack()
