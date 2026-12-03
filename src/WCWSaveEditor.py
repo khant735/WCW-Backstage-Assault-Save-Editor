@@ -1516,6 +1516,9 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_transport=tk.StringVar(value='DLL preferred')
     gpu_vsync=tk.BooleanVar(value=True)
     fps_limit=tk.StringVar(value='Unlimited')
+    continuous_render=tk.BooleanVar(value=False)
+    continuous_job=[None]
+    last_completion=[None]
     last_draw_start=[0.0]
     cap_job=[None]
     gpu_dll_error=''
@@ -1786,6 +1789,10 @@ def model_preview(parent, path=None, appearance_source=None):
     def record_fps(elapsed,config):
         key=(active_backend,)+config
         n,total,lo,hi=fps_stats.get(key,(0,0.,float('inf'),0.))
+        now=time.perf_counter()
+        if continuous_render.get() and benchmark is None and last_completion[0] is not None and last_completion[0][0]==key:
+            elapsed=max(now-last_completion[0][1],1e-9)
+        last_completion[0]=(key,now) if continuous_render.get() and benchmark is None else None
         fps=1/max(elapsed,1e-9)
         n+=1;total+=elapsed;lo=min(lo,fps);hi=max(hi,fps)
         fps_stats[key]=(n,total,lo,hi)
@@ -1908,6 +1915,10 @@ def model_preview(parent, path=None, appearance_source=None):
         nonlocal renderer_closed,poll_id
         if event.widget is not canvas:return
         renderer_closed=True
+        if continuous_job[0] is not None:
+            try:canvas.after_cancel(continuous_job[0])
+            except tk.TclError:pass
+            continuous_job[0]=None
         if poll_id is not None:
             try:canvas.after_cancel(poll_id)
             except tk.TclError:pass
@@ -1915,6 +1926,19 @@ def model_preview(parent, path=None, appearance_source=None):
         executor.submit(close_gpu)
         executor.shutdown(wait=False)
     canvas.bind('<Destroy>',close_renderer,add='+')
+    def continuous_tick():
+        continuous_job[0]=None
+        if renderer_closed or not continuous_render.get():return
+        if benchmark is None and win.winfo_viewable() and canvas.winfo_viewable() and pending is None:
+            draw()
+        elif benchmark is not None or not win.winfo_viewable() or not canvas.winfo_viewable():
+            last_completion[0]=None
+        if not renderer_closed:continuous_job[0]=canvas.after(2,continuous_tick)
+    def toggle_continuous():
+        last_completion[0]=None
+        if continuous_job[0] is not None:
+            canvas.after_cancel(continuous_job[0]);continuous_job[0]=None
+        if continuous_render.get():continuous_tick()
     def draw(*args):
         nonlocal redraw_pending
         if renderer_closed:return
@@ -2514,7 +2538,8 @@ def model_preview(parent, path=None, appearance_source=None):
         tk.OptionMenu(panel,fps_limit,'Unlimited','30','60','75','90','120','144','165','240','360',command=draw).grid(row=11,column=1,sticky='ew',padx=8,pady=3)
         tk.Label(panel,text="Force Vulkan",anchor='w').grid(row=12,column=0,sticky='w',padx=8,pady=3)
         scaled_checkbox(panel,text='Force Vulkan',variable=force_gpu,command=draw).grid(row=12,column=1,sticky='ew',padx=8,pady=3)
-        tk.Button(panel,text='Close',command=panel.destroy).grid(row=13,column=0,columnspan=2,pady=8)
+        scaled_checkbox(panel,text='Continuous rendering',variable=continuous_render,command=toggle_continuous).grid(row=13,column=0,columnspan=2,sticky='w',padx=8,pady=3)
+        tk.Button(panel,text='Close',command=panel.destroy).grid(row=14,column=0,columnspan=2,pady=8)
     tk.Button(controls,text='Graphics Options',command=graphics_options).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
