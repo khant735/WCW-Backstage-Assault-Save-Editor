@@ -5,9 +5,10 @@ import math
 import struct
 from PIL import Image
 
-def export_mesh(triangles, mesh_path, atlas_path, repeat=False):
+def export_mesh(triangles, mesh_path, atlas_path, repeat=False, lines=False):
     # Each triangle is (three (x,y,z,u,v) vertices, PIL RGBA texture or None).
     triangles=list(triangles)
+    corners=2 if lines else 3
     if not 0<len(triangles)<=1000000:
         raise ValueError('Unsupported triangle count')
     # Choose the smallest supported square atlas that fits all padded textures.
@@ -52,11 +53,11 @@ def export_mesh(triangles, mesh_path, atlas_path, repeat=False):
         return result
     textures={id(t):t for _,t in triangles}
     for k in ordered:slot(textures[k])
-    payload=bytearray(struct.pack('<4sI',b'WCM2',len(triangles)))
+    payload=bytearray(struct.pack('<4sI',b'WCL2' if lines else b'WCM2',len(triangles)))
     for vertices,texture in triangles:
-        if len(vertices)!=3:raise ValueError('Expected triangle')
+        if len(vertices)!=corners:raise ValueError('Unexpected primitive corner count')
         ax,ay,w,h=slot(texture)
-        payload.extend(struct.pack('<I',3))
+        payload.extend(struct.pack('<I',corners))
         for vertex in vertices:
             px,py,pz,u,v=vertex[:5]
             rgba=tuple(vertex[5:]) if len(vertex)==9 else (128,128,128,255)
@@ -69,3 +70,8 @@ def export_mesh(triangles, mesh_path, atlas_path, repeat=False):
             payload.extend(struct.pack('<5f4B2H4fI',px,py,pz,u,1-v,*rgba,0,0,ax/side,ay/side,w/side,h/side,2 if repeat else 1))
     with open(mesh_path,'wb') as f:f.write(payload)
     with open(atlas_path,'wb') as f:f.write(atlas.tobytes())
+
+
+def export_lines(segments, mesh_path, atlas_path):
+    """Export pairs of XYZ/UV vertices and their solid colour textures."""
+    export_mesh(segments, mesh_path, atlas_path, lines=True)
