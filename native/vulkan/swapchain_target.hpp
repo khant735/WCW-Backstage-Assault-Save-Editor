@@ -6,11 +6,13 @@
 class SwapchainTarget {
  VkDevice dev;
  VkSwapchainKHR chain{};
- VkSemaphore acquired{},finished{};
+ VkSemaphore acquired{};
+ std::vector<VkSemaphore> finished;
+ VkFence frameFence{};
  std::vector<VkImage> images;
  VkExtent2D extent{};
  static void check(VkResult r){if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)throw std::runtime_error("Swapchain error "+std::to_string(int(r)));}
- void clear(){if(finished)vkDestroySemaphore(dev,finished,nullptr);if(acquired)vkDestroySemaphore(dev,acquired,nullptr);if(chain)vkDestroySwapchainKHR(dev,chain,nullptr);}
+ void clear(){if(frameFence)vkDestroyFence(dev,frameFence,nullptr);for(auto semaphore:finished)if(semaphore)vkDestroySemaphore(dev,semaphore,nullptr);if(acquired)vkDestroySemaphore(dev,acquired,nullptr);if(chain)vkDestroySwapchainKHR(dev,chain,nullptr);}
 public:
  SwapchainTarget(VkPhysicalDevice gpu,VkDevice device,VkSurfaceKHR surface,uint32_t w,uint32_t h,bool vsync=true):dev(device){
  try{
@@ -29,13 +31,14 @@ public:
  if(!vsync){uint32_t count=0;check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&count,nullptr));std::vector<VkPresentModeKHR> modes(count);check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&count,modes.data()));for(auto mode:{VK_PRESENT_MODE_IMMEDIATE_KHR,VK_PRESENT_MODE_MAILBOX_KHR})if(std::find(modes.begin(),modes.end(),mode)!=modes.end()){ci.presentMode=mode;break;}}
  for(auto a:{VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})if(caps.supportedCompositeAlpha&a){ci.compositeAlpha=a;break;}
  check(vkCreateSwapchainKHR(dev,&ci,nullptr,&chain));check(vkGetSwapchainImagesKHR(dev,chain,&n,nullptr));images.resize(n);check(vkGetSwapchainImagesKHR(dev,chain,&n,images.data()));
- VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};check(vkCreateSemaphore(dev,&si,nullptr,&acquired));check(vkCreateSemaphore(dev,&si,nullptr,&finished));
+ VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};check(vkCreateSemaphore(dev,&si,nullptr,&acquired));finished.resize(images.size());for(auto& semaphore:finished)check(vkCreateSemaphore(dev,&si,nullptr,&semaphore));
+ VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};fi.flags=VK_FENCE_CREATE_SIGNALED_BIT;check(vkCreateFence(dev,&fi,nullptr,&frameFence));
  }catch(...){clear();throw;}
  }
  ~SwapchainTarget(){vkDeviceWaitIdle(dev);clear();}
  SwapchainTarget(const SwapchainTarget&)=delete;
  SwapchainTarget& operator=(const SwapchainTarget&)=delete;
- uint32_t acquire(){uint32_t index=0;check(vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired,VK_NULL_HANDLE,&index));return index;}
+ uint32_t acquire(){check(vkWaitForFences(dev,1,&frameFence,VK_TRUE,UINT64_MAX));uint32_t index=0;check(vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired,VK_NULL_HANDLE,&index));return index;}
  void record(VkCommandBuffer cmd,uint32_t index,VkImage source,uint32_t w,uint32_t h){
  VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=images.at(index);b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
  vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);
@@ -45,7 +48,7 @@ public:
  vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&b);
  }
  void present(VkQueue queue,VkCommandBuffer cmd,uint32_t index){
- VkPipelineStageFlags stage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.waitSemaphoreCount=1;sub.pWaitSemaphores=&acquired;sub.pWaitDstStageMask=&stage;sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;sub.signalSemaphoreCount=1;sub.pSignalSemaphores=&finished;check(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));
- VkPresentInfoKHR p{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};p.waitSemaphoreCount=1;p.pWaitSemaphores=&finished;p.swapchainCount=1;p.pSwapchains=&chain;p.pImageIndices=&index;auto result=vkQueuePresentKHR(queue,&p);check(vkQueueWaitIdle(queue));check(result);
+ VkPipelineStageFlags stage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.waitSemaphoreCount=1;sub.pWaitSemaphores=&acquired;sub.pWaitDstStageMask=&stage;sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;sub.signalSemaphoreCount=1;sub.pSignalSemaphores=&finished.at(index);check(vkResetFences(dev,1,&frameFence));check(vkQueueSubmit(queue,1,&sub,frameFence));
+ VkPresentInfoKHR p{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};p.waitSemaphoreCount=1;p.pWaitSemaphores=&finished.at(index);p.swapchainCount=1;p.pSwapchains=&chain;p.pImageIndices=&index;check(vkQueuePresentKHR(queue,&p));
  }
 };
