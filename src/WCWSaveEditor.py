@@ -1509,7 +1509,7 @@ def model_preview(parent, path=None, appearance_source=None):
         return entry
     from vulkan_session import VulkanSession
     from vulkan_dll import VulkanDLLSession
-    from vulkan_mesh import export_mesh
+    from vulkan_mesh import export_mesh, export_lines
     from vulkan_camera import camera_matrix
     import tempfile
     gpu_filter=tk.StringVar(value='Nearest')
@@ -1563,11 +1563,11 @@ def model_preview(parent, path=None, appearance_source=None):
                    tuple((k,id(v)) for k,v in polygon_pages.items()))
         cached=gpu_geometry_cache.get('entry')
         if cached is not None and cached[0]==signature:
-            _,triangles,face_ids,effects,geometry_key,camera_vertices=cached
+            _,triangles,face_ids,effects,geometry_key,camera_vertices,segments=cached
         else:
             direct_wire=wire.get() and gpu_transport.get()=='Direct (experimental)'
             material_variants={}
-            triangles=[];face_ids=[];effects=[]
+            triangles=[];face_ids=[];effects=[];segments=[]
             selected=palette.get();isolated=isolate.get()
             def transform_uv(u,v,rotation,mu,mv):
                 sv=1-v
@@ -1609,18 +1609,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 fy=-1 if flip.get() else 1
                 floor=min(fy*v[1] for v in vertices)
                 def guide_segment(a,b,rgb,width):
-                    a=tuple(a);b=tuple(b)
-                    axis=max(range(3),key=lambda k:abs(b[k]-a[k]))
-                    for offset_axis in range(3):
-                        if offset_axis==axis:continue
-                        corners=[]
-                        for p,sign in ((a,-1),(a,1),(b,1),(b,-1)):
-                            q=list(p);q[offset_axis]+=sign*width/2;q[1]*=fy
-                            corners.append(tuple(q)+(.5,.5))
-                        for indices in ((0,1,2),(0,2,3)):
-                            triangles.append((tuple(corners[i] for i in indices),None))
-                            effects.append(('guide',tuple(rgb),100,(100,100,100,100)))
-                            face_ids.append(-1)
+                    segments.append((tuple((p[0],p[1]*fy,p[2],.5,.5) for p in (a,b)),tuple(rgb)))
                 if direct_wire:
                     seen=set()
                     for fi,(face,(_,mat)) in enumerate(zip(faces,face_uv)):
@@ -1644,8 +1633,8 @@ def model_preview(parent, path=None, appearance_source=None):
                             b=list(a);b[axis]+=sign*.65
                             guide_segment(a,b,color,.004)
             geometry_key=object()
-            camera_vertices=list(vertices)+[v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices
-            gpu_geometry_cache['entry']=(signature,triangles,face_ids,effects,geometry_key,camera_vertices)
+            camera_vertices=list(vertices)+[v[:3] for vs,_ in segments for v in vs] if direct else vertices
+            gpu_geometry_cache['entry']=(signature,triangles,face_ids,effects,geometry_key,camera_vertices,segments)
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
         vsync=gpu_vsync.get()
@@ -1674,12 +1663,26 @@ def model_preview(parent, path=None, appearance_source=None):
                                 lut=[min(255,round(min(255,round(n*rgba[k]/255*brightness/100))*light[k]*light[3]/10000)) for k in range(3) for n in range(256)]+list(range(256))
                                 converted[effect]=base.point(lut)
                         prepared.append((vs,converted[effect]))
-                    export_mesh(prepared,mesh,atlas,repeat=repeat)
+                    line_mesh=Path(folder.name)/'lines.wcl';line_atlas=Path(folder.name)/'lines.rgba'
+                    if segments:
+                        colors={rgb:Image.new('RGBA',(1,1),rgb) for rgb in set(rgb for _,rgb in segments)}
+                        export_lines([(vs,colors[rgb]) for vs,rgb in segments],line_mesh,line_atlas)
+                    if prepared:
+                        export_mesh(prepared,mesh,atlas,repeat=repeat)
+                    elif segments:
+                        mesh,atlas=line_mesh,line_atlas
+                    else:
+                        raise RuntimeError('No visible geometry')
                     session=None
                     gpu_dll_error=''
                     if transport!='EXE only' and gpu_dll is not None:
                         try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd,vsync=vsync)
                         except Exception as exc:gpu_dll_error=str(exc)
+                    if session is not None and segments and prepared:
+                        try:session.attach_lines(line_mesh,line_atlas)
+                        except BaseException:
+                            session.close()
+                            raise
                     if session is None:
                         if transport in ('DLL only','Direct (experimental)'):raise RuntimeError(gpu_dll_error or 'Vulkan DLL missing')
                         if gpu_exe is None:raise RuntimeError(gpu_dll_error or 'Vulkan EXE missing')
