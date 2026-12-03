@@ -12,6 +12,7 @@ class VulkanDLLSession:
         self.size = (int(width), int(height))
         self.last_timing = {}
         dll = Path(executable).resolve()
+        self.shaders = dll.parent/'shaders'
         self.directory = os.add_dll_directory(str(dll.parent)) if hasattr(os,'add_dll_directory') else None
         try:
             self.lib = C.CDLL(str(dll))
@@ -39,6 +40,16 @@ class VulkanDLLSession:
         except BaseException:
             self.close()
             raise
+    def attach_lines(self, mesh, atlas):
+        if not self.direct or not self.handle:
+            raise RuntimeError('Native lines require an open direct session')
+        fn=getattr(self.lib,'wcw_vk_attach_lines',None)
+        if fn is None:
+            raise RuntimeError('Vulkan DLL does not support native line overlays')
+        fn.restype=C.c_int
+        fn.argtypes=[C.c_void_p,C.c_char_p,C.c_char_p,C.c_char_p]
+        if not fn(self.handle,os.fsencode(mesh),os.fsencode(atlas),os.fsencode(self.shaders)):
+            raise RuntimeError(self.error())
     def error(self):
         return (self.lib.wcw_vk_error() or b'Unknown Vulkan DLL error').decode('utf-8','replace')
     def render(self,matrix,picking=False):
