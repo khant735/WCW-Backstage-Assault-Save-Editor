@@ -71,6 +71,10 @@ struct Session {
  std::unique_ptr<wcw::OffscreenTarget> target;
  std::unique_ptr<wcw::MeshPipeline> pipeline;
  std::unique_ptr<wcw::MeshTextureBinding> binding;
+ std::unique_ptr<wcw::MeshBuffers> lines;
+ std::unique_ptr<Atlas> lineAtlas;
+ std::unique_ptr<wcw::MeshPipeline> linePipeline;
+ std::unique_ptr<wcw::MeshTextureBinding> lineBinding;
  std::unique_ptr<wcw::FrameReadback> read;
  std::unique_ptr<SwapchainTarget> swapchain;
  VkCommandBuffer cmd{};
@@ -103,10 +107,30 @@ struct Session {
  ~Session(){if(c.device)vkDeviceWaitIdle(c.device);}
  void begin(){Context::check(vkResetCommandBuffer(cmd,0));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));}
  void submit(){Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));}
+ void attachLines(const char* path,const char* atlasPath,const char* shaders){
+  if(!swapchain)throw std::runtime_error("Line overlay requires direct presentation");
+  bool isLine=false;auto m=wcw::loadCandidateMesh(path,&isLine);
+  if(!isLine)throw std::runtime_error("Expected WCL2 overlay");
+  std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
+  auto bytes=f.tellg();uint32_t side=0;
+  for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
+  VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);
+  if(!side||side>props.limits.maxImageDimension2D)throw std::runtime_error("Invalid line atlas");
+  f.seekg(0);std::vector<uint8_t> rgba(size_t(side)*side*4);
+  if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated line atlas");
+  auto a=std::make_unique<Atlas>(c,side);a->init();
+  auto mBuffer=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,2);
+  auto p=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders,VK_PRIMITIVE_TOPOLOGY_LINE_LIST);
+  auto b=std::make_unique<wcw::MeshTextureBinding>(c.device,p->descriptors,a->view,VK_FILTER_NEAREST);
+  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+  Context::check(vkDeviceWaitIdle(c.device));begin();a->upload(cmd,staging.get());submit();
+  lineBinding.reset();linePipeline.reset();lineAtlas.reset();lines.reset();
+  lineAtlas=std::move(a);lines=std::move(mBuffer);linePipeline=std::move(p);lineBinding=std::move(b);
+ }
  void present(const float* matrix){
   if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
-  auto index=swapchain->acquire();begin();target->begin(cmd,false,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
+  auto index=swapchain->acquire();begin();target->begin(cmd,false,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);if(lines)linePipeline->draw(cmd,*lines,lineBinding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
  }
  void render(const float* matrix,bool pick,uint8_t* out,size_t size){
   if(!read)throw std::runtime_error("Readback unavailable in presentation session");
@@ -137,4 +161,8 @@ WCW_API int wcw_vk_present(void* handle,const float* matrix){
 
 WCW_API void* wcw_vk_create_direct_mode(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window,int vsync){
  try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
+}
+
+WCW_API int wcw_vk_attach_lines(void* handle,const char* mesh,const char* atlas,const char* shaders){
+ try{last_error.clear();if(!handle||!mesh||!atlas||!shaders)throw std::runtime_error("Missing line overlay arguments");static_cast<Session*>(handle)->attachLines(mesh,atlas,shaders);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
 }
