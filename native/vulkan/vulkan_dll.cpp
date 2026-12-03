@@ -78,7 +78,9 @@ struct Session {
  uint32_t w,h;
  Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true):w(width),h(height){
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
-  auto m=wcw::loadCandidateMesh(meshPath);
+  bool lineList=false;
+  auto m=wcw::loadCandidateMesh(meshPath,&lineList);
+  if(lineList&&!window)throw std::runtime_error("Line geometry requires direct presentation");
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
   auto bytes=f.tellg();uint32_t side=0;
   for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
@@ -88,9 +90,9 @@ struct Session {
   f.close();c.init(window);VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);gpu=props.deviceName;
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
-  mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m);
+  mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3);
   target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
-  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders);
+  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders,lineList?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
   binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
   if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync);
   else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
