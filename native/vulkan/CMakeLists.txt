@@ -56,3 +56,16 @@ target_compile_features(WCWVulkanRenderer PRIVATE cxx_std_17)
 target_link_libraries(WCWVulkanRenderer PRIVATE Vulkan::Vulkan)
 add_dependencies(WCWVulkanRenderer WCWShaders)
 install(TARGETS WCWVulkanRenderer RUNTIME DESTINATION . LIBRARY DESTINATION .)
+
+# Pin upstream meshoptimizer; static linkage avoids an extra runtime DLL.
+include(FetchContent)
+set(MESHOPT_BUILD_DEMO OFF CACHE BOOL "" FORCE)
+set(MESHOPT_BUILD_GLTFPACK OFF CACHE BOOL "" FORCE)
+set(MESHOPT_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(meshoptimizer
+ GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git
+ GIT_TAG v0.22
+ GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(meshoptimizer)
+target_link_libraries(WCWVulkanRenderer PRIVATE meshoptimizer)
+target_link_libraries(WCWMeshTest PRIVATE meshoptimizer)
