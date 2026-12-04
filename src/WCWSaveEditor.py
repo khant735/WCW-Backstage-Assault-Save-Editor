@@ -2682,15 +2682,28 @@ def model_preview(parent, path=None, appearance_source=None):
     scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Compass",variable=show_compass,command=toggle_compass).pack(side="left")
     scaled_checkbox(guide_controls,text="XYZ radar",variable=show_radar,command=draw).pack(side="left")
+    drag_origin=[None]
     def start(event):
         canvas.focus_set()
-        last[:]=[event.x,event.y]
-    def drag(event,pan=False):
-        dx,dy=event.x-last[0],event.y-last[1];start(event)
+        drag_origin[0]=(event.x_root,event.y_root)
+    def move_camera_pointer(x,y,pan=False):
+        previous=drag_origin[0]
+        drag_origin[0]=(x,y)
+        if previous is None:return
+        dx,dy=x-previous[0],y-previous[1]
+        if not (dx or dy):return
         if pan:
-            state[3]=max(-4096,min(4096,state[3]+dx));state[4]=max(-4096,min(4096,state[4]+dy));sync_camera()
-        else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
+            state[3]=max(-4096,min(4096,state[3]+dx))
+            state[4]=max(-4096,min(4096,state[4]+dy))
+        else:
+            state[0]+=dx*.01
+            state[1]+=dy*.01
+        sync_camera()
         queue_camera_draw()
+    def drag(event,pan=False):
+        move_camera_pointer(event.x_root,event.y_root,pan)
+    def stop_drag(event=None):
+        drag_origin[0]=None
     def zoom(event):
         state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
     def reset():
@@ -2788,6 +2801,26 @@ def model_preview(parent, path=None, appearance_source=None):
                                 ("<ButtonPress-3>",start),("<B3-Motion>",lambda e:drag(e,True)),
                                 ("<MouseWheel>",zoom),("<Control-Button-1>",inspect_pixel)):
             widget.bind(sequence,lambda e,a=action:viewport_event(e,a))
+    for widget in (canvas,radar,compass,fps_overlay,*axis_labels):
+        widget.bind("<ButtonRelease-1>",stop_drag,add="+")
+        widget.bind("<ButtonRelease-3>",stop_drag,add="+")
+    # Direct Vulkan presentation can interfere with Tk motion delivery on Windows.
+    # Sample the actual pointer while a viewport button is held; use the same
+    # absolute origin as event callbacks so motion is never applied twice.
+    if sys.platform=='win32':
+        import ctypes
+        mouse_state=ctypes.windll.user32.GetAsyncKeyState
+        def poll_viewport_drag():
+            if renderer_closed or not canvas.winfo_exists():return
+            left=bool(mouse_state(1)&0x8000)
+            right=bool(mouse_state(2)&0x8000)
+            if drag_origin[0] is not None:
+                if left or right:
+                    x,y=canvas.winfo_pointerxy()
+                    move_camera_pointer(x,y,right and not left)
+                else:stop_drag()
+            canvas.after(16,poll_viewport_drag)
+        canvas.after(16,poll_viewport_drag)
     canvas.after_idle(canvas.focus_set)
     if appearance_source is not None:
         live=tk.StringVar()
