@@ -1635,9 +1635,20 @@ def model_preview(parent, path=None, appearance_source=None):
                         a=(0.,floor,0.)
                         for sign in (-1,1):
                             b=list(a);b[axis]+=sign*.65
-                            guide_segment(a,b,color,.004)
+                            # Crossed ribbons avoid optional Vulkan wideLines support.
+                            # Four times the previous nominal world-space width.
+                            for perpendicular in range(3):
+                                if perpendicular==axis:continue
+                                corners=[]
+                                for point,offset in ((a,-.008),(a,.008),(b,.008),(b,-.008)):
+                                    p=list(point);p[perpendicular]+=offset
+                                    corners.append((*p,.5,.5))
+                                for ids in ((0,1,2),(0,2,3)):
+                                    triangles.append((tuple(corners[k] for k in ids),None))
+                                    face_ids.append(-1)
+                                    effects.append(('guide',color,100,(100,100,100,100)))
             geometry_key=object()
-            camera_vertices=list(vertices)+[v[:3] for vs,_ in segments for v in vs] if direct else vertices
+            camera_vertices=list(vertices)+[v[:3] for vs,_ in segments for v in vs]+[v[:3] for (vs,_),effect in zip(triangles,effects) if effect[0]=='guide' for v in vs] if direct else vertices
             gpu_geometry_cache['entry']=(signature,triangles,face_ids,effects,geometry_key,camera_vertices,segments)
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
@@ -1785,6 +1796,7 @@ def model_preview(parent, path=None, appearance_source=None):
     show_compass=tk.BooleanVar(value=True)
     compass=tk.Canvas(canvas,width=210,height=232,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
+    axis_labels=[tk.Label(canvas,text=sign+axis,fg=color,bg='#20252b',font=('TkDefaultFont',10,'bold'),padx=1,pady=0) for axis,color in zip('XYZ',('#ef5350','#66bb6a','#42a5f5')) for sign in ('-','+')]
     def update_compass(yaw,pitch,roll_degrees):
         if not show_compass.get():
             compass.place_forget()
@@ -2075,9 +2087,19 @@ def model_preview(parent, path=None, appearance_source=None):
                 for axis,color in enumerate(("#ef5350","#66bb6a","#42a5f5")):
                     for sign in (-1,1):
                         a=[0.,floor,0.]; b=a.copy(); b[axis]+=sign*.65
-                        segment(a,b,color,2)
+                        segment(a,b,color,8)
                         label(project(*b)[:2],("+" if sign>0 else "-")+"XYZ"[axis],color)
 
+        for widget in axis_labels:widget.place_forget()
+        if direct_requested and show_axes.get():
+            floor=min(-v[1] if flip_y else v[1] for v in vertices)
+            for axis in range(3):
+                for j,sign in enumerate((-1,1)):
+                    b=[0.,floor,0.];b[axis]+=sign*.65
+                    x,y,_=project(*b)
+                    x,y=x*dw/w,y*dh/h
+                    if 0<=x<dw and 0<=y<dh:
+                        axis_labels[axis*2+j].place(x=x,y=y,anchor='center')
         if not wire.get() or direct_requested:
             from PIL import ImageDraw
             image=None if direct_requested else Image.new("RGBA",(w,h),"#20252b")
