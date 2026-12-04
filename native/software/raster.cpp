@@ -194,26 +194,38 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
         p.vx=(c.y-a.y)*inv;p.vy=(a.x-c.x)*inv;
     }
     // Preserve original triangle order within each tile for depth ties and alpha blending.
-    std::vector<std::vector<int>> bins;
+    std::vector<size_t> offsets;
+    std::vector<int> references;
     bool indexed=false;
     try {
-        bins.resize(nx*ny);
-        size_t references=0;
+        const size_t tiles=size_t(nx)*ny;
+        offsets.assign(tiles+1,0);
         constexpr size_t max_references=8*1024*1024;
+        size_t total=0;
         indexed=true;
-        for(int i=0;i<count;++i) {
+        auto visit=[&](const Prepared& p,auto&& fn){
+            if(p.left>=p.right||p.top>=p.bottom)return;
+            for(int ty=p.top/tile;ty<=(p.bottom-1)/tile;++ty)
+                for(int tx=p.left/tile;tx<=(p.right-1)/tile;++tx)
+                    fn(size_t(ty)*nx+tx);
+        };
+        for(int i=0;i<count;++i){
             const auto& p=prepared[i];
             if(p.left>=p.right||p.top>=p.bottom)continue;
-            int tx0=p.left/tile,tx1=(p.right-1)/tile;
-            int ty0=p.top/tile,ty1=(p.bottom-1)/tile;
-            references+=size_t(tx1-tx0+1)*size_t(ty1-ty0+1);
-            if(references>max_references){indexed=false;break;}
-            for(int ty=ty0;ty<=ty1;++ty)
-                for(int tx=tx0;tx<=tx1;++tx)
-                    bins[ty*nx+tx].push_back(i);
+            size_t n=size_t((p.right-1)/tile-p.left/tile+1)*size_t((p.bottom-1)/tile-p.top/tile+1);
+            if(n>max_references-total){indexed=false;break;}
+            total+=n;
+            visit(p,[&](size_t id){++offsets[id+1];});
+        }
+        if(indexed){
+            for(size_t i=1;i<offsets.size();++i)offsets[i]+=offsets[i-1];
+            references.resize(total);
+            auto cursor=offsets;
+            for(int i=0;i<count;++i)
+                visit(prepared[i],[&](size_t id){references[cursor[id]++]=i;});
         }
     } catch(...) {indexed=false;}
-    if(!indexed)bins.clear();
+    if(!indexed){std::vector<size_t>().swap(offsets);std::vector<int>().swap(references);}
     std::atomic<int> next{0};
     auto run=[&] {
         for(;;) {
@@ -221,9 +233,10 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
             if(id>=nx*ny) break;
             int x0=(id%nx)*tile,y0=(id/nx)*tile;
             int x1=std::min(w,x0+tile),y1=std::min(h,y0+tile);
-            const int candidates=indexed?int(bins[id].size()):count;
+            const size_t first=indexed?offsets[id]:0;
+            const int candidates=indexed?int(offsets[id+1]-first):count;
             for(int candidate=0;candidate<candidates;++candidate) {
-                const int i=indexed?bins[id][candidate]:candidate;
+                const int i=indexed?references[first+candidate]:candidate;
                 const auto& q=tris[i];const auto& a=q.a;const auto& b=q.b;const auto& c=q.c;
                 const auto& p=prepared[i];
                 int left=std::max(x0,p.left),right=std::min(x1,p.right);
