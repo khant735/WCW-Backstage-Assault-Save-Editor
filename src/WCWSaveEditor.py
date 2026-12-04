@@ -1797,6 +1797,78 @@ def model_preview(parent, path=None, appearance_source=None):
     show_compass=tk.BooleanVar(value=True)
     compass=tk.Canvas(canvas,width=630,height=696,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
+    show_radar=tk.BooleanVar(value=True)
+    radar_size=tk.IntVar(value=420)
+    radar=tk.Canvas(canvas,bg='#20252b',highlightthickness=0)
+    radar_cache=[None]
+    def update_radar(yaw,pitch,roll_degrees,px,py,pz):
+        if not show_radar.get():
+            radar.place_forget()
+            radar_cache[0]=None
+            return
+        top=8+max(fps_overlay.winfo_height(),fps_overlay.winfo_reqheight())+12
+        available=min(canvas.winfo_height()-top-8,canvas.winfo_width()//2-16)
+        if available<100:
+            radar.place_forget()
+            radar_cache[0]=None
+            return
+        size=min(radar_size.get(),available)
+        key=(yaw,pitch,roll_degrees,px,py,pz,size,top)
+        if radar_cache[0]==key:return
+        radar_cache[0]=key
+        radar.configure(width=size,height=size)
+        radar.place(x=8,y=top,anchor='nw')
+        radar.delete('all')
+        cx,cy=size*.5,size*.44
+        radius=size*.34
+        font=('TkDefaultFont',-max(9,round(size*.047)),'bold')
+        c,s=math.cos(yaw),math.sin(yaw)
+        d,e=math.cos(pitch),math.sin(pitch)
+        cr,sr=math.cos(math.radians(roll_degrees)),math.sin(math.radians(roll_degrees))
+        def orient(x,y,z):
+            x,z=x*c+z*s,-x*s+z*c
+            y,z=y*d-z*e,y*e+z*d
+            return x*cr-y*sr,x*sr+y*cr,z
+        def point(x,y,z):
+            a,b,_=orient(x,y,z)
+            return cx+a*radius,cy-b*radius
+        radar.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,fill='#151b21',outline='#82909d')
+        for fraction in (.33,.66):
+            q=radius*fraction
+            radar.create_oval(cx-q,cy-q,cx+q,cy+q,outline='#46535f')
+        for plane in ((0,1),(0,2),(1,2)):
+            coords=[]
+            for i in range(73):
+                a=i*math.tau/72
+                v=[0.,0.,0.]
+                v[plane[0]]=math.cos(a);v[plane[1]]=math.sin(a)
+                coords.extend(point(*v))
+            radar.create_line(*coords,fill='#46535f')
+        ends=[]
+        for axis,color in enumerate(('#ef5350','#66bb6a','#42a5f5')):
+            for sign in (-1,1):
+                v=[0.,0.,0.];v[axis]=sign
+                a,b,z=orient(*v)
+                ends.append((z,a,b,sign,axis,color))
+        for z,a,b,sign,axis,color in sorted(ends):
+            x,y=cx+a*radius,cy-b*radius
+            radar.create_line(cx,cy,x,y,fill=color,width=max(1,round(size*.008)),dash=(4,3) if z<-.01 else ())
+            if abs(a)+abs(b)<.12:
+                # End-on axes share the origin; separate their labels.
+                tx,ty=cx+(axis-1)*size*.12,cy+sign*size*.075
+            else:
+                tx,ty=cx+a*radius*1.18,cy-b*radius*1.18
+            radar.create_text(tx,ty,text=('+' if sign>0 else '-')+'XYZ'[axis],fill=color,font=font)
+        # X/Y are screen offsets; Z follows the same world-Z projection as draw().
+        zx,zy=depth_pan(yaw,pitch,pz)
+        mx,my=px+zx,py+zy
+        norm=max(4096.,math.hypot(mx,my))
+        mx,my=cx+mx/norm*radius,cy+my/norm*radius
+        dot=max(2,size*.012)
+        radar.create_oval(mx-dot,my-dot,mx+dot,my+dot,fill='white',outline='#151b21')
+        for i,(name,value,color) in enumerate(zip('XYZ',(px,-py,pz),('#ef5350','#66bb6a','#42a5f5'))):
+            radar.create_text(size*(i+.5)/3,size*.87,text=f'{name} {value:+.0f}',fill=color,font=font)
+        radar.create_text(cx,size*.96,text='Viewport offsets',fill='#aab8c5',font=('TkDefaultFont',-max(8,round(size*.035))))
     axis_label_positions=[None]*6
     axis_labels=[tk.Label(canvas,text=sign+axis,fg=color,bg='#20252b',font=('TkDefaultFont',10,'bold'),padx=1,pady=0) for axis,color in zip('XYZ',('#ef5350','#66bb6a','#42a5f5')) for sign in ('-','+')]
     def update_compass(yaw,pitch,roll_degrees):
@@ -2068,6 +2140,7 @@ def model_preview(parent, path=None, appearance_source=None):
             canvas.delete('all')
         yaw,pitch,zoom,px,py,pz=state
         update_compass(yaw,pitch,roll.get())
+        update_radar(yaw,pitch,roll.get(),px,py,pz)
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
         display_size=(dw,dh)
@@ -2607,6 +2680,8 @@ def model_preview(parent, path=None, appearance_source=None):
     scaled_checkbox(guide_controls,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Compass",variable=show_compass,command=toggle_compass).pack(side="left")
+    scaled_checkbox(guide_controls,text="XYZ radar",variable=show_radar,command=draw).pack(side="left")
+    tk.Scale(guide_controls,from_=180,to=630,resolution=30,orient="horizontal",label="Radar size",variable=radar_size,command=lambda _:draw()).pack(side="left")
     def start(event):
         canvas.focus_set()
         last[:]=[event.x,event.y]
