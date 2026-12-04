@@ -1,0 +1,65 @@
+ID  RECORD  SHORT NAME          FULL NAME             CODE
+00  00      ASYA                 ASYA                   GAS
+01  02      BAM BAM              BAM BAM BIGELOW        GBB
+02  17      CUSTOM F             CUSTOM F               GBT
+03  03      BIG VITO             BIG VITO               GBV
+04  04      BOOKER               BOOKER T.              GBX
+05  05      BRET HART            BRET HART              GBH
+06  08      BUFF BAGWELL         BUFF BAGWELL           GMB
+07  09      CHRIS CANDIDO        CHRIS CANDIDO          GCC
+08  11      CROWBAR              CROWBAR                GCB
+09  19      DAVID FLAIR          DAVID FLAIR            GDF
+10  20      DDP                  DDP                    GDP
+11  22      DISCO INFERNO        DISCO INFERNO          GDI
+12  23      DON HARRIS           DON HARRIS             GDH
+13  21      DELLINGER            DOUG DELLINGER         GDD
+14  24      ELIZABETH            ELIZABETH              GEZ
+15  25      ERIC BISCHOFF        ERIC BISCHOFF          GEB
+16  26      EVAN KARAGIAS        EVAN KARAGIAS          GEK
+17  28      GOLDBERG             GOLDBERG               GGO
+18  29      HOGAN                HULK HOGAN             GHH
+19  30      JEFF JARRETT         JEFF JARRETT           GJJ
+20  31      JIMMY HART           JIMMY HART             GJH
+21  32      JOHNNY THE BULL      JOHNNY THE BULL        GJB
+22  33      KANYON               KANYON                 GKA
+23  34      KEVIN NASH           KEVIN NASH             GKN
+24  35      KIDMAN               BILLY KIDMAN           GBK
+25  36      KIMBERLY             KIMBERLY               GKP
+26  37      KONNAN               KONNAN                 GKO
+27  38      LA PARKA             LA PARKA               GLP
+28  06      BRIAN ADAMS          BRIAN ADAMS            GBA
+29  10      CPL CAJUN            CPL. CAJUN             GLX
+30  40      LEX LUGER            TOTAL PACKAGE          GLL
+31  42      MADUSA               MADUSA                 GMZ
+32  01      AWESOME              MIKE AWESOME           GMA
+33  44      MONA                 MONA                   GMO
+34  45      MS HANCOCK           MS. HANCOCK            GMH
+35  46      NORMAN SMILEY        NORMAN SMILEY          GNS
+36  07      BRIAN CLARK          BRYAN CLARK            GBC
+37  47      REY                  REY MYSTERIO JR.       GRM
+38  48      RIC FLAIR            RIC FLAIR              GRF
+39  49      RON HARRIS           RON HARRIS             GRH
+40  51      SCOTT HALL           SCOTT HALL             GSH
+41  52      SCOTT STEINER        SCOTT STEINER          GSS
+42  50      SARGE                SARGE                  GSG
+43  53      SHANE DOUGLAS        THE FRANCHISE          GSD
+44  54      SHANE HELMS          SHANE HELMS            GSL
+45  55      SHANNON MOORE        SHANNON MOORE          GSM
+46  56      SID VICIOUS          SID VICIOUS            GSV
+47  57      STEVIE RAY           STEVIE RAY             GSY
+48  58      STING                STING                  GST
+49  59      TANK ABBOTT          TANK ABBOTT            GTA
+50  60      THE WALL             AWOL                   GWA
+51  61      TORRIE WILSON        TORRIE WILSON          GTW
+52  62      VAMPIRO              VAMPIRO                GVA
+53  63      VINCE RUSSO          VINCE RUSSO            GVR
+54  18      DAFFNEY              DAFFNEY                GDY
+55  27      GENERAL RECTION      GENERAL RECTION        GGR
+56  39      LANCE STORM          LANCE STORM            GLS
+57  41      LT LOCO              LT. LOCO               GLO
+58  43      MAJOR GUNNS          MAJOR GUNNS            GMG
+59  12      CUSTOM A             CUSTOM A               GZA
+60  13      CUSTOM B             CUSTOM B               GZB
+61  14      CUSTOM C             CUSTOM C               GZC
+62  15      CUSTOM D             CUSTOM D               GZD
+63  16      CUSTOM E             CUSTOM E               GZE
