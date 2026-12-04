@@ -2760,36 +2760,18 @@ def model_preview(parent, path=None, appearance_source=None):
         var.set(not var.get());action();return "break"
     for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw),("F8",show_compass,toggle_compass)):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
-    held_camera_keys={}
-    camera_key_job=[None]
-    def camera_key_tick():
-        camera_key_job[0]=None
-        now=time.monotonic()
-        for index,delta,started in tuple(held_camera_keys.values()):
-            elapsed=now-started
-            step=1 if elapsed<.5 else 2 if elapsed<1 else 5 if elapsed<2 else 10 if elapsed<3 else 20 if elapsed<4 else 40
-            if index<4:step=min(step,9)
-            camera_step(index,delta*step)
-        if held_camera_keys:
-            camera_key_job[0]=canvas.after(50,camera_key_tick)
+    held_camera_keys=set()
     def camera_key_press(event,index,delta):
-        key=event.keycode
-        if key not in held_camera_keys:
-            held_camera_keys[key]=(index,delta,time.monotonic())
+        if event.keycode not in held_camera_keys:
+            held_camera_keys.add(event.keycode)
             camera_step(index,delta)
-            if camera_key_job[0] is None:
-                camera_key_job[0]=canvas.after(50,camera_key_tick)
         return "break"
     def camera_key_release(event):
-        if event.keycode not in held_camera_keys:return
-        held_camera_keys.pop(event.keycode,None)
-        if not held_camera_keys and camera_key_job[0] is not None:
-            canvas.after_cancel(camera_key_job[0]);camera_key_job[0]=None
-        return "break"
+        if event.keycode in held_camera_keys:
+            held_camera_keys.discard(event.keycode)
+            return "break"
     def clear_camera_keys(event=None):
         held_camera_keys.clear()
-        if camera_key_job[0] is not None:
-            canvas.after_cancel(camera_key_job[0]);camera_key_job[0]=None
     for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
                             ("a",3,-1),("A",3,-1),("d",3,1),("D",3,1),
                             ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
