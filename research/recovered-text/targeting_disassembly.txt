@@ -1,0 +1,140 @@
+
+/tmp/game31.elf:	file format elf32-mips
+
+Disassembly of section .text:
+
+800b1b20 <.text>:
+800bf4b4: 20 5b 42 90  	lbu	$2, 0x5b20($2)
+800bf4b8: 01 00 31 26  	addiu	$17, $17, 0x1
+800bf4bc: 2a 10 22 02  	slt	$2, $17, $2
+800bf4c0: db ff 40 14  	bnez	$2, 0x800bf430 <.text+0xd910>
+800bf4c4: 04 00 52 26  	addiu	$18, $18, 0x4
+800bf4c8: 07 00 a0 06  	bltz	$21, 0x800bf4e8 <.text+0xd9c8>
+800bf4cc: 0f 80 02 3c  	lui	$2, 0x800f
+800bf4d0: 88 55 42 24  	addiu	$2, $2, 0x5588
+800bf4d4: 80 18 15 00  	sll	$3, $21, 0x2
+800bf4d8: 21 18 62 00  	addu	$3, $3, $2
+800bf4dc: 00 00 62 8c  	lw	$2, 0x0($3)
+800bf4e0: 3d fd 02 08  	j	0xbf4f4 <.text+0xd9d4>
+800bf4e4: b8 01 62 ae  	sw	$2, 0x1b8($19)
+800bf4e8: b0 01 62 8e  	lw	$2, 0x1b0($19)
+800bf4ec: 00 00 00 00  	nop
+800bf4f0: b8 01 62 ae  	sw	$2, 0x1b8($19)
+800bf4f4: 28 00 bf 8f  	lw	$ra, 0x28($sp)
+800bf4f8: 24 00 b5 8f  	lw	$21, 0x24($sp)
+800bf4fc: 20 00 b4 8f  	lw	$20, 0x20($sp)
+800bf500: 1c 00 b3 8f  	lw	$19, 0x1c($sp)
+800bf504: 18 00 b2 8f  	lw	$18, 0x18($sp)
+800bf508: 14 00 b1 8f  	lw	$17, 0x14($sp)
+
+/tmp/game31.elf:	file format elf32-mips
+
+Disassembly of section .text:
+
+800b1b20 <.text>:
+800d7058: 00 00 00 00  	nop
+800d705c: 38 00 40 10  	beqz	$2, 0x800d7140 <.text+0x25620>
+800d7060: 21 98 a0 00  	move	$19, $5
+800d7064: 00 14 05 00  	sll	$2, $5, 0x10
+800d7068: 03 94 02 00  	sra	$18, $2, 0x10
+800d706c: 21 28 40 02  	move	$5, $18
+800d7070: 02 00 06 24  	addiu	$6, $zero, 0x2
+800d7074: ff ff 11 3c  	lui	$17, 0xffff
+800d7078: e0 01 00 ae  	sw	$zero, 0x1e0($16)
+800d707c: b4 01 11 ae  	sw	$17, 0x1b4($16)
+800d7080: b0 01 11 ae  	sw	$17, 0x1b0($16)
+800d7084: bc 01 11 ae  	sw	$17, 0x1bc($16)
+800d7088: b8 01 11 ae  	sw	$17, 0x1b8($16)
+800d708c: 10 00 a0 af  	sw	$zero, 0x10($sp)
+800d7090: 34 02 04 8e  	lw	$4, 0x234($16)
+800d7094: 81 19 01 0c  	jal	0x46604
+800d7098: 21 38 00 00  	move	$7, $zero
+800d709c: 21 18 40 00  	move	$3, $2
+800d70a0: 2a 10 23 02  	slt	$2, $17, $3
+800d70a4: 0d 00 40 10  	beqz	$2, 0x800d70dc <.text+0x255bc>
+800d70a8: 21 28 40 02  	move	$5, $18
+800d70ac: 02 00 06 24  	addiu	$6, $zero, 0x2
+
+/tmp/game31.elf:	file format elf32-mips
+
+Disassembly of section .text:
+
+800b1b20 <.text>:
+800d70a8: 21 28 40 02  	move	$5, $18
+800d70ac: 02 00 06 24  	addiu	$6, $zero, 0x2
+800d70b0: 01 00 62 24  	addiu	$2, $3, 0x1
+800d70b4: b0 01 03 ae  	sw	$3, 0x1b0($16)
+800d70b8: 10 00 a2 af  	sw	$2, 0x10($sp)
+800d70bc: 34 02 04 8e  	lw	$4, 0x234($16)
+800d70c0: 81 19 01 0c  	jal	0x46604
+800d70c4: 21 38 00 00  	move	$7, $zero
+800d70c8: 21 18 40 00  	move	$3, $2
+800d70cc: 2a 10 23 02  	slt	$2, $17, $3
+800d70d0: 03 00 40 10  	beqz	$2, 0x800d70e0 <.text+0x255c0>
+800d70d4: 00 14 13 00  	sll	$2, $19, 0x10
+800d70d8: b8 01 03 ae  	sw	$3, 0x1b8($16)
+800d70dc: 00 14 13 00  	sll	$2, $19, 0x10
+800d70e0: 03 8c 02 00  	sra	$17, $2, 0x10
+800d70e4: 21 28 20 02  	move	$5, $17
+800d70e8: 02 00 06 24  	addiu	$6, $zero, 0x2
+800d70ec: 10 00 a0 af  	sw	$zero, 0x10($sp)
+800d70f0: 34 02 04 8e  	lw	$4, 0x234($16)
+800d70f4: 81 19 01 0c  	jal	0x46604
+800d70f8: 01 00 07 24  	addiu	$7, $zero, 0x1
+800d70fc: 21 18 40 00  	move	$3, $2
+
+/tmp/game31.elf:	file format elf32-mips
+
+Disassembly of section .text:
+
+800b1b20 <.text>:
+800d7158: 30 00 bd 27  	addiu	$sp, $sp, 0x30
+800d715c: e8 ff bd 27  	addiu	$sp, $sp, -0x18
+800d7160: 10 00 b0 af  	sw	$16, 0x10($sp)
+800d7164: 21 80 80 00  	move	$16, $4
+800d7168: 14 00 bf af  	sw	$ra, 0x14($sp)
+800d716c: b8 01 03 8e  	lw	$3, 0x1b8($16)
+800d7170: ff ff 02 3c  	lui	$2, 0xffff
+800d7174: 09 00 62 14  	bne	$3, $2, 0x800d719c <.text+0x2567c>
+800d7178: 00 00 00 00  	nop
+800d717c: b4 01 02 8e  	lw	$2, 0x1b4($16)
+800d7180: 34 02 04 8e  	lw	$4, 0x234($16)
+800d7184: 90 01 05 8e  	lw	$5, 0x190($16)
+800d7188: b8 01 02 ae  	sw	$2, 0x1b8($16)
+800d718c: f2 3b 01 0c  	jal	0x4efc8
+800d7190: b0 01 02 ae  	sw	$2, 0x1b0($16)
+800d7194: 69 5c 03 08  	j	0xd71a4 <.text+0x25684>
+800d7198: bc 01 02 ae  	sw	$2, 0x1bc($16)
+800d719c: bc 01 02 8e  	lw	$2, 0x1bc($16)
+800d71a0: b0 01 03 ae  	sw	$3, 0x1b0($16)
+800d71a4: b4 01 02 ae  	sw	$2, 0x1b4($16)
+800d71a8: e0 01 00 ae  	sw	$zero, 0x1e0($16)
+800d71ac: 14 00 bf 8f  	lw	$ra, 0x14($sp)
+
+/tmp/game31.elf:	file format elf32-mips
+
+Disassembly of section .text:
+
+800b1b20 <.text>:
+800c36f8: 08 00 05 24  	addiu	$5, $zero, 0x8
+800c36fc: 80 01 42 8e  	lw	$2, 0x180($18)
+800c3700: 01 00 10 24  	addiu	$16, $zero, 0x1
+800c3704: 2f 45 03 0c  	jal	0xd14bc <.text+0x1f99c>
+800c3708: 30 00 50 ac  	sw	$16, 0x30($2)
+800c370c: 21 20 40 02  	move	$4, $18
+800c3710: 4e f7 02 0c  	jal	0xbdd38 <.text+0xc218>
+800c3714: 09 00 05 24  	addiu	$5, $zero, 0x9
+800c3718: 21 20 40 02  	move	$4, $18
+800c371c: 21 28 20 02  	move	$5, $17
+800c3720: 21 30 00 00  	move	$6, $zero
+800c3724: 40 00 50 ae  	sw	$16, 0x40($18)
+800c3728: b8 01 53 ae  	sw	$19, 0x1b8($18)
+800c372c: 30 fe 02 0c  	jal	0xbf8c0 <.text+0xdda0>
+800c3730: b4 01 72 ae  	sw	$18, 0x1b4($19)
+800c3734: b8 01 42 8e  	lw	$2, 0x1b8($18)
+800c3738: 00 00 00 00  	nop
+800c373c: 80 00 40 ac  	sw	$zero, 0x80($2)
+800c3740: 04 00 44 92  	lbu	$4, 0x4($18)
+800c3744: 04 00 05 24  	addiu	$5, $zero, 0x4
+800c3748: 63 66 03 0c  	jal	0xd998c <.text+0x27e6c>
+800c374c: 80 00 40 ae  	sw	$zero, 0x80($18)
