@@ -1,0 +1,64 @@
+<PARSED TEXT FOR SHEET: 1 / 1 TABS
+TAB NAME: WCW_Portrait_FMV_ID_Crossreference.csv>
+index,original_portrait_id,extraction_index,png_path,numbered_fmv_status_from_prior_inventory,user_supplied_candidate,verification
+0,0,52,FE_MAIN.BIG/portrait.psh/052_0.png,present,,not verified against game character table
+1,1,2,FE_MAIN.BIG/portrait.psh/002_1.png,present,,not verified against game character table
+2,3,23,FE_MAIN.BIG/portrait.psh/023_3.png,present,,not verified against game character table
+3,4,55,FE_MAIN.BIG/portrait.psh/055_4.png,present,,not verified against game character table
+4,5,44,FE_MAIN.BIG/portrait.psh/044_5.png,present,,not verified against game character table
+5,6,49,FE_MAIN.BIG/portrait.psh/049_6.png,present,,not verified against game character table
+6,7,50,FE_MAIN.BIG/portrait.psh/050_7.png,present,,not verified against game character table
+7,8,51,FE_MAIN.BIG/portrait.psh/051_8.png,present,,not verified against game character table
+8,9,1,FE_MAIN.BIG/portrait.psh/001_9.png,present,,not verified against game character table
+9,10,3,FE_MAIN.BIG/portrait.psh/003_10.png,present,,not verified against game character table
+10,11,4,FE_MAIN.BIG/portrait.psh/004_11.png,present,,not verified against game character table
+11,12,5,FE_MAIN.BIG/portrait.psh/005_12.png,present,,not verified against game character table
+12,13,6,FE_MAIN.BIG/portrait.psh/006_13.png,absent,,not verified against game character table
+13,14,7,FE_MAIN.BIG/portrait.psh/007_14.png,present,,not verified against game character table
+14,15,8,FE_MAIN.BIG/portrait.psh/008_15.png,present,,not verified against game character table
+15,16,9,FE_MAIN.BIG/portrait.psh/009_16.png,present,,not verified against game character table
+16,17,10,FE_MAIN.BIG/portrait.psh/010_17.png,present,,not verified against game character table
+17,18,11,FE_MAIN.BIG/portrait.psh/011_18.png,present,,not verified against game character table
+18,19,12,FE_MAIN.BIG/portrait.psh/012_19.png,present,,not verified against game character table
+19,20,13,FE_MAIN.BIG/portrait.psh/013_20.png,absent,,not verified against game character table
+20,21,14,FE_MAIN.BIG/portrait.psh/014_21.png,present,,not verified against game character table
+21,22,15,FE_MAIN.BIG/portrait.psh/015_22.png,present,,not verified against game character table
+22,23,16,FE_MAIN.BIG/portrait.psh/016_23.png,present,,not verified against game character table
+23,24,17,FE_MAIN.BIG/portrait.psh/017_24.png,present,,not verified against game character table
+24,25,18,FE_MAIN.BIG/portrait.psh/018_25.png,present,,not verified against game character table
+25,26,19,FE_MAIN.BIG/portrait.psh/019_26.png,present,,not verified against game character table
+26,27,20,FE_MAIN.BIG/portrait.psh/020_27.png,present,,not verified against game character table
+27,28,21,FE_MAIN.BIG/portrait.psh/021_28.png,present,,not verified against game character table
+28,29,22,FE_MAIN.BIG/portrait.psh/022_29.png,absent,,not verified against game character table
+29,30,24,FE_MAIN.BIG/portrait.psh/024_30.png,present,,not verified against game character table
+30,31,25,FE_MAIN.BIG/portrait.psh/025_31.png,present,,not verified against game character table
+31,32,26,FE_MAIN.BIG/portrait.psh/026_32.png,present,,not verified against game character table
+32,33,27,FE_MAIN.BIG/portrait.psh/027_33.png,present,Stevie Ray?,not verified against game character table
+33,34,28,FE_MAIN.BIG/portrait.psh/028_34.png,present,,not verified against game character table
+34,35,29,FE_MAIN.BIG/portrait.psh/029_35.png,present,,not verified against game character table
+35,36,30,FE_MAIN.BIG/portrait.psh/030_36.png,absent,,not verified against game character table
+36,37,31,FE_MAIN.BIG/portrait.psh/031_37.png,absent,,not verified against game character table
+37,38,32,FE_MAIN.BIG/portrait.psh/032_38.png,present,,not verified against game character table
+38,39,33,FE_MAIN.BIG/portrait.psh/033_39.png,absent,,not verified against game character table
+39,40,34,FE_MAIN.BIG/portrait.psh/034_40.png,present,,not verified against game character table
+40,41,35,FE_MAIN.BIG/portrait.psh/035_41.png,present,,not verified against game character table
+41,42,36,FE_MAIN.BIG/portrait.psh/036_42.png,absent,Lance Storm?,not verified against game character table
+42,43,37,FE_MAIN.BIG/portrait.psh/037_43.png,present,,not verified against game character table
+43,44,39,FE_MAIN.BIG/portrait.psh/039_44.png,absent,,not verified against game character table
+44,45,38,FE_MAIN.BIG/portrait.psh/038_45.png,absent,,not verified against game character table
+45,46,40,FE_MAIN.BIG/portrait.psh/040_46.png,present,,not verified against game character table
+46,47,41,FE_MAIN.BIG/portrait.psh/041_47.png,present,Booker T,not verified against game character table
+47,48,42,FE_MAIN.BIG/portrait.psh/042_48.png,present,,not verified against game character table
+48,49,43,FE_MAIN.BIG/portrait.psh/043_49.png,present,,not verified against game character table
+49,50,45,FE_MAIN.BIG/portrait.psh/045_50.png,absent,Lance Storm?,not verified against game character table
+50,51,46,FE_MAIN.BIG/portrait.psh/046_51.png,present,,not verified against game character table
+51,52,47,FE_MAIN.BIG/portrait.psh/047_52.png,present,,not verified against game character table
+52,53,48,FE_MAIN.BIG/portrait.psh/048_53.png,present,,not verified against game character table
+53,54,57,FE_MAIN.BIG/portrait.psh/057_54.png,present,,not verified against game character table
+54,55,60,FE_MAIN.BIG/portrait.psh/060_55.png,present,,not verified against game character table
+55,56,58,FE_MAIN.BIG/portrait.psh/058_56.png,present,,not verified against game character table
+56,57,59,FE_MAIN.BIG/portrait.psh/059_57.png,absent,,not verified against game character table
+57,58,56,FE_MAIN.BIG/portrait.psh/056_58.png,absent,,not verified against game character table
+58,LOCF,53,FE_MAIN.BIG/portrait.psh/053_LOCF.png,not applicable,,not verified against game character table
+59,LOCM,54,FE_MAIN.BIG/portrait.psh/054_LOCM.png,not applicable,,not verified against game character table
+60,WIRE,0,FE_MAIN.BIG/portrait.psh/000_WIRE.png,not applicable,,not verified against game character table
