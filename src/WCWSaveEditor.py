@@ -2785,8 +2785,11 @@ def model_preview(parent, path=None, appearance_source=None):
         for keycode,(action,started,next_step) in list(camera_keys_down.items()):
             if now<next_step:continue
             elapsed=now-started
-            multiplier=1 if elapsed<.8 else 2 if elapsed<1.5 else 4 if elapsed<2.5 else 8
-            camera_step(action[0],action[1]*multiplier)
+            tier=0 if elapsed<.8 else 1 if elapsed<1.5 else 2 if elapsed<2.5 else 3
+            # Position spans 8192 units versus 360 degrees for rotation.
+            # Preserve single-press precision and scale only held repeats.
+            steps=(1,12,60,180) if action[0]>=4 else (1,2,4,8)
+            camera_step(action[0],action[1]*steps[tier])
             camera_keys_down[keycode]=(action,started,now+.05)
         if camera_keys_down:camera_repeat_job[0]=canvas.after(50,repeat_camera_keys)
     def clear_camera_keys(event=None):
