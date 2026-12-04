@@ -78,12 +78,14 @@ struct Session {
  std::unique_ptr<wcw::FrameReadback> read;
  std::unique_ptr<SwapchainTarget> swapchain;
  VkCommandBuffer cmd{};
- VkCommandBuffer secondCmd{};
- std::unique_ptr<wcw::OffscreenTarget> secondTarget;
+ VkCommandBuffer extraCmd[2]{};
+ std::unique_ptr<wcw::OffscreenTarget> extraTarget[2];
+ uint32_t frameCount=2;
  uint32_t frameSlot=0;
  std::string gpu;
  uint32_t w,h;
- Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true):w(width),h(height){
+ Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true,uint32_t frames=2):w(width),h(height){
+  if(frames<1||frames>3)throw std::runtime_error("Invalid frames in flight");frameCount=frames;
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
   bool lineList=false;
   auto m=wcw::loadCandidateMesh(meshPath,&lineList);
@@ -104,7 +106,7 @@ struct Session {
   if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync);
   else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
-  if(window){secondTarget=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);Context::check(vkAllocateCommandBuffers(c.device,&a,&secondCmd));}
+  if(window)for(uint32_t i=0;i+1<frameCount;++i){extraTarget[i]=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);Context::check(vkAllocateCommandBuffers(c.device,&a,&extraCmd[i]));}
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
   begin();atlas->upload(cmd,staging.get());submit();
  }
@@ -136,8 +138,8 @@ struct Session {
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
   auto slot=frameSlot;
   auto index=swapchain->acquire(slot);
-  auto command=slot?secondCmd:cmd;
-  auto& output=slot?*secondTarget:*target;
+  auto command=slot?extraCmd[slot-1]:cmd;
+  auto& output=slot?*extraTarget[slot-1]:*target;
   Context::check(vkResetCommandBuffer(command,0));
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   Context::check(vkBeginCommandBuffer(command,&bi));
@@ -148,7 +150,7 @@ struct Session {
   swapchain->record(command,index,output.image(),w,h);
   Context::check(vkEndCommandBuffer(command));
   swapchain->present(c.queue,command,index,slot);
-  frameSlot=(slot+1)%2;
+  frameSlot=(slot+1)%frameCount;
  }
  void render(const float* matrix,bool pick,uint8_t* out,size_t size){
   if(!read)throw std::runtime_error("Readback unavailable in presentation session");
@@ -183,4 +185,8 @@ WCW_API void* wcw_vk_create_direct_mode(const char* mesh,const char* atlas,const
 
 WCW_API int wcw_vk_attach_lines(void* handle,const char* mesh,const char* atlas,const char* shaders){
  try{last_error.clear();if(!handle||!mesh||!atlas||!shaders)throw std::runtime_error("Missing line overlay arguments");static_cast<Session*>(handle)->attachLines(mesh,atlas,shaders);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
+}
+
+WCW_API void* wcw_vk_create_direct_buffered(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window,int vsync,uint32_t frames){
+ try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0,frames);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
 }
