@@ -65,3 +65,33 @@ Stage 116: original KCHR +2A..15D copied to CAW +36..169 per Stage115 mapping. E
 512 original imports with exact boundary and CRC checks passed; 56 CAW transfers; 8 empty rejects; 8 backup round trips. GUI/game untested.
 
 Stage 131: extended transfer to 310 bytes. Original +1EE maps to CAW +16A; all 64 standard presets independently matched DATA.BIG. FLUFF 800D1C74/80 loads saved value into 80110E48; 800D2DC0/C8 updates from table; 800D3A2C persists. Exact menu label unresolved. Legacy 308-byte imports preserve additional motion. SHA256 DATA.BIG 2b56d4d541e7c72e6847b0aecd3ea7e8b4f5fd105f685414f7b90958fb2a15a4
+
+## Native game settings audit — 4 December 2026
+
+Scope: original PS1 menus observed in RECOMP, not PC-only Advanced Options. Fourteen labels to resolve. Stage 9/10 candidates are not semantic identifications. Rechecked generated overlay 0001 in RECOMP, including bit updates at 800C869C and 800C86E8; these preserve other bits but do not identify the labels.
+
+| Menu | Field | Current evidence |
+| --- | --- | --- |
+| Global Options | Music Volume | One of four candidate slider pairs; order unverified |
+| Global Options | Speech Volume | Same |
+| Global Options | Sound FX | Same |
+| Global Options | Crowd Volume | Same |
+| Global Options | Realism | Unmapped; possible binary candidate |
+| Global Options | Vibration | Unmapped; possible binary candidate |
+| Settings | Players | Unmapped; persistence unknown |
+| Settings | Difficulty | Unmapped; persistence unknown |
+| Settings | Special Rules | Unmapped; persistence unknown |
+| Settings | Brawl Length | Unmapped; persistence unknown |
+| Settings | Submission | Unmapped; persistence unknown |
+| Settings | Knock Outs | Unmapped; persistence unknown |
+| Pause Options | Move Names | Unmapped; persistence unknown |
+| Pause Options | Intro Videos | Unmapped; persistence unknown |
+
+### Controlled save comparison protocol
+1. Back up the memory card. Export a baseline 16384-byte RAW single save and an unchanged resave control.
+2. Starting from the same baseline for every test, change exactly one menu item, explicitly save through the game, then export the raw save. Name each file after the option and value. For sliders use minimum and maximum; for toggles use opposite state; for enumerations capture every available value separately.
+3. Compare absolute offsets against baseline and unchanged control. Separate CRC bytes 0200–0201 and 0500–0501 from payload changes. Inspect candidate bytes 0204–020B and bits at 020C, but compare the entire file, not only the general CRC region.
+4. Reload each changed save and verify the menu value survives a restart. If no reproducible save delta exists, investigate runtime state and serialization before claiming the setting is editable.
+5. For each confirmed mapping record offset, mask, encoding, allowed values, default if established, and reload evidence. Preserve unrelated bits and existing checksum coverage. Do not expose named write controls until mapping is supported.
+
+Existing experimental Settings and Options controls remain unchanged. No new save writes or runtime hooks are authorized by this audit alone.
