@@ -2762,7 +2762,11 @@ def model_preview(parent, path=None, appearance_source=None):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
     def arrow_camera(index,delta):
         camera_step(index,delta);return "break"
-    for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1)):
+    for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
+                            ("a",3,-1),("A",3,-1),("d",3,1),("D",3,1),
+                            ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
+                            ("Shift-Left",5,-1),("Shift-Right",5,1),
+                            ("Shift-Up",6,1),("Shift-Down",6,-1)):
         canvas.bind("<"+key+">",lambda e,i=index,d=delta:arrow_camera(i,d))
     canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
