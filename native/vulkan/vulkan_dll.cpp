@@ -78,6 +78,9 @@ struct Session {
  std::unique_ptr<wcw::FrameReadback> read;
  std::unique_ptr<SwapchainTarget> swapchain;
  VkCommandBuffer cmd{};
+ VkCommandBuffer secondCmd{};
+ std::unique_ptr<wcw::OffscreenTarget> secondTarget;
+ uint32_t frameSlot=0;
  std::string gpu;
  uint32_t w,h;
  Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true):w(width),h(height){
@@ -101,6 +104,7 @@ struct Session {
   if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync);
   else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
+  if(window){secondTarget=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);Context::check(vkAllocateCommandBuffers(c.device,&a,&secondCmd));}
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
   begin();atlas->upload(cmd,staging.get());submit();
  }
@@ -130,7 +134,21 @@ struct Session {
  void present(const float* matrix){
   if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
-  auto index=swapchain->acquire();begin();target->begin(cmd,false,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,false);if(lines)linePipeline->draw(cmd,*lines,lineBinding->set,matrix,w,h,false);target->end(cmd);swapchain->record(cmd,index,target->image(),w,h);Context::check(vkEndCommandBuffer(cmd));swapchain->present(c.queue,cmd,index);
+  auto slot=frameSlot;
+  auto index=swapchain->acquire(slot);
+  auto command=slot?secondCmd:cmd;
+  auto& output=slot?*secondTarget:*target;
+  Context::check(vkResetCommandBuffer(command,0));
+  VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+  Context::check(vkBeginCommandBuffer(command,&bi));
+  output.begin(command,false,true);
+  pipeline->draw(command,*mesh,binding->set,matrix,w,h,false);
+  if(lines)linePipeline->draw(command,*lines,lineBinding->set,matrix,w,h,false);
+  output.end(command);
+  swapchain->record(command,index,output.image(),w,h);
+  Context::check(vkEndCommandBuffer(command));
+  swapchain->present(c.queue,command,index,slot);
+  frameSlot=(slot+1)%2;
  }
  void render(const float* matrix,bool pick,uint8_t* out,size_t size){
   if(!read)throw std::runtime_error("Readback unavailable in presentation session");
