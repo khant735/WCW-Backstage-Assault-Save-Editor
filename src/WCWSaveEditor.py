@@ -2696,7 +2696,18 @@ def model_preview(parent, path=None, appearance_source=None):
         else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
         queue_camera_draw()
     def zoom(event):
-        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
+        delta=getattr(event,'delta',0)
+        if delta:
+            state[2]=max(.15,min(12,state[2]*1.1**(delta/120.0)))
+            sync_camera()
+            queue_camera_draw()
+        return "break"
+    def window_wheel(event):
+        x,y=canvas.winfo_pointerxy()
+        if (canvas.winfo_rootx()<=x<canvas.winfo_rootx()+canvas.winfo_width()
+                and canvas.winfo_rooty()<=y<canvas.winfo_rooty()+canvas.winfo_height()):
+            return zoom(event)
+
     def reset():
         state[:]=[0.,0.,1.,0.,0.,0.];roll.set(0);sync_camera();draw()
     scaled_checkbox(controls,text="Textures",variable=textured,command=draw).pack(side="left")
@@ -2765,21 +2776,33 @@ def model_preview(parent, path=None, appearance_source=None):
         var.set(not var.get());action();return "break"
     for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw),("F8",show_compass,toggle_compass)):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
-    def arrow_camera(index,delta):
-        camera_step(index,delta)
+    camera_keys_down=set()
+    def camera_key_press(event):
+        key=event.keysym.lower()
+        shifted=bool(event.state & 0x0001)
+        arrows={'left':(5,-1) if shifted else (0,-1),
+                'right':(5,1) if shifted else (0,1),
+                'up':(6,1) if shifted else (1,-1),
+                'down':(6,-1) if shifted else (1,1)}
+        action=arrows.get(key) or {'a':(3,-1),'d':(3,1),'w':(4,1),'s':(4,-1)}.get(key)
+        if action is None:return
+        if event.keycode not in camera_keys_down:
+            camera_keys_down.add(event.keycode)
+            camera_step(*action)
         return "break"
-    camera_bindings=(("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
-                     ("a",3,-1),("A",3,-1),("d",3,1),("D",3,1),
-                     ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
-                     ("Shift-Left",5,-1),("Shift-Right",5,1),
-                     ("Shift-Up",6,1),("Shift-Down",6,-1))
-    # A release is one physical key stroke on Windows, regardless of auto-repeat.
-    for key,index,delta in camera_bindings:
-        canvas.bind("<KeyRelease-"+key+">",lambda e,i=index,d=delta:arrow_camera(i,d))
+    def camera_key_release(event):
+        camera_keys_down.discard(event.keycode)
+    canvas.bind("<KeyPress>",camera_key_press,add="+")
+    canvas.bind("<KeyRelease>",camera_key_release,add="+")
+    canvas.bind("<FocusOut>",lambda e:camera_keys_down.clear(),add="+")
     canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
+    win.bind("<MouseWheel>",window_wheel,add="+")
+    for overlay in (compass,radar,fps_overlay,*axis_labels):
+        overlay.bind("<MouseWheel>",zoom)
+
     if appearance_source is not None:
         live=tk.StringVar()
         tk.Label(win,textvariable=live,wraplength=760).pack()
