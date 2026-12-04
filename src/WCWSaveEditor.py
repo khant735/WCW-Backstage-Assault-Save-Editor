@@ -1854,9 +1854,18 @@ def model_preview(parent, path=None, appearance_source=None):
             compass.create_line(cx+sn*97,cy-cs*97,cx+sn*93,cy-cs*93,fill='#aab8c5')
             compass.create_text(cx+sn*84,cy-cs*84,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',10 if i%2==0 else 8))
         compass.create_polygon(100,1,110,1,105,9,fill='white')
-        compass.create_text(cx,211,text=f'Y {round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white')
-        compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec')
+        compass.create_text(cx,211,text=f'Y {round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white',font=('TkDefaultFont',10,'bold'),tags='readout')
+        compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec',font=('TkDefaultFont',10,'bold'),tags='readout')
+        # Canvas.scale changes coordinates only, not text size or line thickness.
+        # Draw both at the same 2x scale to keep the HUD legible.
         compass.scale('all',0,0,2,2)
+        for item in compass.find_all():
+            if compass.type(item)=='text':
+                font_size=20 if 'readout' in compass.gettags(item) else 18
+                compass.itemconfigure(item,font=('TkDefaultFont',font_size,'bold'))
+            elif compass.type(item) in ('line','oval'):
+                width=float(compass.itemcget(item,'width'))
+                compass.itemconfigure(item,width=max(2,round(width*2)))
     def toggle_compass():
         compass_heading[0]=None
         draw()
