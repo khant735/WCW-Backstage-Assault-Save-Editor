@@ -1783,32 +1783,65 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
     show_compass=tk.BooleanVar(value=True)
-    compass=tk.Canvas(canvas,width=132,height=150,bg='#20252b',highlightthickness=0)
+    compass=tk.Canvas(canvas,width=210,height=232,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
-    def update_compass(yaw):
+    def update_compass(yaw,pitch,roll_degrees):
         if not show_compass.get():
             compass.place_forget()
             compass_heading[0]=None
             return
         heading=math.degrees(yaw)%360
-        if compass_heading[0]==heading:return
-        compass_heading[0]=heading
+        angles=(heading,math.degrees(pitch)%360,roll_degrees%360)
+        if compass_heading[0]==angles:return
+        compass_heading[0]=angles
         compass.place(relx=1,x=-8,y=8,anchor='ne')
         compass.delete('all')
-        cx,cy=66,65
-        compass.create_oval(8,7,124,123,fill='#10161c',outline='#82909d')
+        cx,cy=105,103
+        compass.create_oval(5,3,205,203,fill='#10161c',outline='#82909d')
+        # Orthographic hemisphere: classify each point on the visible unit
+        # sphere by its dot product with the camera-space world-up vector.
+        # Same pitch and roll transform as the model projection.
+        radius=65
+        r=math.radians(roll_degrees)
+        upx=-math.cos(pitch)*math.sin(r)
+        upy=math.cos(pitch)*math.cos(r)
+        upz=math.sin(pitch)
+        def sky(x,y):
+            z=math.sqrt(max(0.,1-x*x-y*y))
+            return upx*x+upy*y+upz*z>=0
+        # Draw horizontal runs inside the circular instrument, not over the ring.
+        for iy in range(-radius,radius+1):
+            edge=int(math.sqrt(radius*radius-iy*iy))
+            start=-edge
+            last=sky(start/radius,-iy/radius)
+            for ix in range(start+1,edge+2):
+                current=sky(ix/radius,-iy/radius) if ix<=edge else not last
+                if current!=last:
+                    compass.create_line(cx+start,cy+iy,cx+ix,cy+iy,fill='#397da8' if last else '#926a43')
+                    if ix<=edge:
+                        compass.create_line(cx+ix,cy+iy,cx+ix+1,cy+iy,fill='#e1e7ec')
+                    start=ix
+                    last=current
+        compass.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,outline='#82909d',width=2)
+        # Fixed reference and roll scale.
+        for deg in range(0,360,15):
+            a=math.radians(deg)
+            sn,cs=math.sin(a),math.cos(a)
+            compass.create_line(cx+sn*68,cy-cs*68,cx+sn*(75 if deg%30==0 else 71),cy-cs*(75 if deg%30==0 else 71),fill='#aab8c5')
+        a=-r
+        compass.create_line(cx+math.sin(a)*66,cy-math.cos(a)*66,cx+math.sin(a)*76,cy-math.cos(a)*76,fill='#ffd45a',width=3)
+        compass.create_line(cx-32,cy,cx-10,cy,cx-10,cy+5,fill='#ffd45a',width=2)
+        compass.create_line(cx+32,cy,cx+10,cy,cx+10,cy+5,fill='#ffd45a',width=2)
+        compass.create_oval(cx-2,cy-2,cx+2,cy+2,fill='#ffd45a',outline='')
         names=('N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW')
         for i,name in enumerate(names):
             a=math.radians(i*22.5-heading)
             sn,cs=math.sin(a),math.cos(a)
-            compass.create_line(cx+sn*55,cy-cs*55,cx+sn*49,cy-cs*49,fill='#aab8c5')
-            compass.create_text(cx+sn*39,cy-cs*39,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',8 if i%2==0 else 6))
-        a=-math.radians(heading)
-        sn,cs=math.sin(a),math.cos(a)
-        compass.create_line(cx,cy,cx+sn*25,cy-cs*25,fill='#ef5350',width=3,arrow='last')
-        compass.create_line(cx,cy,cx-sn*22,cy+cs*22,fill='#c0cad4',width=2)
-        compass.create_polygon(61,2,71,2,66,10,fill='white')
-        compass.create_text(cx,136,text=f'{round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white')
+            compass.create_line(cx+sn*97,cy-cs*97,cx+sn*93,cy-cs*93,fill='#aab8c5')
+            compass.create_text(cx+sn*84,cy-cs*84,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',9 if i%2==0 else 7))
+        compass.create_polygon(100,1,110,1,105,9,fill='white')
+        compass.create_text(cx,211,text=f'Y {round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white')
+        compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec')
     def toggle_compass():
         compass_heading[0]=None
         draw()
@@ -2008,7 +2041,7 @@ def model_preview(parent, path=None, appearance_source=None):
             rendered=None;pixel_faces=[]
             canvas.delete('all')
         yaw,pitch,zoom,px,py=state
-        update_compass(yaw)
+        update_compass(yaw,pitch,roll.get())
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
         display_size=(dw,dh)
