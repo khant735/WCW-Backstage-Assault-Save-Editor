@@ -1,0 +1,1 @@
+512 original imports with exact boundary and CRC checks passed; 56 CAW transfers; 8 empty rejects; 8 backup round trips. GUI/game untested.
