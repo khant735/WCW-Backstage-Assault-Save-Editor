@@ -1,0 +1,17 @@
+<PARSED TEXT FOR SHEET: 1 / 1 TABS
+TAB NAME: WCW15B33_personnel_audit.csv>
+index,name,string_address,aligned_pointer_references,status
+0,DOUG DELLINGER,800B4708,8010337C;80103854;80103C94;80103E80;80104074;801042A8;801043C0,name string only
+1,JIMMY HART,800B4660,801033B4;8010386C,name string only
+2,ERIC BISCHOFF,800B45EC,801033D8,name string only
+3,ELIZABETH,800B46FC,80103380;80103ED0,name string only
+4,KIMBERLY,800B46F0,80103384;80103ED4,name string only
+5,REFEREE,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+6,ANNOUNCER,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+7,NICK PATRICK,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+8,CHARLES ROBINSON,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+9,TONY SCHIAVONE,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+10,MIKE TENAY,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+11,DAVID PENZER,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+12,BOBBY HEENAN,,,not found as exact uppercase null-terminated string in FLUFF.OVR
+13,MARK CURTIS,,,not found as exact uppercase null-terminated string in FLUFF.OVR
