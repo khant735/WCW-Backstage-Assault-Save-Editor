@@ -68,6 +68,8 @@ struct Session {
  Context c;
  std::unique_ptr<Atlas> atlas;
  std::unique_ptr<wcw::MeshBuffers> mesh;
+ std::unique_ptr<SwapchainTarget> swapchain;
+ std::vector<std::unique_ptr<wcw::OffscreenTarget>> presentTargets;
  std::unique_ptr<wcw::OffscreenTarget> target;
  std::unique_ptr<wcw::MeshPipeline> pipeline;
  std::unique_ptr<wcw::MeshTextureBinding> binding;
@@ -76,10 +78,9 @@ struct Session {
  std::unique_ptr<wcw::MeshPipeline> linePipeline;
  std::unique_ptr<wcw::MeshTextureBinding> lineBinding;
  std::unique_ptr<wcw::FrameReadback> read;
- std::unique_ptr<SwapchainTarget> swapchain;
  VkCommandBuffer cmd{};
  VkCommandBuffer extraCmd[2]{};
- std::unique_ptr<wcw::OffscreenTarget> extraTarget[2];
+
  uint32_t frameCount=2;
  uint32_t frameSlot=0;
  std::string gpu;
@@ -100,16 +101,21 @@ struct Session {
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
   mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3);
-  target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
-  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders,lineList?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+  if(window){
+   swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync,true);
+   auto extent=swapchain->size();
+   for(auto image:swapchain->colorImages())presentTargets.push_back(std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,extent.width,extent.height,image,swapchain->colorFormat()));
+   if(presentTargets.empty())throw std::runtime_error("No swapchain images");
+  }else target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
+  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,renderPass(),shaders,lineList?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
   binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
-  if(window)swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync);
-  else read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
+  if(!window)read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
-  if(window)for(uint32_t i=0;i+1<frameCount;++i){extraTarget[i]=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);Context::check(vkAllocateCommandBuffers(c.device,&a,&extraCmd[i]));}
+  if(window)for(uint32_t i=0;i+1<frameCount;++i){Context::check(vkAllocateCommandBuffers(c.device,&a,&extraCmd[i]));}
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
   begin();atlas->upload(cmd,staging.get());submit();
  }
+ VkRenderPass renderPass()const{return swapchain?presentTargets.front()->pass:target->pass;}
  ~Session(){if(c.device)vkDeviceWaitIdle(c.device);}
  void begin(){Context::check(vkResetCommandBuffer(cmd,0));VkCommandBufferBeginInfo b{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};Context::check(vkBeginCommandBuffer(cmd,&b));}
  void submit(){Context::check(vkEndCommandBuffer(cmd));VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;Context::check(vkQueueSubmit(c.queue,1,&sub,VK_NULL_HANDLE));Context::check(vkQueueWaitIdle(c.queue));}
@@ -126,7 +132,7 @@ struct Session {
   if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated line atlas");
   auto a=std::make_unique<Atlas>(c,side);a->init();
   auto mBuffer=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,2);
-  auto p=std::make_unique<wcw::MeshPipeline>(c.device,target->pass,shaders,VK_PRIMITIVE_TOPOLOGY_LINE_LIST);
+  auto p=std::make_unique<wcw::MeshPipeline>(c.device,renderPass(),shaders,VK_PRIMITIVE_TOPOLOGY_LINE_LIST);
   auto b=std::make_unique<wcw::MeshTextureBinding>(c.device,p->descriptors,a->view,VK_FILTER_NEAREST);
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
   Context::check(vkDeviceWaitIdle(c.device));begin();a->upload(cmd,staging.get());submit();
@@ -139,15 +145,14 @@ struct Session {
   auto slot=frameSlot;
   auto index=swapchain->acquire(slot);
   auto command=slot?extraCmd[slot-1]:cmd;
-  auto& output=slot?*extraTarget[slot-1]:*target;
+  auto& output=*presentTargets.at(index);
   Context::check(vkResetCommandBuffer(command,0));
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   Context::check(vkBeginCommandBuffer(command,&bi));
   output.begin(command,false,true);
-  pipeline->draw(command,*mesh,binding->set,matrix,w,h,false);
-  if(lines)linePipeline->draw(command,*lines,lineBinding->set,matrix,w,h,false);
+  pipeline->draw(command,*mesh,binding->set,matrix,output.width,output.height,false);
+  if(lines)linePipeline->draw(command,*lines,lineBinding->set,matrix,output.width,output.height,false);
   output.end(command);
-  swapchain->record(command,index,output.image(),w,h);
   Context::check(vkEndCommandBuffer(command));
   swapchain->present(c.queue,command,index,slot);
   frameSlot=(slot+1)%frameCount;
