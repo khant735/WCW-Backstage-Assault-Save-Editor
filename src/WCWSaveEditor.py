@@ -1795,8 +1795,9 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
     show_compass=tk.BooleanVar(value=True)
-    compass=tk.Canvas(canvas,width=210,height=232,bg='#20252b',highlightthickness=0)
+    compass=tk.Canvas(canvas,width=420,height=464,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
+    axis_label_positions=[None]*6
     axis_labels=[tk.Label(canvas,text=sign+axis,fg=color,bg='#20252b',font=('TkDefaultFont',10,'bold'),padx=1,pady=0) for axis,color in zip('XYZ',('#ef5350','#66bb6a','#42a5f5')) for sign in ('-','+')]
     def update_compass(yaw,pitch,roll_degrees):
         if not show_compass.get():
@@ -1851,10 +1852,11 @@ def model_preview(parent, path=None, appearance_source=None):
             a=math.radians(i*22.5-heading)
             sn,cs=math.sin(a),math.cos(a)
             compass.create_line(cx+sn*97,cy-cs*97,cx+sn*93,cy-cs*93,fill='#aab8c5')
-            compass.create_text(cx+sn*84,cy-cs*84,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',9 if i%2==0 else 7))
+            compass.create_text(cx+sn*84,cy-cs*84,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',10 if i%2==0 else 8))
         compass.create_polygon(100,1,110,1,105,9,fill='white')
         compass.create_text(cx,211,text=f'Y {round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white')
         compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec')
+        compass.scale('all',0,0,2,2)
     def toggle_compass():
         compass_heading[0]=None
         draw()
@@ -2092,16 +2094,21 @@ def model_preview(parent, path=None, appearance_source=None):
                         segment(a,b,color,8)
                         label(project(*b)[:2],("+" if sign>0 else "-")+"XYZ"[axis],color)
 
-        for widget in axis_labels:widget.place_forget()
+        positions=[None]*6
         if direct_requested and show_axes.get():
             floor=min(-v[1] if flip_y else v[1] for v in vertices)
             for axis in range(3):
                 for j,sign in enumerate((-1,1)):
                     b=[0.,floor,0.];b[axis]+=sign*.65
                     x,y,_=project(*b)
-                    x,y=x*dw/w,y*dh/h
+                    x,y=round(x*dw/w),round(y*dh/h)
                     if 0<=x<dw and 0<=y<dh:
-                        axis_labels[axis*2+j].place(x=x,y=y,anchor='center')
+                        positions[axis*2+j]=(x,y)
+        for i,(widget,pos) in enumerate(zip(axis_labels,positions)):
+            if pos==axis_label_positions[i]:continue
+            if pos is None:widget.place_forget()
+            else:widget.place(x=pos[0],y=pos[1],anchor='center')
+            axis_label_positions[i]=pos
         if not wire.get() or direct_requested:
             from PIL import ImageDraw
             image=None if direct_requested else Image.new("RGBA",(w,h),"#20252b")
