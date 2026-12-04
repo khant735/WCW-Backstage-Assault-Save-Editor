@@ -91,6 +91,7 @@ struct Session {
   bool lineList=false;
   auto m=wcw::loadCandidateMesh(meshPath,&lineList);
   if(lineList&&!window)throw std::runtime_error("Line geometry requires direct presentation");
+  if(window)m.deduplicate();
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
   auto bytes=f.tellg();uint32_t side=0;
   for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
@@ -123,6 +124,7 @@ struct Session {
   if(!swapchain)throw std::runtime_error("Line overlay requires direct presentation");
   bool isLine=false;auto m=wcw::loadCandidateMesh(path,&isLine);
   if(!isLine)throw std::runtime_error("Expected WCL2 overlay");
+  m.deduplicate();
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
   auto bytes=f.tellg();uint32_t side=0;
   for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
