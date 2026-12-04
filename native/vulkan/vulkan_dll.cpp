@@ -100,7 +100,7 @@ struct Session {
   f.close();c.init(window);VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);gpu=props.deviceName;
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
-  mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3);
+  mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3,c.queue,c.pool);
   if(window){
    swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync,true);
    auto extent=swapchain->size();
@@ -131,7 +131,7 @@ struct Session {
   f.seekg(0);std::vector<uint8_t> rgba(size_t(side)*side*4);
   if(!f.read(reinterpret_cast<char*>(rgba.data()),rgba.size()))throw std::runtime_error("Truncated line atlas");
   auto a=std::make_unique<Atlas>(c,side);a->init();
-  auto mBuffer=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,2);
+  auto mBuffer=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,2,c.queue,c.pool);
   auto p=std::make_unique<wcw::MeshPipeline>(c.device,renderPass(),shaders,VK_PRIMITIVE_TOPOLOGY_LINE_LIST);
   auto b=std::make_unique<wcw::MeshTextureBinding>(c.device,p->descriptors,a->view,VK_FILTER_NEAREST);
   wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
