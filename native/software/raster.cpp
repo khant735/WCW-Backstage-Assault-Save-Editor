@@ -66,6 +66,24 @@ static WCW_AVX_TARGET void gather8(const uint8_t* texture,const int* offsets,int
     _mm256_storeu_si256(reinterpret_cast<__m256i*>(pixels),result);
     _mm256_zeroupper();
 }
+// Store only fully opaque, depth-tested lanes. Partial alpha stays scalar.
+static WCW_AVX_TARGET int storeOpaque8(uint8_t* rgba,float* depth,int32_t* picking,const uint32_t* pixels,const float* zs,int bits,int face){
+    __m256i colors=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(pixels));
+    __m256i active=_mm256_setr_epi32(-(!!(bits&1)),-(!!(bits&2)),-(!!(bits&4)),-(!!(bits&8)),-(!!(bits&16)),-(!!(bits&32)),-(!!(bits&64)),-(!!(bits&128)));
+    __m256i opaque=_mm256_and_si256(active,_mm256_cmpeq_epi32(_mm256_srli_epi32(colors,24),_mm256_set1_epi32(255)));
+    int done=_mm256_movemask_ps(_mm256_castsi256_ps(opaque));
+    if(done==255){
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(rgba),colors);
+        _mm256_storeu_ps(depth,_mm256_loadu_ps(zs));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(picking),_mm256_set1_epi32(face));
+    }else if(done){
+        _mm256_maskstore_epi32(reinterpret_cast<int*>(rgba),opaque,colors);
+        _mm256_maskstore_ps(depth,opaque,_mm256_loadu_ps(zs));
+        _mm256_maskstore_epi32(picking,opaque,_mm256_set1_epi32(face));
+    }
+    _mm256_zeroupper();
+    return done;
+}
 #endif
 API int wcw_raster_capabilities() {
 #ifdef WCW_SSE
@@ -254,6 +272,8 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                             if(bits&&(bits&(bits-1))){
                                 uint32_t pixels[8]{};
                                 gather8(q.texture,offsets,bits,pixels);
+                                const int base=y*w+x;
+                                bits&=~storeOpaque8(rgba+4*base,depth+base,picking+base,pixels,zs,bits,q.face);
                                 for(int lane=0;lane<8;++lane)if(bits&(1<<lane)){
                                     uint8_t texel[4];std::memcpy(texel,&pixels[lane],4);
                                     shade(x+lane,sus[lane],svs[lane],zs[lane],texel);
