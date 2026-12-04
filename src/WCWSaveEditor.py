@@ -2637,18 +2637,19 @@ def model_preview(parent, path=None, appearance_source=None):
         y=-pz*math.cos(yaw)*math.sin(pitch)
         return x*math.cos(r)-y*math.sin(r),-(x*math.sin(r)+y*math.cos(r))
     def sync_camera():
-        # Tk Scale rounds its linked variable to its configured resolution.
-        # Keep camera state authoritative; never read back rounded slider values
-        # when processing mouse movement.
         camera_vars[0].set(round(math.degrees(state[0])%360,1))
         camera_vars[1].set(round(math.degrees(state[1])%360,1))
         camera_vars[2].set(round(state[2],2))
         camera_vars[4].set(round(-state[4]))
         camera_vars[5].set(round(state[3]))
         camera_vars[6].set(round(state[5]))
+    camera_job=[None]
     def queue_camera_draw():
-        # draw already coalesces pending frames and applies the FPS limit.
-        draw()
+        if camera_job[0] is not None:return
+        def finish():
+            camera_job[0]=None
+            if canvas.winfo_exists():draw()
+        camera_job[0]=canvas.after(35,finish)
     def camera_change(index,value):
         v=float(value)
         if index<2:state[index]=math.radians(v)
@@ -2685,42 +2686,17 @@ def model_preview(parent, path=None, appearance_source=None):
     scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Compass",variable=show_compass,command=toggle_compass).pack(side="left")
     scaled_checkbox(guide_controls,text="XYZ radar",variable=show_radar,command=draw).pack(side="left")
-    drag_origin=[None]
     def start(event):
         canvas.focus_set()
-        drag_origin[0]=(event.x_root,event.y_root)
-    def move_camera_pointer(x,y,pan=False):
-        previous=drag_origin[0]
-        drag_origin[0]=(x,y)
-        if previous is None:return
-        dx,dy=x-previous[0],y-previous[1]
-        if not (dx or dy):return
-        if pan:
-            state[3]=max(-4096,min(4096,state[3]+dx))
-            state[4]=max(-4096,min(4096,state[4]+dy))
-        else:
-            state[0]+=dx*.01
-            state[1]+=dy*.01
-        sync_camera()
-        queue_camera_draw()
+        last[:]=[event.x,event.y]
     def drag(event,pan=False):
-        move_camera_pointer(event.x_root,event.y_root,pan)
-    def stop_drag(event=None):
-        drag_origin[0]=None
-    def zoom(event):
-        delta=getattr(event,'delta',0)
-        if not delta:return "break"
-        state[2]=max(.15,min(12,state[2]*1.1**(delta/120.0)))
-        sync_camera()
+        dx,dy=event.x-last[0],event.y-last[1];start(event)
+        if pan:
+            state[3]=max(-4096,min(4096,state[3]+dx));state[4]=max(-4096,min(4096,state[4]+dy));sync_camera()
+        else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
         queue_camera_draw()
-        return "break"
-    def viewport_wheel(event):
-        # Windows sends wheel messages to the focused window, not necessarily
-        # the widget beneath the pointer. Accept them only over this viewport.
-        x,y=event.x_root-canvas.winfo_rootx(),event.y_root-canvas.winfo_rooty()
-        if 0<=x<canvas.winfo_width() and 0<=y<canvas.winfo_height():
-            return zoom(event)
-
+    def zoom(event):
+        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
     def reset():
         state[:]=[0.,0.,1.,0.,0.,0.];roll.set(0);sync_camera();draw()
     scaled_checkbox(controls,text="Textures",variable=textured,command=draw).pack(side="left")
@@ -2800,44 +2776,10 @@ def model_preview(parent, path=None, appearance_source=None):
     # A release is one physical key stroke on Windows, regardless of auto-repeat.
     for key,index,delta in camera_bindings:
         canvas.bind("<KeyRelease-"+key+">",lambda e,i=index,d=delta:arrow_camera(i,d))
-    canvas.bind("<Configure>",redraw_after_resize)
-    canvas.bind("<ButtonPress-1>",start)
-    canvas.bind("<B1-Motion>",drag)
-    canvas.bind("<ButtonPress-3>",start)
-    canvas.bind("<B3-Motion>",lambda e:drag(e,True))
-    canvas.bind("<MouseWheel>",zoom)
-    win.bind("<MouseWheel>",viewport_wheel,add="+")
+    canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
+    canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
-    def viewport_event(event,action):
-        event.x=event.x_root-canvas.winfo_rootx()
-        event.y=event.y_root-canvas.winfo_rooty()
-        return action(event)
-    for widget in (radar,compass,fps_overlay,*axis_labels):
-        for sequence,action in (("<ButtonPress-1>",start),("<B1-Motion>",drag),
-                                ("<ButtonPress-3>",start),("<B3-Motion>",lambda e:drag(e,True)),
-                                ("<MouseWheel>",zoom),("<Control-Button-1>",inspect_pixel)):
-            widget.bind(sequence,lambda e,a=action:viewport_event(e,a))
-    for widget in (canvas,radar,compass,fps_overlay,*axis_labels):
-        widget.bind("<ButtonRelease-1>",stop_drag,add="+")
-        widget.bind("<ButtonRelease-3>",stop_drag,add="+")
-    # Direct Vulkan presentation can interfere with Tk motion delivery on Windows.
-    # Sample the actual pointer while a viewport button is held; use the same
-    # absolute origin as event callbacks so motion is never applied twice.
-    if sys.platform=='win32':
-        import ctypes
-        mouse_state=ctypes.windll.user32.GetAsyncKeyState
-        def poll_viewport_drag():
-            if renderer_closed or not canvas.winfo_exists():return
-            left=bool(mouse_state(1)&0x8000)
-            right=bool(mouse_state(2)&0x8000)
-            if drag_origin[0] is not None:
-                if left or right:
-                    x,y=canvas.winfo_pointerxy()
-                    move_camera_pointer(x,y,right and not left)
-                else:stop_drag()
-            canvas.after(16,poll_viewport_drag)
-        canvas.after(16,poll_viewport_drag)
-    canvas.after_idle(canvas.focus_set)
+    canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
     if appearance_source is not None:
         live=tk.StringVar()
         tk.Label(win,textvariable=live,wraplength=760).pack()
