@@ -1782,6 +1782,37 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_text=tk.StringVar(value='Render FPS: —')
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
+    show_compass=tk.BooleanVar(value=True)
+    compass=tk.Canvas(canvas,width=132,height=150,bg='#20252b',highlightthickness=0)
+    compass_heading=[None]
+    def update_compass(yaw):
+        if not show_compass.get():
+            compass.place_forget()
+            compass_heading[0]=None
+            return
+        heading=math.degrees(yaw)%360
+        if compass_heading[0]==heading:return
+        compass_heading[0]=heading
+        compass.place(relx=1,x=-8,y=8,anchor='ne')
+        compass.delete('all')
+        cx,cy=66,65
+        compass.create_oval(8,7,124,123,fill='#10161c',outline='#82909d')
+        names=('N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW')
+        for i,name in enumerate(names):
+            a=math.radians(i*22.5-heading)
+            sn,cs=math.sin(a),math.cos(a)
+            compass.create_line(cx+sn*55,cy-cs*55,cx+sn*49,cy-cs*49,fill='#aab8c5')
+            compass.create_text(cx+sn*39,cy-cs*39,text=name,fill='#ff6868' if i==0 else '#e1e7ec',font=('TkDefaultFont',8 if i%2==0 else 6))
+        a=-math.radians(heading)
+        sn,cs=math.sin(a),math.cos(a)
+        compass.create_line(cx,cy,cx+sn*25,cy-cs*25,fill='#ef5350',width=3,arrow='last')
+        compass.create_line(cx,cy,cx-sn*22,cy+cs*22,fill='#c0cad4',width=2)
+        compass.create_polygon(61,2,71,2,66,10,fill='white')
+        compass.create_text(cx,136,text=f'{round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white')
+    def toggle_compass():
+        compass_heading[0]=None
+        draw()
+
     fps_stats={}
     benchmark=None
     benchmark_results=[]
@@ -1977,6 +2008,7 @@ def model_preview(parent, path=None, appearance_source=None):
             rendered=None;pixel_faces=[]
             canvas.delete('all')
         yaw,pitch,zoom,px,py=state
+        update_compass(yaw)
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
         display_size=(dw,dh)
@@ -2486,6 +2518,7 @@ def model_preview(parent, path=None, appearance_source=None):
     guide_controls=tk.Frame(camera_bar);guide_controls.pack()
     scaled_checkbox(guide_controls,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
+    scaled_checkbox(guide_controls,text="Compass",variable=show_compass,command=toggle_compass).pack(side="left")
     def start(event):
         canvas.focus_set()
         last[:]=[event.x,event.y]
@@ -2562,7 +2595,7 @@ def model_preview(parent, path=None, appearance_source=None):
         resize_job[0]=canvas.after(120,finish)
     def hot_toggle(var,action=draw):
         var.set(not var.get());action();return "break"
-    for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw)):
+    for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw),("F8",show_compass,toggle_compass)):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
     def arrow_camera(index,delta):
         camera_step(index,delta);return "break"
