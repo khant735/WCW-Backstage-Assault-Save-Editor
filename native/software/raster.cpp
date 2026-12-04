@@ -38,7 +38,8 @@ static bool avx2_supported() {
 #endif
 }
 static WCW_AVX_TARGET int coverage8(int x,float cx,float ux,float vx,float ur,float vr,
-    float az,float bz,float cz,const float* depth,float* us,float* vs,float* ts,float* zs) {
+    float az,float bz,float cz,const float* depth,float* zs,
+    float au,float bu,float cu,float av,float bv,float cv,bool textured,float* sus,float* svs) {
     __m256 dx=_mm256_sub_ps(_mm256_add_ps(_mm256_setr_ps(float(x),float(x+1),float(x+2),float(x+3),float(x+4),float(x+5),float(x+6),float(x+7)),_mm256_set1_ps(.5f)),_mm256_set1_ps(cx));
     __m256 u=_mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(ux),dx),_mm256_set1_ps(ur));
     __m256 v=_mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(vx),dx),_mm256_set1_ps(vr));
@@ -47,7 +48,12 @@ static WCW_AVX_TARGET int coverage8(int x,float cx,float ux,float vx,float ur,fl
     __m256 mask=_mm256_and_ps(_mm256_and_ps(_mm256_cmp_ps(u,eps,_CMP_GE_OQ),_mm256_cmp_ps(v,eps,_CMP_GE_OQ)),_mm256_cmp_ps(t,eps,_CMP_GE_OQ));
     __m256 z=_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(u,_mm256_set1_ps(az)),_mm256_mul_ps(v,_mm256_set1_ps(bz))),_mm256_mul_ps(t,_mm256_set1_ps(cz)));
     int bits=_mm256_movemask_ps(_mm256_and_ps(mask,_mm256_cmp_ps(z,_mm256_loadu_ps(depth),_CMP_GT_OQ)));
-    if(bits){_mm256_storeu_ps(us,u);_mm256_storeu_ps(vs,v);_mm256_storeu_ps(ts,t);_mm256_storeu_ps(zs,z);}
+    if(bits)_mm256_storeu_ps(zs,z);
+    if(bits&&textured){
+        __m256 su=_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(u,_mm256_set1_ps(au)),_mm256_mul_ps(v,_mm256_set1_ps(bu))),_mm256_mul_ps(t,_mm256_set1_ps(cu)));
+        __m256 sv=_mm256_sub_ps(_mm256_sub_ps(_mm256_sub_ps(_mm256_set1_ps(1.f),_mm256_mul_ps(u,_mm256_set1_ps(av))),_mm256_mul_ps(v,_mm256_set1_ps(bv))),_mm256_mul_ps(t,_mm256_set1_ps(cv)));
+        _mm256_storeu_ps(sus,su);_mm256_storeu_ps(svs,sv);
+    }
     _mm256_zeroupper();
     return bits;
 }
@@ -196,15 +202,15 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                 int left=std::max(x0,p.left),right=std::min(x1,p.right);
                 int top=std::max(y0,p.top),bottom=std::min(y1,p.bottom);
                 if(left>=right||top>=bottom)continue;
+                const bool textured=q.texture&&q.tw>0&&q.th>0&&q.tw<=8192&&q.th<=8192;
                 for(int y=top;y<bottom;++y) {
                     float ur=p.uy*(y+.5f-c.y),vr=p.vy*(y+.5f-c.y);
-                    auto shade=[&](int x,float u,float v,float t,float z) {
+                    auto shade=[&](int x,float su,float sv,float z) {
                     int p=y*w+x;
                     if(!std::isfinite(z)||z<=depth[p]) return;
                     const uint8_t fallback[4]={133,151,168,255};
                     const uint8_t* src=fallback;
-                    if(q.texture&&q.tw>0&&q.th>0&&q.tw<=8192&&q.th<=8192) {
-                        float su=u*a.u+v*b.u+t*c.u,sv=1-u*a.v-v*b.v-t*c.v;
+                    if(textured) {
                         if(!std::isfinite(su)||!std::isfinite(sv)) return;
                         auto coord=[&](float f,int n){
                             f=q.wrap?f-std::floor(f):std::clamp(f,0.f,1.f);
@@ -226,9 +232,9 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                     int x=left;
 #ifdef WCW_SSE
                     if(simd==4)for(;x+8<=right;x+=8) {
-                        float us[8],vs[8],ts[8],zs[8];
-                        int bits=coverage8(x,c.x,p.ux,p.vx,ur,vr,a.z,b.z,c.z,depth+y*w+x,us,vs,ts,zs);
-                        for(int lane=0;lane<8;++lane)if(bits&(1<<lane))shade(x+lane,us[lane],vs[lane],ts[lane],zs[lane]);
+                        float zs[8],sus[8]{},svs[8]{};
+                        int bits=coverage8(x,c.x,p.ux,p.vx,ur,vr,a.z,b.z,c.z,depth+y*w+x,zs,a.u,b.u,c.u,a.v,b.v,c.v,textured,sus,svs);
+                        for(int lane=0;lane<8;++lane)if(bits&(1<<lane))shade(x+lane,sus[lane],svs[lane],zs[lane]);
                     }
                     if(simd!=1)for(;x+4<=right;x+=4) {
                         __m128 dx=_mm_sub_ps(_mm_add_ps(_mm_setr_ps(float(x),float(x+1),float(x+2),float(x+3)),_mm_set1_ps(.5f)),_mm_set1_ps(c.x));
@@ -240,15 +246,20 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                         __m128 z=_mm_add_ps(_mm_add_ps(_mm_mul_ps(u,_mm_set1_ps(a.z)),_mm_mul_ps(v,_mm_set1_ps(b.z))),_mm_mul_ps(t,_mm_set1_ps(c.z)));
                         int bits=_mm_movemask_ps(_mm_and_ps(mask,_mm_cmpgt_ps(z,_mm_loadu_ps(depth+y*w+x))));
                         if(!bits)continue;
-                        float us[4],vs[4],ts[4],zs[4];
-                        _mm_storeu_ps(us,u);_mm_storeu_ps(vs,v);_mm_storeu_ps(ts,t);_mm_storeu_ps(zs,z);
-                        for(int lane=0;lane<4;++lane)if(bits&(1<<lane))shade(x+lane,us[lane],vs[lane],ts[lane],zs[lane]);
+                        float sus[4]{},svs[4]{},zs[4];
+                        _mm_storeu_ps(zs,z);
+                        if(textured){
+                            __m128 su=_mm_add_ps(_mm_add_ps(_mm_mul_ps(u,_mm_set1_ps(a.u)),_mm_mul_ps(v,_mm_set1_ps(b.u))),_mm_mul_ps(t,_mm_set1_ps(c.u)));
+                            __m128 sv=_mm_sub_ps(_mm_sub_ps(_mm_sub_ps(_mm_set1_ps(1.f),_mm_mul_ps(u,_mm_set1_ps(a.v))),_mm_mul_ps(v,_mm_set1_ps(b.v))),_mm_mul_ps(t,_mm_set1_ps(c.v)));
+                            _mm_storeu_ps(sus,su);_mm_storeu_ps(svs,sv);
+                        }
+                        for(int lane=0;lane<4;++lane)if(bits&(1<<lane))shade(x+lane,sus[lane],svs[lane],zs[lane]);
                     }
 #endif
                     for(;x<right;++x) {
                         float u=p.ux*(x+.5f-c.x)+ur,v=p.vx*(x+.5f-c.x)+vr,t=1-u-v;
                         if(u< -1e-8f||v< -1e-8f||t< -1e-8f)continue;
-                        shade(x,u,v,t,u*a.z+v*b.z+t*c.z);
+                        shade(x,textured?u*a.u+v*b.u+t*c.u:0.f,textured?1-u*a.v-v*b.v-t*c.v:0.f,u*a.z+v*b.z+t*c.z);
                     }
                 }
             }
