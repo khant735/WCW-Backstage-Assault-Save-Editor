@@ -2637,6 +2637,9 @@ def model_preview(parent, path=None, appearance_source=None):
         y=-pz*math.cos(yaw)*math.sin(pitch)
         return x*math.cos(r)-y*math.sin(r),-(x*math.sin(r)+y*math.cos(r))
     def sync_camera():
+        # Tk Scale rounds its linked variable to its configured resolution.
+        # Keep camera state authoritative; never read back rounded slider values
+        # when processing mouse movement.
         camera_vars[0].set(round(math.degrees(state[0])%360,1))
         camera_vars[1].set(round(math.degrees(state[1])%360,1))
         camera_vars[2].set(round(state[2],2))
@@ -2705,7 +2708,19 @@ def model_preview(parent, path=None, appearance_source=None):
     def stop_drag(event=None):
         drag_origin[0]=None
     def zoom(event):
-        state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
+        delta=getattr(event,'delta',0)
+        if not delta:return "break"
+        state[2]=max(.15,min(12,state[2]*1.1**(delta/120.0)))
+        sync_camera()
+        queue_camera_draw()
+        return "break"
+    def viewport_wheel(event):
+        # Windows sends wheel messages to the focused window, not necessarily
+        # the widget beneath the pointer. Accept them only over this viewport.
+        x,y=event.x_root-canvas.winfo_rootx(),event.y_root-canvas.winfo_rooty()
+        if 0<=x<canvas.winfo_width() and 0<=y<canvas.winfo_height():
+            return zoom(event)
+
     def reset():
         state[:]=[0.,0.,1.,0.,0.,0.];roll.set(0);sync_camera();draw()
     scaled_checkbox(controls,text="Textures",variable=textured,command=draw).pack(side="left")
@@ -2791,6 +2806,7 @@ def model_preview(parent, path=None, appearance_source=None):
     canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<B3-Motion>",lambda e:drag(e,True))
     canvas.bind("<MouseWheel>",zoom)
+    win.bind("<MouseWheel>",viewport_wheel,add="+")
     canvas.bind("<Control-Button-1>",inspect_pixel)
     def viewport_event(event,action):
         event.x=event.x_root-canvas.winfo_rootx()
