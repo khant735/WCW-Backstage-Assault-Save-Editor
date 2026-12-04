@@ -2643,13 +2643,9 @@ def model_preview(parent, path=None, appearance_source=None):
         camera_vars[4].set(round(-state[4]))
         camera_vars[5].set(round(state[3]))
         camera_vars[6].set(round(state[5]))
-    camera_job=[None]
     def queue_camera_draw():
-        if camera_job[0] is not None:return
-        def finish():
-            camera_job[0]=None
-            if canvas.winfo_exists():draw()
-        camera_job[0]=canvas.after(35,finish)
+        # draw already coalesces pending frames and applies the FPS limit.
+        draw()
     def camera_change(index,value):
         v=float(value)
         if index<2:state[index]=math.radians(v)
@@ -2765,31 +2761,29 @@ def model_preview(parent, path=None, appearance_source=None):
         var.set(not var.get());action();return "break"
     for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw),("F8",show_compass,toggle_compass)):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
-    held_camera_keys=set()
-    def camera_key_press(event,index,delta):
-        if event.keycode not in held_camera_keys:
-            held_camera_keys.add(event.keycode)
-            camera_step(index,delta)
+    def arrow_camera(index,delta):
+        camera_step(index,delta)
         return "break"
-    def camera_key_release(event):
-        held_camera_keys.discard(event.keycode)
-    def clear_camera_keys(event=None):
-        held_camera_keys.clear()
-    for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
-                            ("a",3,-1),("A",3,-1),("d",3,1),("D",3,1),
-                            ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
-                            ("Shift-Left",5,-1),("Shift-Right",5,1),
-                            ("Shift-Up",6,1),("Shift-Down",6,-1)):
-        win.bind("<KeyPress-"+key+">",lambda e,i=index,d=delta:camera_key_press(e,i,d))
-    win.bind("<KeyRelease>",camera_key_release,add="+")
-    canvas.bind("<FocusOut>",clear_camera_keys,add="+")
-    canvas.bind("<Destroy>",clear_camera_keys,add="+")
+    camera_bindings=(("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
+                     ("a",3,-1),("A",3,-1),("d",3,1),("D",3,1),
+                     ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
+                     ("Shift-Left",5,-1),("Shift-Right",5,1),
+                     ("Shift-Up",6,1),("Shift-Down",6,-1))
+    # A release is one physical key stroke on Windows, regardless of auto-repeat.
+    for key,index,delta in camera_bindings:
+        canvas.bind("<KeyRelease-"+key+">",lambda e,i=index,d=delta:arrow_camera(i,d))
+    canvas.bind("<Configure>",redraw_after_resize)
+    canvas.bind("<ButtonPress-1>",start)
+    canvas.bind("<B1-Motion>",drag)
+    canvas.bind("<ButtonPress-3>",start)
+    canvas.bind("<B3-Motion>",lambda e:drag(e,True))
+    canvas.bind("<MouseWheel>",zoom)
+    canvas.bind("<Control-Button-1>",inspect_pixel)
     def viewport_event(event,action):
         event.x=event.x_root-canvas.winfo_rootx()
         event.y=event.y_root-canvas.winfo_rooty()
         return action(event)
-    canvas.bind("<Configure>",redraw_after_resize)
-    for widget in (canvas,radar,compass,fps_overlay,*axis_labels):
+    for widget in (radar,compass,fps_overlay,*axis_labels):
         for sequence,action in (("<ButtonPress-1>",start),("<B1-Motion>",drag),
                                 ("<ButtonPress-3>",start),("<B3-Motion>",lambda e:drag(e,True)),
                                 ("<MouseWheel>",zoom),("<Control-Button-1>",inspect_pixel)):
