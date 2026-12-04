@@ -1399,9 +1399,9 @@ def model_preview(parent, path=None, appearance_source=None):
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
     mode_button=tk.Menubutton(controls,text='Window mode',menu=install_window_modes(win,canvas),relief='raised')
     mode_button.pack(side='left')
-    state=[0.0,0.0,1.0,0.0,0.0];last=[0,0]
+    state=[0.0,0.0,1.0,0.0,0.0,0.0];last=[0,0]
     roll=tk.DoubleVar(value=0); show_grid=tk.BooleanVar(value=True); show_axes=tk.BooleanVar(value=True)
-    camera_vars=[tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=1),roll,tk.DoubleVar(value=0)]
+    camera_vars=[tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=1),roll,tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=0)]
     wire=tk.BooleanVar(value=False);flip=tk.BooleanVar(value=True)
     textured=tk.BooleanVar(value=bool(materials));palette=tk.StringVar(value='Original materials')
     isolate=tk.BooleanVar(value=False); wrap_uv=tk.BooleanVar(value=False)
@@ -1655,8 +1655,9 @@ def model_preview(parent, path=None, appearance_source=None):
         vsync=gpu_vsync.get()
         frames=int(gpu_frames.get())
         key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,frames,geometry_key)
-        yaw,pitch,zoom,px,py=state
-        matrix=camera_matrix(camera_vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
+        yaw,pitch,zoom,px,py,pz=state
+        zx,zy=depth_pan(yaw,pitch,pz)
+        matrix=camera_matrix(camera_vertices,yaw,pitch,zoom,(px+zx)*ratio,(py+zy)*ratio,roll.get(),flip.get(),w,h)
         def work():
             nonlocal gpu_dll_error
             if gpu_state.get('key')!=key:
@@ -2052,7 +2053,7 @@ def model_preview(parent, path=None, appearance_source=None):
         if wire.get() and not direct_requested:
             rendered=None;pixel_faces=[]
             canvas.delete('all')
-        yaw,pitch,zoom,px,py=state
+        yaw,pitch,zoom,px,py,pz=state
         update_compass(yaw,pitch,roll.get())
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
@@ -2061,7 +2062,8 @@ def model_preview(parent, path=None, appearance_source=None):
         ratio=1 if wire.get() else min(1,limit/max(dw,dh))
         w,h=max(1,round(dw*ratio)),max(1,round(dh*ratio))
         scale=min(w,h)*.85*zoom
-        cx=w/2+px*ratio;cy=h/2+py*ratio
+        zx,zy=depth_pan(yaw,pitch,pz)
+        cx=w/2+(px+zx)*ratio;cy=h/2+(py+zy)*ratio
         cr,sr=math.cos(math.radians(roll.get())),math.sin(math.radians(roll.get()))
         def project(x,y,z):
             x,z=x*c+z*s,-x*s+z*c
@@ -2532,11 +2534,19 @@ def model_preview(parent, path=None, appearance_source=None):
         if p:
             try:rendered.save(p,format="PNG")
             except OSError as e:messagebox.showerror("Export PNG",str(e),parent=win)
+    def depth_pan(yaw,pitch,pz):
+        # Project a world-Z translation into the orthographic screen plane.
+        r=math.radians(roll.get())
+        x=pz*math.sin(yaw)
+        y=-pz*math.cos(yaw)*math.sin(pitch)
+        return x*math.cos(r)-y*math.sin(r),-(x*math.sin(r)+y*math.cos(r))
     def sync_camera():
         camera_vars[0].set(round(math.degrees(state[0])%360,1))
         camera_vars[1].set(round(math.degrees(state[1])%360,1))
         camera_vars[2].set(round(state[2],2))
         camera_vars[4].set(round(-state[4]))
+        camera_vars[5].set(round(state[3]))
+        camera_vars[6].set(round(state[5]))
     camera_job=[None]
     def queue_camera_draw():
         if camera_job[0] is not None:return
@@ -2549,6 +2559,8 @@ def model_preview(parent, path=None, appearance_source=None):
         if index<2:state[index]=math.radians(v)
         elif index==2:state[2]=v
         elif index==4:state[4]=-v
+        elif index==5:state[3]=v
+        elif index==6:state[5]=v
         else:roll.set(v)
         queue_camera_draw()
     def camera_step(index,delta):
@@ -2557,13 +2569,13 @@ def model_preview(parent, path=None, appearance_source=None):
             v=round(v,2)
             if v>12:v=.15
             elif v<.15:v=12
-        elif index==4:v=max(-4096,min(4096,v))
+        elif index>=4:v=max(-4096,min(4096,v))
         else:v=v%360
         camera_vars[index].set(v);camera_change(index,v)
     def cardinal(degrees):
         state[0]=math.radians(degrees);state[1]=0.;roll.set(0);sync_camera();draw()
     camera_bar=tk.Frame(win);camera_bar.pack(fill="x")
-    for i,(name,low,high,step) in enumerate((("Yaw",0,360,1),("Pitch",0,360,1),("Zoom",.15,12,.05),("R / Roll",0,360,1),("Y position",-4096,4096,1))):
+    for i,(name,low,high,step) in enumerate((("Yaw",0,360,1),("Pitch",0,360,1),("Zoom",.15,12,.05),("R / Roll",0,360,1),("Y position",-4096,4096,1),("X position",-4096,4096,1),("Z position",-4096,4096,1))):
         row=tk.Frame(camera_bar);row.pack(fill="x")
         tk.Label(row,text=name,width=10,anchor="w").pack(side="left")
         tk.Button(row,text="-",repeatdelay=350,repeatinterval=60,command=lambda i=i,step=step:camera_step(i,-step)).pack(side="left")
@@ -2583,13 +2595,13 @@ def model_preview(parent, path=None, appearance_source=None):
     def drag(event,pan=False):
         dx,dy=event.x-last[0],event.y-last[1];start(event)
         if pan:
-            state[3]+=dx;state[4]=max(-4096,min(4096,state[4]+dy));sync_camera()
+            state[3]=max(-4096,min(4096,state[3]+dx));state[4]=max(-4096,min(4096,state[4]+dy));sync_camera()
         else:state[0]+=dx*.01;state[1]+=dy*.01;sync_camera()
         queue_camera_draw()
     def zoom(event):
         state[2]=max(.15,min(12,state[2]*(1.1 if event.delta>0 else 1/1.1)));sync_camera();queue_camera_draw()
     def reset():
-        state[:]=[0.,0.,1.,0.,0.];roll.set(0);sync_camera();draw()
+        state[:]=[0.,0.,1.,0.,0.,0.];roll.set(0);sync_camera();draw()
     scaled_checkbox(controls,text="Textures",variable=textured,command=draw).pack(side="left")
     combo=ttk.Combobox(controls,textvariable=palette,state="readonly",values=["Original materials",*dict.fromkeys([*materials,*[m for _,m in face_uv if m is not None]])],width=20)
     combo.pack(side="left");combo.bind("<<ComboboxSelected>>",draw)
