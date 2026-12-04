@@ -2482,9 +2482,10 @@ def model_preview(parent, path=None, appearance_source=None):
     directions=tk.Frame(camera_bar);directions.pack()
     for i,name in enumerate(("N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW")):
         degrees=i*22.5
-        tk.Button(directions,text=name,command=lambda d=degrees:cardinal(d)).pack(side="left")
-    scaled_checkbox(directions,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
-    scaled_checkbox(directions,text="Grid",variable=show_grid,command=draw).pack(side="left")
+        tk.Button(directions,text=name,width=5,command=lambda d=degrees:cardinal(d)).grid(row=i//4,column=i%4,sticky="ew",padx=2,pady=1)
+    guide_controls=tk.Frame(camera_bar);guide_controls.pack()
+    scaled_checkbox(guide_controls,text="XYZ axes",variable=show_axes,command=draw).pack(side="left")
+    scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
     def start(event):
         canvas.focus_set()
         last[:]=[event.x,event.y]
