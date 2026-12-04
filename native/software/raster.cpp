@@ -233,11 +233,29 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
         }
     } catch(...) {indexed=false;}
     if(!indexed){std::vector<size_t>().swap(offsets);std::vector<int>().swap(references);}
+    // Compact the work queue without changing the triangle order inside tiles.
+    std::vector<int> activeTiles;
+    bool compact=false;
+    if(indexed){
+        try{
+            activeTiles.reserve(nx*ny);
+            for(int id=0;id<nx*ny;++id)
+                if(offsets[id]!=offsets[id+1])activeTiles.push_back(id);
+            compact=true;
+        }catch(...){activeTiles.clear();}
+    }
+    const int jobs=compact?int(activeTiles.size()):nx*ny;
+    if(!jobs)return 0;
+    const int activeWorkers=std::min(requestedWorkers,jobs);
+    // Small batches reduce atomic contention while retaining dynamic balancing.
+    const int batch=std::clamp(jobs/(activeWorkers*32),1,8);
     std::atomic<int> next{0};
     auto run=[&] {
         for(;;) {
-            int id=next.fetch_add(1,std::memory_order_relaxed);
-            if(id>=nx*ny) break;
+            const int firstJob=next.fetch_add(batch,std::memory_order_relaxed);
+            if(firstJob>=jobs)break;
+            for(int job=firstJob;job<std::min(jobs,firstJob+batch);++job){
+            const int id=compact?activeTiles[job]:job;
             int x0=(id%nx)*tile,y0=(id/nx)*tile;
             int x1=std::min(w,x0+tile),y1=std::min(h,y0+tile);
             const size_t first=indexed?offsets[id]:0;
@@ -331,9 +349,9 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                 }
             }
         }
+        }
     };
-    workers=std::min(requestedWorkers,nx*ny);
     std::lock_guard<std::mutex> lock(*call_mutex);
-    pool->execute(workers,run);
+    if(activeWorkers==1)run();else pool->execute(activeWorkers,run);
     return 0;
 }
