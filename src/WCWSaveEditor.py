@@ -2139,8 +2139,13 @@ def model_preview(parent, path=None, appearance_source=None):
             rendered=None;pixel_faces=[]
             canvas.delete('all')
         yaw,pitch,zoom,px,py,pz=state
-        update_compass(yaw,pitch,roll.get())
-        update_radar(yaw,pitch,roll.get(),px,py,pz)
+        # HUD errors must not interrupt camera rendering.
+        try:
+            update_compass(yaw,pitch,roll.get())
+            update_radar(yaw,pitch,roll.get(),px,py,pz)
+        except (tk.TclError, ValueError, TypeError, NameError):
+            radar_cache[0]=None
+            radar.place_forget()
         c,s=math.cos(yaw),math.sin(yaw);d,e=math.cos(pitch),math.sin(pitch)
         dw,dh=max(1,canvas.winfo_width()),max(1,canvas.winfo_height())
         display_size=(dw,dh)
@@ -2767,9 +2772,7 @@ def model_preview(parent, path=None, appearance_source=None):
             camera_step(index,delta)
         return "break"
     def camera_key_release(event):
-        if event.keycode in held_camera_keys:
-            held_camera_keys.discard(event.keycode)
-            return "break"
+        held_camera_keys.discard(event.keycode)
     def clear_camera_keys(event=None):
         held_camera_keys.clear()
     for key,index,delta in (("Left",0,-1),("Right",0,1),("Up",1,-1),("Down",1,1),
@@ -2777,14 +2780,21 @@ def model_preview(parent, path=None, appearance_source=None):
                             ("w",4,1),("W",4,1),("s",4,-1),("S",4,-1),
                             ("Shift-Left",5,-1),("Shift-Right",5,1),
                             ("Shift-Up",6,1),("Shift-Down",6,-1)):
-        canvas.bind("<KeyPress-"+key+">",lambda e,i=index,d=delta:camera_key_press(e,i,d))
-    canvas.bind("<KeyRelease>",camera_key_release,add="+")
+        win.bind("<KeyPress-"+key+">",lambda e,i=index,d=delta:camera_key_press(e,i,d))
+    win.bind("<KeyRelease>",camera_key_release,add="+")
     canvas.bind("<FocusOut>",clear_camera_keys,add="+")
     canvas.bind("<Destroy>",clear_camera_keys,add="+")
-    canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
-    canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
-    canvas.bind("<Control-Button-1>",inspect_pixel)
-    canvas.bind("<B3-Motion>",lambda e:drag(e,True));canvas.bind("<MouseWheel>",zoom)
+    def viewport_event(event,action):
+        event.x=event.x_root-canvas.winfo_rootx()
+        event.y=event.y_root-canvas.winfo_rooty()
+        return action(event)
+    canvas.bind("<Configure>",redraw_after_resize)
+    for widget in (canvas,radar,compass,fps_overlay,*axis_labels):
+        for sequence,action in (("<ButtonPress-1>",start),("<B1-Motion>",drag),
+                                ("<ButtonPress-3>",start),("<B3-Motion>",lambda e:drag(e,True)),
+                                ("<MouseWheel>",zoom),("<Control-Button-1>",inspect_pixel)):
+            widget.bind(sequence,lambda e,a=action:viewport_event(e,a))
+    canvas.after_idle(canvas.focus_set)
     if appearance_source is not None:
         live=tk.StringVar()
         tk.Label(win,textvariable=live,wraplength=760).pack()
