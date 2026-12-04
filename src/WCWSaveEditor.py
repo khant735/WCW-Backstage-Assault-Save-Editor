@@ -1798,7 +1798,6 @@ def model_preview(parent, path=None, appearance_source=None):
     compass=tk.Canvas(canvas,width=630,height=696,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
     show_radar=tk.BooleanVar(value=True)
-    radar_size=tk.IntVar(value=420)
     radar=tk.Canvas(canvas,bg='#20252b',highlightthickness=0)
     radar_cache=[None]
     def update_radar(yaw,pitch,roll_degrees,px,py,pz):
@@ -1812,7 +1811,8 @@ def model_preview(parent, path=None, appearance_source=None):
             radar.place_forget()
             radar_cache[0]=None
             return
-        size=min(radar_size.get(),available)
+        # Match the compass's 600-pixel circular face when space permits.
+        size=min(882,available)
         key=(yaw,pitch,roll_degrees,px,py,pz,size,top)
         if radar_cache[0]==key:return
         radar_cache[0]=key
@@ -2681,7 +2681,6 @@ def model_preview(parent, path=None, appearance_source=None):
     scaled_checkbox(guide_controls,text="Grid",variable=show_grid,command=draw).pack(side="left")
     scaled_checkbox(guide_controls,text="Compass",variable=show_compass,command=toggle_compass).pack(side="left")
     scaled_checkbox(guide_controls,text="XYZ radar",variable=show_radar,command=draw).pack(side="left")
-    tk.Scale(guide_controls,from_=180,to=630,resolution=30,orient="horizontal",label="Radar size",variable=radar_size,command=lambda _:draw()).pack(side="left")
     def start(event):
         canvas.focus_set()
         last[:]=[event.x,event.y]
