@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <thread>
 #include <vector>
 #include <mutex>
@@ -56,6 +57,14 @@ static WCW_AVX_TARGET int coverage8(int x,float cx,float ux,float vx,float ur,fl
     }
     _mm256_zeroupper();
     return bits;
+}
+// Only active, validated texel offsets participate in the gather.
+static WCW_AVX_TARGET void gather8(const uint8_t* texture,const int* offsets,int bits,uint32_t* pixels){
+    __m256i indices=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(offsets));
+    __m256i mask=_mm256_setr_epi32(-(!!(bits&1)),-(!!(bits&2)),-(!!(bits&4)),-(!!(bits&8)),-(!!(bits&16)),-(!!(bits&32)),-(!!(bits&64)),-(!!(bits&128)));
+    __m256i result=_mm256_mask_i32gather_epi32(_mm256_setzero_si256(),reinterpret_cast<const int*>(texture),indices,mask,4);
+    _mm256_storeu_si256(reinterpret_cast<__m256i*>(pixels),result);
+    _mm256_zeroupper();
 }
 #endif
 API int wcw_raster_capabilities() {
@@ -205,17 +214,18 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                 const bool textured=q.texture&&q.tw>0&&q.th>0&&q.tw<=8192&&q.th<=8192;
                 for(int y=top;y<bottom;++y) {
                     float ur=p.uy*(y+.5f-c.y),vr=p.vy*(y+.5f-c.y);
-                    auto shade=[&](int x,float su,float sv,float z) {
+                    auto coord=[&](float f,int n){
+                        f=q.wrap?f-std::floor(f):std::clamp(f,0.f,1.f);
+                        return std::min(n-1,int(f*n));
+                    };
+                    auto shade=[&](int x,float su,float sv,float z,const uint8_t* sampled=nullptr) {
                     int p=y*w+x;
                     if(!std::isfinite(z)||z<=depth[p]) return;
                     const uint8_t fallback[4]={133,151,168,255};
                     const uint8_t* src=fallback;
-                    if(textured) {
+                    if(sampled)src=sampled;
+                    else if(textured) {
                         if(!std::isfinite(su)||!std::isfinite(sv)) return;
-                        auto coord=[&](float f,int n){
-                            f=q.wrap?f-std::floor(f):std::clamp(f,0.f,1.f);
-                            return std::min(n-1,int(f*n));
-                        };
                         src=q.texture+4*(coord(sv,q.th)*q.tw+coord(su,q.tw));
                     }
                     if(!src[3]) return;
@@ -234,6 +244,23 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                     if(simd==4)for(;x+8<=right;x+=8) {
                         float zs[8],sus[8]{},svs[8]{};
                         int bits=coverage8(x,c.x,p.ux,p.vx,ur,vr,a.z,b.z,c.z,depth+y*w+x,zs,a.u,b.u,c.u,a.v,b.v,c.v,textured,sus,svs);
+                        if(textured&&bits){
+                            int offsets[8]{};
+                            for(int lane=0;lane<8;++lane)if(bits&(1<<lane)){
+                                if(!std::isfinite(sus[lane])||!std::isfinite(svs[lane])||!std::isfinite(zs[lane])){bits&=~(1<<lane);continue;}
+                                offsets[lane]=coord(svs[lane],q.th)*q.tw+coord(sus[lane],q.tw);
+                            }
+                            // Sparse coverage is cheaper with ordinary scalar loads.
+                            if(bits&&(bits&(bits-1))){
+                                uint32_t pixels[8]{};
+                                gather8(q.texture,offsets,bits,pixels);
+                                for(int lane=0;lane<8;++lane)if(bits&(1<<lane)){
+                                    uint8_t texel[4];std::memcpy(texel,&pixels[lane],4);
+                                    shade(x+lane,sus[lane],svs[lane],zs[lane],texel);
+                                }
+                                continue;
+                            }
+                        }
                         for(int lane=0;lane<8;++lane)if(bits&(1<<lane))shade(x+lane,sus[lane],svs[lane],zs[lane]);
                     }
                     if(simd!=1)for(;x+4<=right;x+=4) {
