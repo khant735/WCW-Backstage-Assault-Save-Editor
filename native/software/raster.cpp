@@ -171,7 +171,14 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                    const Triangle* tris,int count,int workers) {
     if(w<=0||h<=0||w>8192||h>8192||count<0||!rgba||!depth||!picking||(!tris&&count)) return -1;
     const int simd=wcw_raster_get_mode();
-    constexpr int tile=32;
+    const unsigned hw=std::max(1u,std::thread::hardware_concurrency());
+    const int requestedWorkers=std::clamp(workers>0?workers:int(hw),1,64);
+    // Resolution-based starting point, constrained by available parallel work.
+    // This is a heuristic, not a measured hardware-specific optimum.
+    const int64_t area=int64_t(w)*h;
+    int tile=area<=640*480?16:area<=1920*1080?32:area<=4096LL*2160?64:128;
+    if(count>4096&&tile<128)tile*=2;
+    while(tile>16&&int64_t((w+tile-1)/tile)*((h+tile-1)/tile)<requestedWorkers*8LL)tile/=2;
     const int nx=(w+tile-1)/tile,ny=(h+tile-1)/tile;
     struct Prepared {
         int left=0,right=0,top=0,bottom=0;
@@ -325,8 +332,7 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
             }
         }
     };
-    unsigned hw=std::max(1u,std::thread::hardware_concurrency());
-    workers=std::clamp(workers>0?workers:int(hw),1,std::min(64,nx*ny));
+    workers=std::min(requestedWorkers,nx*ny);
     std::lock_guard<std::mutex> lock(*call_mutex);
     pool->execute(workers,run);
     return 0;
