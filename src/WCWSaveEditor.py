@@ -23,6 +23,8 @@ def repair(data):
     for a,_,crc in checksums(out):out[a:a+2]=crc.to_bytes(2,'little')
     return bytes(out)
 
+VOLUME_CHANNELS = ((1, 'Music Volume'), (0, 'Speech Volume'), (3, 'Sound FX'), (2, 'Crowd Volume'))
+
 def set_setting(data, index, value):
     if not 0 <= index < 4 or not 0 <= value <= 16: raise ValueError("Invalid setting")
     data[0x208+index]=value
@@ -3156,6 +3158,9 @@ def main():
         (0x21c4,0x2200,'Padding?','CAW trailing bytes'),
         (0x2200,SIZE,'Padding?','Trailing region (unverified)')]:
         region(a,b,c,n)
+    for index, name in VOLUME_CHANNELS:
+        region(0x204+index,0x205+index,'Settings',name+' — internal value')
+        region(0x208+index,0x209+index,'Settings',name+' — slider position')
     for i in range(51):
         a=0x3be+i*2
         region(a,a+2,'Progression?',f'Progression table entry {i+1}/51')
@@ -3175,11 +3180,11 @@ def main():
     coloured=tk.BooleanVar(value=True)
     detail=tk.StringVar(value='Hover over a byte for its offset and field')
     scaled_checkbox(controls,text='Colour hex',variable=coloured,command=lambda:show() if data is not None else None).pack(side='left')
-    jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header','Unlock flags','Progression mask','Hall of Champions','Progression table','Packed state']+[f'CAW {i+1}' for i in range(8)])
+    jump=ttk.Combobox(controls,state='readonly',width=16,values=['Header','Audio settings','Unlock flags','Progression mask','Hall of Champions','Progression table','Packed state']+[f'CAW {i+1}' for i in range(8)])
     jump.pack(side='left',padx=5)
     def go(event=None):
         if data is not None and jump.current()>=0:
-            targets=[0,0x280,0x298,0x2a0,0x3be,0x478]+[0x504+i*0x398 for i in range(8)]
+            targets=[0,0x200,0x280,0x298,0x2a0,0x3be,0x478]+[0x504+i*0x398 for i in range(8)]
             a=targets[jump.current()]
             area.see(f'{a//16+1}.0')
     jump.bind('<<ComboboxSelected>>',go)
@@ -3215,7 +3220,11 @@ def main():
         if data is None or i is None:return
         a,b,c,n=lookup[i] or (i,i+1,'Unknown','Unidentified byte')
         decoded=''
-        if 0x280<=i<0x290:
+        if 0x204<=i<0x20c:
+            index=(i-0x204)%4
+            level=data[0x208+index]; internal=data[0x204+index]
+            decoded=f'Slider: {level}/16 ({level*100/16:g}%); internal: {internal} (0x{internal:02X}); paired offsets: 0x{0x204+index:04X}, 0x{0x208+index:04X}'
+        elif 0x280<=i<0x290:
             start=0x280 if i<0x288 else 0x288
             names=hex_roster if start==0x280 else hex_costumes
             decoded='; '.join(f'{names.get((i-start)*8+k, str((i-start)*8+k))}: {"locked" if data[i]&(1<<k) else "unlocked"}' for k in range(8))
@@ -3271,7 +3280,8 @@ def main():
         if data is None or i is None:return
         a,b,_,_=lookup[i] or (i,i+1,'Unknown','Unknown')
         area.tag_remove('field_selection','1.0','end')
-        for k in range(a,b):
+        selected=(0x204+(i-0x204)%4,0x208+(i-0x204)%4) if 0x204<=i<0x20c else range(a,b)
+        for k in selected:
             for x,y in positions(k):area.tag_add('field_selection',x,y)
         hover(event)
     area.bind('<Motion>',hover)
@@ -3340,21 +3350,39 @@ def main():
         except Exception:messagebox.showerror('Edit','Invalid offset or byte')
     def settings():
         if data is None:return
-        win=compact_dialog(root);win.title("Unlabelled settings (experimental)")
-        vals=[]
-        for i in range(4):
-            tk.Label(win,text=f"Setting {i+1} (0x{0x208+i:04X})").grid(row=i,column=0)
-            v=tk.StringVar(value=str(data[0x208+i]));vals.append(v)
-            tk.Spinbox(win,from_=0,to=16,textvariable=v,width=6).grid(row=i,column=1)
+        if any(data[0x208+i]>16 for i in range(4)):
+            messagebox.showerror("Audio settings","Invalid volume slider in this save; no changes made.")
+            return
+        win=compact_dialog(root);win.title("Audio settings")
+        win.transient(root);win.grab_set()
+        vals={}
+        for row,(index,name) in enumerate(VOLUME_CHANNELS):
+            v=tk.IntVar(value=data[0x208+index]);vals[index]=v
+            display=tk.StringVar()
+            def refresh(*args,v=v,display=display):
+                level=v.get(); internal=level*127//16
+                display.set(f"{level}/16  |  {level*100/16:g}%  |  {internal} (0x{internal:02X})")
+            v.trace_add('write',refresh);refresh()
+            ttk.Label(win,text=name).grid(row=row,column=0,sticky='w',padx=6)
+            ttk.Button(win,text='−',width=3,command=lambda v=v:v.set(max(0,v.get()-1))).grid(row=row,column=1)
+            tk.Scale(win,from_=0,to=16,resolution=1,orient='horizontal',showvalue=False,variable=v,length=px(180)).grid(row=row,column=2,sticky='ew')
+            ttk.Button(win,text='+',width=3,command=lambda v=v:v.set(min(16,v.get()+1))).grid(row=row,column=3)
+            ttk.Label(win,textvariable=display).grid(row=row,column=4,sticky='w',padx=6)
+        def defaults():
+            for v in vals.values():v.set(12)
         def apply():
-            try:
-                numbers=[int(v.get()) for v in vals]
-                if any(not 0<=v<=16 for v in numbers):raise ValueError()
-                for i,v in enumerate(numbers):
-                    if v!=data[0x208+i]:set_setting(data,i,v)
-                show();win.destroy()
-            except ValueError:messagebox.showerror("Settings","Enter integers 0–16")
-        tk.Button(win,text="Apply",command=apply).grid(row=4,columnspan=2)
+            changed=False
+            for index,v in vals.items():
+                level=v.get()
+                if level!=data[0x208+index] or level*127//16!=data[0x204+index]:
+                    set_setting(data,index,level);changed=True
+            if changed:
+                data[0x200:0x202]=crc16(data[0x202:0x280]).to_bytes(2,'little')
+            show();win.destroy()
+        buttons=ttk.Frame(win);buttons.grid(row=4,column=0,columnspan=5,pady=8)
+        for label,fn in [('Restore defaults (75%)',defaults),('Apply',apply),('Cancel',win.destroy)]:
+            ttk.Button(buttons,text=label,command=fn).pack(side='left',padx=4)
+        win.columnconfigure(2,weight=1)
     def options():
         if data is None:return
         win=compact_dialog(root);win.title("Unlabelled binary options")
@@ -3737,7 +3765,7 @@ def main():
         if data is not None and messagebox.askyesno('Reset','Discard all edits?'):
             data[:]=baseline;show()
     animate()
-    responsive_actions(bar, [('Display scale',open_display),('Open',op),('Settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)])
+    responsive_actions(bar, [('Display scale',open_display),('Open',op),('Audio settings',settings),('Options',options),('Wrestlers',wrestlers),('Costumes',costumes),('Arenas',arenas),('CAW bonuses',bonuses),('CAW Editor',records),('Resource map',resource_map),('Game Assets',lambda:game_assets(root)),('3D Preview',lambda:model_preview(root)),('Roster Preview',lambda:roster_preview(root)),('Edit byte',edit),('Toggle bit',bit_edit),('Reset',reset),('Diagnostics',inspect),('Export 16 KiB',save),('Compare / CSV',compare)])
     root.mainloop()
 if __name__=='__main__':
     if '--self-test' in sys.argv:
