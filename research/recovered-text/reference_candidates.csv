@@ -1,0 +1,116 @@
+<PARSED TEXT FOR SHEET: 1 / 1 TABS
+TAB NAME: reference_candidates.csv>
+index,address,immediate,instruction,status
+0,800b2734,5c10,"800b2734: 10 5c 0e 80  	lb	$14, 0x5c10($zero)",raw immediate candidate; verify base register
+1,800b287c,5588,"800b287c: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+2,800b2fa8,5b20,"800b2fa8: 20 5b 45 24  	addiu	$5, $2, 0x5b20",raw immediate candidate; verify base register
+3,800b402c,5c10,"800b402c: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+4,800b4060,5c10,"800b4060: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+5,800b4094,5c10,"800b4094: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+6,800b40c8,5c10,"800b40c8: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+7,800b40fc,5c10,"800b40fc: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+8,800b4130,5c10,"800b4130: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+9,800b416c,5c10,"800b416c: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+10,800b41a8,5c10,"800b41a8: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+11,800b41e4,5c10,"800b41e4: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+12,800b4218,5c10,"800b4218: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+13,800b424c,5c10,"800b424c: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+14,800b4280,5c10,"800b4280: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+15,800b42b4,5c10,"800b42b4: 10 5c 63 24  	addiu	$3, $3, 0x5c10",raw immediate candidate; verify base register
+16,800b42f0,5588,"800b42f0: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+17,800b5144,5b20,"800b5144: 20 5b 42 24  	addiu	$2, $2, 0x5b20",raw immediate candidate; verify base register
+18,800b86fc,5588,"800b86fc: 88 55 a5 24  	addiu	$5, $5, 0x5588",raw immediate candidate; verify base register
+19,800b8b38,5c10,"800b8b38: 10 5c 84 24  	addiu	$4, $4, 0x5c10",raw immediate candidate; verify base register
+20,800b8bc4,5c10,"800b8bc4: 10 5c 42 24  	addiu	$2, $2, 0x5c10",raw immediate candidate; verify base register
+21,800bd64c,5c10,"800bd64c: 10 5c 42 24  	addiu	$2, $2, 0x5c10",raw immediate candidate; verify base register
+22,800bd700,5588,"800bd700: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+23,800bf3fc,5b20,"800bf3fc: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+24,800bf418,5b20,"800bf418: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+25,800bf42c,5588,"800bf42c: 88 55 52 24  	addiu	$18, $2, 0x5588",raw immediate candidate; verify base register
+26,800bf4b4,5b20,"800bf4b4: 20 5b 42 90  	lbu	$2, 0x5b20($2)",raw immediate candidate; verify base register
+27,800bf4d0,5588,"800bf4d0: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+28,800c1bc4,5b20,"800c1bc4: 20 5b 44 24  	addiu	$4, $2, 0x5b20",raw immediate candidate; verify base register
+29,800c22b8,5590,"800c22b8: 90 55 42 80  	lb	$2, 0x5590($2)",raw immediate candidate; verify base register
+30,800c2f2c,5590,"800c2f2c: 90 55 63 80  	lb	$3, 0x5590($3)",raw immediate candidate; verify base register
+31,800c32cc,5590,"800c32cc: 90 55 42 80  	lb	$2, 0x5590($2)",raw immediate candidate; verify base register
+32,800c3d64,5590,"800c3d64: 90 55 42 80  	lb	$2, 0x5590($2)",raw immediate candidate; verify base register
+33,800c3d94,5590,"800c3d94: 90 55 42 80  	lb	$2, 0x5590($2)",raw immediate candidate; verify base register
+34,800c52ac,5b20,"800c52ac: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+35,800c52c4,5588,"800c52c4: 88 55 51 24  	addiu	$17, $2, 0x5588",raw immediate candidate; verify base register
+36,800c52f8,5b20,"800c52f8: 20 5b 82 92  	lbu	$2, 0x5b20($20)",raw immediate candidate; verify base register
+37,800c6488,5588,"800c6488: 88 55 54 24  	addiu	$20, $2, 0x5588",raw immediate candidate; verify base register
+38,800c64a0,5b20,"800c64a0: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+39,800c6514,5b20,"800c6514: 20 5b 22 91  	lbu	$2, 0x5b20($9)",raw immediate candidate; verify base register
+40,800c71cc,5b20,"800c71cc: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+41,800c71e8,5588,"800c71e8: 88 55 46 24  	addiu	$6, $2, 0x5588",raw immediate candidate; verify base register
+42,800c7220,5b20,"800c7220: 20 5b 02 91  	lbu	$2, 0x5b20($8)",raw immediate candidate; verify base register
+43,800caec0,5588,"800caec0: 88 55 62 8c  	lw	$2, 0x5588($3)",raw immediate candidate; verify base register
+44,800caedc,5588,"800caedc: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+45,800cafb0,5588,"800cafb0: 88 55 04 8e  	lw	$4, 0x5588($16)",raw immediate candidate; verify base register
+46,800cafb4,5588,"800cafb4: 88 55 10 26  	addiu	$16, $16, 0x5588",raw immediate candidate; verify base register
+47,800cb1f8,5c10,"800cb1f8: 10 5c 51 24  	addiu	$17, $2, 0x5c10",raw immediate candidate; verify base register
+48,800cb288,5b20,"800cb288: 20 5b 84 24  	addiu	$4, $4, 0x5b20",raw immediate candidate; verify base register
+49,800cb348,5b20,"800cb348: 20 5b 10 26  	addiu	$16, $16, 0x5b20",raw immediate candidate; verify base register
+50,800cb3c4,5c10,"800cb3c4: 10 5c 51 24  	addiu	$17, $2, 0x5c10",raw immediate candidate; verify base register
+51,800cb474,5b20,"800cb474: 20 5b 43 24  	addiu	$3, $2, 0x5b20",raw immediate candidate; verify base register
+52,800cb48c,5fa0,"800cb48c: a0 5f 40 ac  	sw	$zero, 0x5fa0($2)",raw immediate candidate; verify base register
+53,800cb4c8,5b20,"800cb4c8: 20 5b 42 24  	addiu	$2, $2, 0x5b20",raw immediate candidate; verify base register
+54,800cb4e4,5fa0,"800cb4e4: a0 5f 83 8c  	lw	$3, 0x5fa0($4)",raw immediate candidate; verify base register
+55,800cb4f8,5fa0,"800cb4f8: a0 5f 83 ac  	sw	$3, 0x5fa0($4)",raw immediate candidate; verify base register
+56,800cb758,5b20,"800cb758: 20 5b 51 24  	addiu	$17, $2, 0x5b20",raw immediate candidate; verify base register
+57,800cb778,5588,"800cb778: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+58,800d3224,5b20,"800d3224: 20 5b 66 24  	addiu	$6, $3, 0x5b20",raw immediate candidate; verify base register
+59,800d326c,5b20,"800d326c: 20 5b 44 24  	addiu	$4, $2, 0x5b20",raw immediate candidate; verify base register
+60,800d32e8,5590,"800d32e8: 90 55 80 a0  	sb	$zero, 0x5590($4)",raw immediate candidate; verify base register
+61,800d32f0,5590,"800d32f0: 90 55 82 90  	lbu	$2, 0x5590($4)",raw immediate candidate; verify base register
+62,800d3314,5590,"800d3314: 90 55 82 a0  	sb	$2, 0x5590($4)",raw immediate candidate; verify base register
+63,800d3320,5588,"800d3320: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+64,800d3364,5c10,"800d3364: 10 5c 51 24  	addiu	$17, $2, 0x5c10",raw immediate candidate; verify base register
+65,800d33ac,5c10,"800d33ac: 10 5c 84 24  	addiu	$4, $4, 0x5c10",raw immediate candidate; verify base register
+66,800d33d0,5588,"800d33d0: 88 55 47 24  	addiu	$7, $2, 0x5588",raw immediate candidate; verify base register
+67,800d3460,5b20,"800d3460: 20 5b 43 24  	addiu	$3, $2, 0x5b20",raw immediate candidate; verify base register
+68,800d3468,5b20,"800d3468: 20 5b 54 a0  	sb	$20, 0x5b20($2)",raw immediate candidate; verify base register
+69,800d3498,5fa0,"800d3498: a0 5f 62 ac  	sw	$2, 0x5fa0($3)",raw immediate candidate; verify base register
+70,800d34e4,5b20,"800d34e4: 20 5b 62 90  	lbu	$2, 0x5b20($3)",raw immediate candidate; verify base register
+71,800d350c,5c10,"800d350c: 10 5c 51 24  	addiu	$17, $2, 0x5c10",raw immediate candidate; verify base register
+72,800d3518,5b20,"800d3518: 20 5b 42 92  	lbu	$2, 0x5b20($18)",raw immediate candidate; verify base register
+73,800d3574,5588,"800d3574: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+74,800d35c8,5b20,"800d35c8: 20 5b a2 90  	lbu	$2, 0x5b20($5)",raw immediate candidate; verify base register
+75,800d3604,5b20,"800d3604: 20 5b 42 92  	lbu	$2, 0x5b20($18)",raw immediate candidate; verify base register
+76,800d364c,5b20,"800d364c: 20 5b 42 90  	lbu	$2, 0x5b20($2)",raw immediate candidate; verify base register
+77,800d365c,5588,"800d365c: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+78,800d3688,5588,"800d3688: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+79,800d36ac,5588,"800d36ac: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+80,800d5758,5fa0,"800d5758: a0 5f 42 8c  	lw	$2, 0x5fa0($2)",raw immediate candidate; verify base register
+81,800d57f4,5b20,"800d57f4: 20 5b 42 24  	addiu	$2, $2, 0x5b20",raw immediate candidate; verify base register
+82,800d58a0,5c10,"800d58a0: 10 5c 44 24  	addiu	$4, $2, 0x5c10",raw immediate candidate; verify base register
+83,800d58cc,5c10,"800d58cc: 10 5c 44 24  	addiu	$4, $2, 0x5c10",raw immediate candidate; verify base register
+84,800d5d64,5588,"800d5d64: 88 55 52 24  	addiu	$18, $2, 0x5588",raw immediate candidate; verify base register
+85,800d5f74,5588,"800d5f74: 88 55 62 8c  	lw	$2, 0x5588($3)",raw immediate candidate; verify base register
+86,800d5f80,5588,"800d5f80: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+87,800d6060,5588,"800d6060: 88 55 44 8c  	lw	$4, 0x5588($2)",raw immediate candidate; verify base register
+88,800d6064,5588,"800d6064: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+89,800d6088,5588,"800d6088: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+90,800d61e8,5588,"800d61e8: 88 55 b5 26  	addiu	$21, $21, 0x5588",raw immediate candidate; verify base register
+91,800d62f8,5588,"800d62f8: 88 55 29 25  	addiu	$9, $9, 0x5588",raw immediate candidate; verify base register
+92,800d6e40,5b20,"800d6e40: 20 5b 42 90  	lbu	$2, 0x5b20($2)",raw immediate candidate; verify base register
+93,800d6e5c,5588,"800d6e5c: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+94,800d8838,5588,"800d8838: 88 55 45 24  	addiu	$5, $2, 0x5588",raw immediate candidate; verify base register
+95,800d90d4,5588,"800d90d4: 88 55 50 24  	addiu	$16, $2, 0x5588",raw immediate candidate; verify base register
+96,800da650,5588,"800da650: 88 55 56 24  	addiu	$22, $2, 0x5588",raw immediate candidate; verify base register
+97,800da8cc,5c10,"800da8cc: 10 5c 51 24  	addiu	$17, $2, 0x5c10",raw immediate candidate; verify base register
+98,800da94c,5590,"800da94c: 90 55 42 80  	lb	$2, 0x5590($2)",raw immediate candidate; verify base register
+99,800daaa0,5c10,"800daaa0: 10 5c 08 25  	addiu	$8, $8, 0x5c10",raw immediate candidate; verify base register
+100,800dacac,5c10,"800dacac: 10 5c 29 25  	addiu	$9, $9, 0x5c10",raw immediate candidate; verify base register
+101,800db380,5c10,"800db380: 10 5c 72 24  	addiu	$18, $3, 0x5c10",raw immediate candidate; verify base register
+102,800db570,5b20,"800db570: 20 5b 42 24  	addiu	$2, $2, 0x5b20",raw immediate candidate; verify base register
+103,800dba7c,5c10,"800dba7c: 10 5c 50 24  	addiu	$16, $2, 0x5c10",raw immediate candidate; verify base register
+104,800dbb0c,5c10,"800dbb0c: 10 5c 73 24  	addiu	$19, $3, 0x5c10",raw immediate candidate; verify base register
+105,800dbb84,5c10,"800dbb84: 10 5c 53 24  	addiu	$19, $2, 0x5c10",raw immediate candidate; verify base register
+106,800dc150,5588,"800dc150: 88 55 42 24  	addiu	$2, $2, 0x5588",raw immediate candidate; verify base register
+107,800dc298,5588,"800dc298: 88 55 42 8c  	lw	$2, 0x5588($2)",raw immediate candidate; verify base register
+108,800dc4f0,5588,"800dc4f0: 88 55 47 24  	addiu	$7, $2, 0x5588",raw immediate candidate; verify base register
+109,800e0120,5588,"800e0120: 88 55 22 8e  	lw	$2, 0x5588($17)",raw immediate candidate; verify base register
+110,800e0138,5588,"800e0138: 88 55 31 26  	addiu	$17, $17, 0x5588",raw immediate candidate; verify base register
+111,800e01e0,5588,"800e01e0: 88 55 63 24  	addiu	$3, $3, 0x5588",raw immediate candidate; verify base register
+112,800e56d0,5588,"800e56d0: 88 55 10 26  	addiu	$16, $16, 0x5588",raw immediate candidate; verify base register
