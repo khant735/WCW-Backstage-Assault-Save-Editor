@@ -1992,9 +1992,13 @@ def model_preview(parent, path=None, appearance_source=None):
             x,y=x*cr-y*sr,x*sr+y*cr
             return cx+x*scale,cy-y*scale,z
         flip_y=flip.get()
-        points=[project(x,-y if flip_y else y,z) for x,y,z in vertices]
-        floor=min(-v[1] if flip_y else v[1] for v in vertices)
+        points=None
+        def projected_points():
+            nonlocal points
+            if points is None:points=[project(x,-y if flip_y else y,z) for x,y,z in vertices]
+            return points
         def guides(line,label):
+            floor=min(-v[1] if flip_y else v[1] for v in vertices)
             def segment(a,b,color,width=1):
                 line(project(*a)[:2],project(*b)[:2],color,width)
             if show_grid.get():
@@ -2026,7 +2030,9 @@ def model_preview(parent, path=None, appearance_source=None):
                 return
             if native is None and image is None:
                 image=Image.new('RGBA',(w,h),'#20252b')
-            if native is None and not native_failed:native=native_frame(image,points,w,h)
+                guide_draw=ImageDraw.Draw(image)
+                guides(lambda a,b,c,w:guide_draw.line((a,b),fill=c,width=w),lambda p,t,c:guide_draw.text(p,t,fill=c))
+            if native is None and not native_failed:native=native_frame(image,projected_points(),w,h)
             if native is not None:
                 target=display_size
                 pending=executor.submit(native)
@@ -2075,6 +2081,7 @@ def model_preview(parent, path=None, appearance_source=None):
                 return
             rendered=None;pixel_faces=[]
             canvas.delete("all")
+            points=projected_points()
             depth=[float("-inf")]*(w*h)
             pixel_faces=[-1]*(w*h)
             pix=image.load()
@@ -2140,6 +2147,7 @@ def model_preview(parent, path=None, appearance_source=None):
             canvas.create_image(0,0,anchor="nw",image=photo)
             timings['present']=time.perf_counter()-present_start
             return
+        points=projected_points()
         guides(lambda a,b,c,w:canvas.create_line(*a,*b,fill=c,width=w),lambda p,t,c:canvas.create_text(*p,text=t,fill=c))
         for face in sorted(faces,key=lambda f:sum(points[i][2] for i in f)/len(f)):
             coords=[q for i in face for q in points[i][:2]]
