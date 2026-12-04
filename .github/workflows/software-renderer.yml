@@ -27,3 +27,8 @@ jobs:
         with:
           name: wcw-native-software-x64
           path: wcw_raster.dll
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raster-benchmark-results
+          path: raster-benchmark.csv
