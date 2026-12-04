@@ -1795,7 +1795,7 @@ def model_preview(parent, path=None, appearance_source=None):
     fps_overlay=tk.Label(canvas,textvariable=fps_text,anchor='w',bg='#20252b',fg='#ffffff',padx=6,pady=3)
     fps_overlay.place(x=8,y=8,anchor='nw')
     show_compass=tk.BooleanVar(value=True)
-    compass=tk.Canvas(canvas,width=420,height=464,bg='#20252b',highlightthickness=0)
+    compass=tk.Canvas(canvas,width=630,height=696,bg='#20252b',highlightthickness=0)
     compass_heading=[None]
     axis_label_positions=[None]*6
     axis_labels=[tk.Label(canvas,text=sign+axis,fg=color,bg='#20252b',font=('TkDefaultFont',10,'bold'),padx=1,pady=0) for axis,color in zip('XYZ',('#ef5350','#66bb6a','#42a5f5')) for sign in ('-','+')]
@@ -1858,16 +1858,16 @@ def model_preview(parent, path=None, appearance_source=None):
         compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec',font=('TkDefaultFont',10,'bold'),tags='readout')
         # Scale coordinates independently of fonts. Negative Tk font sizes
         # are physical pixels, avoiding Windows DPI multiplication.
-        compass.scale('all',0,0,2,2)
+        compass.scale('all',0,0,3,3)
         for item in compass.find_all():
             if compass.type(item)=='text':
                 label=compass.itemcget(item,'text')
                 readout='readout' in compass.gettags(item)
-                size=20 if readout else (22 if len(label)==1 else 16 if len(label)==2 else 13)
+                size=30 if readout else (33 if len(label)==1 else 24 if len(label)==2 else 20)
                 compass.itemconfigure(item,font=('TkDefaultFont',-size,'bold'))
             elif compass.type(item) in ('line','oval'):
                 width=float(compass.itemcget(item,'width'))
-                compass.itemconfigure(item,width=max(2,round(width*2)))
+                compass.itemconfigure(item,width=max(3,round(width*3)))
     def toggle_compass():
         compass_heading[0]=None
         draw()
