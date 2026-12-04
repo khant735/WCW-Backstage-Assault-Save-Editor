@@ -1856,13 +1856,15 @@ def model_preview(parent, path=None, appearance_source=None):
         compass.create_polygon(100,1,110,1,105,9,fill='white')
         compass.create_text(cx,211,text=f'Y {round(heading)%360:03d}° {names[int((heading+11.25)//22.5)%16]}',fill='white',font=('TkDefaultFont',10,'bold'),tags='readout')
         compass.create_text(cx,225,text=f'P {round(angles[1])%360:03d}°   R {round(angles[2])%360:03d}°',fill='#e1e7ec',font=('TkDefaultFont',10,'bold'),tags='readout')
-        # Canvas.scale changes coordinates only, not text size or line thickness.
-        # Draw both at the same 2x scale to keep the HUD legible.
+        # Scale coordinates independently of fonts. Negative Tk font sizes
+        # are physical pixels, avoiding Windows DPI multiplication.
         compass.scale('all',0,0,2,2)
         for item in compass.find_all():
             if compass.type(item)=='text':
-                font_size=20 if 'readout' in compass.gettags(item) else 18
-                compass.itemconfigure(item,font=('TkDefaultFont',font_size,'bold'))
+                label=compass.itemcget(item,'text')
+                readout='readout' in compass.gettags(item)
+                size=20 if readout else (22 if len(label)==1 else 16 if len(label)==2 else 13)
+                compass.itemconfigure(item,font=('TkDefaultFont',-size,'bold'))
             elif compass.type(item) in ('line','oval'):
                 width=float(compass.itemcget(item,'width'))
                 compass.itemconfigure(item,width=max(2,round(width*2)))
