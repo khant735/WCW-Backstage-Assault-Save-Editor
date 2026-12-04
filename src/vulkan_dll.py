@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 class VulkanDLLSession:
-    def __init__(self, executable, mesh, atlas, width=512, height=512, filtering='nearest', window=None, vsync=True):
+    def __init__(self, executable, mesh, atlas, width=512, height=512, filtering='nearest', window=None, vsync=True, frames=2):
         self.handle = None
         self.direct = window is not None
         self.size = (int(width), int(height))
@@ -33,7 +33,15 @@ class VulkanDLLSession:
             if self.lib.wcw_vk_abi()!=1:raise RuntimeError('Unsupported Vulkan DLL ABI')
             if filtering not in ('nearest','linear'):raise ValueError('Invalid filter')
             args=(os.fsencode(mesh),os.fsencode(atlas),os.fsencode(dll.parent/'shaders'),*self.size,int(filtering=='linear'))
-            self.handle=self.lib.wcw_vk_create_direct_mode(*args,window,int(vsync)) if self.direct else self.lib.wcw_vk_create(*args)
+            if self.direct:
+                if frames not in (1,2,3):raise ValueError('Invalid frames in flight')
+                buffered=getattr(self.lib,'wcw_vk_create_direct_buffered',None)
+                if buffered is None:raise RuntimeError('Vulkan DLL requires update for selectable buffering')
+                buffered.restype=C.c_void_p
+                buffered.argtypes=signatures['wcw_vk_create_direct_mode'][1]+[C.c_uint32]
+                self.handle=buffered(*args,window,int(vsync),frames)
+            else:
+                self.handle=self.lib.wcw_vk_create(*args)
             if not self.handle:raise RuntimeError(self.error())
             self.gpu=self.lib.wcw_vk_device(self.handle).decode('utf-8','replace') + (' (Direct)' if self.direct else ' (DLL)')
             self.buffer=None if self.direct else (C.c_uint8*(self.size[0]*self.size[1]*4))()
