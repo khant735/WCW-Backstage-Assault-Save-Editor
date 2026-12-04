@@ -214,7 +214,13 @@ API int wcw_raster(int w,int h,uint8_t* rgba,float* depth,int32_t* picking,
                     }
                     if(!src[3]) return;
                     auto* dst=rgba+4*p;
-                    for(int k=0;k<3;++k) dst[k]=uint8_t((src[k]*src[3]+dst[k]*(255-src[3])+127)/255);
+                    const unsigned alpha=src[3];
+                    if(alpha==255){
+                        dst[0]=src[0];dst[1]=src[1];dst[2]=src[2];
+                    }else{
+                        const unsigned inverse=255-alpha;
+                        for(int k=0;k<3;++k)dst[k]=uint8_t((src[k]*alpha+dst[k]*inverse+127)/255);
+                    }
                     dst[3]=255;depth[p]=z;picking[p]=q.face;
                     };
                     int x=left;
