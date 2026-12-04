@@ -6,9 +6,9 @@
 class SwapchainTarget {
  VkDevice dev;
  VkSwapchainKHR chain{};
- VkSemaphore acquired[2]{};
+ VkSemaphore acquired[3]{};
  std::vector<VkSemaphore> finished;
- VkFence frameFence[2]{};
+ VkFence frameFence[3]{};
  std::vector<VkImage> images;
  VkExtent2D extent{};
  static void check(VkResult r){if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)throw std::runtime_error("Swapchain error "+std::to_string(int(r)));}
@@ -38,7 +38,7 @@ public:
  ~SwapchainTarget(){vkDeviceWaitIdle(dev);clear();}
  SwapchainTarget(const SwapchainTarget&)=delete;
  SwapchainTarget& operator=(const SwapchainTarget&)=delete;
- uint32_t acquire(uint32_t slot=0){if(slot>=2)throw std::runtime_error("Invalid frame slot");check(vkWaitForFences(dev,1,&frameFence[slot],VK_TRUE,UINT64_MAX));uint32_t index=0;check(vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired[slot],VK_NULL_HANDLE,&index));return index;}
+ uint32_t acquire(uint32_t slot=0){if(slot>=3)throw std::runtime_error("Invalid frame slot");check(vkWaitForFences(dev,1,&frameFence[slot],VK_TRUE,UINT64_MAX));uint32_t index=0;check(vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired[slot],VK_NULL_HANDLE,&index));return index;}
  void record(VkCommandBuffer cmd,uint32_t index,VkImage source,uint32_t w,uint32_t h){
  VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=images.at(index);b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
  vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);
@@ -48,7 +48,7 @@ public:
  vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&b);
  }
  void present(VkQueue queue,VkCommandBuffer cmd,uint32_t index,uint32_t slot=0){
- if(slot>=2)throw std::runtime_error("Invalid frame slot");
+ if(slot>=3)throw std::runtime_error("Invalid frame slot");
  VkPipelineStageFlags stage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.waitSemaphoreCount=1;sub.pWaitSemaphores=&acquired[slot];sub.pWaitDstStageMask=&stage;sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;sub.signalSemaphoreCount=1;sub.pSignalSemaphores=&finished.at(index);check(vkResetFences(dev,1,&frameFence[slot]));check(vkQueueSubmit(queue,1,&sub,frameFence[slot]));
  VkPresentInfoKHR p{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};p.waitSemaphoreCount=1;p.pWaitSemaphores=&finished.at(index);p.swapchainCount=1;p.pSwapchains=&chain;p.pImageIndices=&index;check(vkQueuePresentKHR(queue,&p));
  }
