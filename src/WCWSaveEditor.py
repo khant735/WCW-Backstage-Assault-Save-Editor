@@ -2776,7 +2776,24 @@ def model_preview(parent, path=None, appearance_source=None):
         var.set(not var.get());action();return "break"
     for key,var,action in (("F2",wire,draw),("F3",flip,draw),("F4",textured,draw),("F5",gpu_vsync,retry_vulkan),("F6",show_grid,draw),("F7",show_axes,draw),("F8",show_compass,toggle_compass)):
         win.bind("<"+key+">",lambda e,v=var,a=action:hot_toggle(v,a))
-    camera_keys_down=set()
+    camera_keys_down={}
+    camera_repeat_job=[None]
+    def repeat_camera_keys():
+        camera_repeat_job[0]=None
+        if renderer_closed or not camera_keys_down:return
+        now=time.monotonic()
+        for keycode,(action,started,next_step) in list(camera_keys_down.items()):
+            if now<next_step:continue
+            elapsed=now-started
+            multiplier=1 if elapsed<.8 else 2 if elapsed<1.5 else 4 if elapsed<2.5 else 8
+            camera_step(action[0],action[1]*multiplier)
+            camera_keys_down[keycode]=(action,started,now+.05)
+        if camera_keys_down:camera_repeat_job[0]=canvas.after(50,repeat_camera_keys)
+    def clear_camera_keys(event=None):
+        camera_keys_down.clear()
+        if camera_repeat_job[0] is not None:
+            canvas.after_cancel(camera_repeat_job[0])
+            camera_repeat_job[0]=None
     def camera_key_press(event):
         key=event.keysym.lower()
         shifted=bool(event.state & 0x0001)
@@ -2787,14 +2804,18 @@ def model_preview(parent, path=None, appearance_source=None):
         action=arrows.get(key) or {'a':(3,-1),'d':(3,1),'w':(4,1),'s':(4,-1)}.get(key)
         if action is None:return
         if event.keycode not in camera_keys_down:
-            camera_keys_down.add(event.keycode)
+            now=time.monotonic()
+            camera_keys_down[event.keycode]=(action,now,now+.4)
             camera_step(*action)
+            if camera_repeat_job[0] is None:
+                camera_repeat_job[0]=canvas.after(50,repeat_camera_keys)
         return "break"
     def camera_key_release(event):
-        camera_keys_down.discard(event.keycode)
+        camera_keys_down.pop(event.keycode,None)
+        if not camera_keys_down:clear_camera_keys()
     canvas.bind("<KeyPress>",camera_key_press,add="+")
     canvas.bind("<KeyRelease>",camera_key_release,add="+")
-    canvas.bind("<FocusOut>",lambda e:camera_keys_down.clear(),add="+")
+    canvas.bind("<FocusOut>",clear_camera_keys,add="+")
     canvas.bind("<Configure>",redraw_after_resize);canvas.bind("<ButtonPress-1>",start)
     canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonPress-3>",start)
     canvas.bind("<Control-Button-1>",inspect_pixel)
