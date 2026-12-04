@@ -1515,6 +1515,7 @@ def model_preview(parent, path=None, appearance_source=None):
     gpu_filter=tk.StringVar(value='Nearest')
     gpu_transport=tk.StringVar(value='DLL preferred')
     gpu_vsync=tk.BooleanVar(value=True)
+    gpu_frames=tk.StringVar(value='2')
     fps_limit=tk.StringVar(value='Unlimited')
     continuous_render=tk.BooleanVar(value=False)
     continuous_job=[None]
@@ -1641,7 +1642,8 @@ def model_preview(parent, path=None, appearance_source=None):
         hwnd=canvas.winfo_id() if direct else None
         viewport=(canvas.winfo_width(),canvas.winfo_height()) if direct else None
         vsync=gpu_vsync.get()
-        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,geometry_key)
+        frames=int(gpu_frames.get())
+        key=(gw,gh,filtering,repeat,transport,hwnd,viewport,vsync,frames,geometry_key)
         yaw,pitch,zoom,px,py=state
         matrix=camera_matrix(camera_vertices,yaw,pitch,zoom,px*ratio,py*ratio,roll.get(),flip.get(),w,h)
         def work():
@@ -1679,7 +1681,7 @@ def model_preview(parent, path=None, appearance_source=None):
                     session=None
                     gpu_dll_error=''
                     if transport!='EXE only' and gpu_dll is not None:
-                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd,vsync=vsync)
+                        try:session=VulkanDLLSession(gpu_dll,mesh,atlas,width=gw,height=gh,filtering=filtering,window=hwnd,vsync=vsync,frames=frames)
                         except Exception as exc:gpu_dll_error=str(exc)
                     if session is not None and segments and prepared:
                         try:session.attach_lines(line_mesh,line_atlas)
@@ -1868,7 +1870,7 @@ def model_preview(parent, path=None, appearance_source=None):
         if pending is not None:
             messagebox.showinfo('Vulkan','Wait for current frame.',parent=win);return
         import subprocess
-        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}',f'Vulkan transport: {gpu_transport.get()}',f'VSync requested: {gpu_vsync.get()}',f'FPS cap: {fps_limit.get()}',f'Vulkan DLL: {gpu_dll}',f'DLL startup error: {gpu_dll_error or "None"}']
+        report=['Vulkan diagnostics',f'Application: {sys.executable}',f'Renderer: {gpu_exe}',f'Last error: {gpu_error}',f'Actual renderer: {active_backend}',f'Requested renderer: {backend.get()}',f'Completed Vulkan frames: {gpu_completed}',f'Force Vulkan: {force_gpu.get()}',f'Vulkan transport: {gpu_transport.get()}',f'VSync requested: {gpu_vsync.get()}',f'Direct frames in flight requested: {gpu_frames.get()}',f'FPS cap: {fps_limit.get()}',f'Vulkan DLL: {gpu_dll}',f'DLL startup error: {gpu_dll_error or "None"}']
         if gpu_profile_samples:
             report.append(f'Vulkan profile (last {len(gpu_profile_samples)} frames; milliseconds):')
             for key in sorted(gpu_profile):
@@ -2539,7 +2541,9 @@ def model_preview(parent, path=None, appearance_source=None):
         tk.Label(panel,text="Force Vulkan",anchor='w').grid(row=12,column=0,sticky='w',padx=8,pady=3)
         scaled_checkbox(panel,text='Force Vulkan',variable=force_gpu,command=draw).grid(row=12,column=1,sticky='ew',padx=8,pady=3)
         scaled_checkbox(panel,text='Continuous rendering',variable=continuous_render,command=toggle_continuous).grid(row=13,column=0,columnspan=2,sticky='w',padx=8,pady=3)
-        tk.Button(panel,text='Close',command=panel.destroy).grid(row=14,column=0,columnspan=2,pady=8)
+        tk.Label(panel,text='Direct frames in flight',anchor='w').grid(row=14,column=0,sticky='w',padx=8,pady=3)
+        tk.OptionMenu(panel,gpu_frames,'1','2','3',command=lambda _:retry_vulkan()).grid(row=14,column=1,sticky='ew',padx=8,pady=3)
+        tk.Button(panel,text='Close',command=panel.destroy).grid(row=15,column=0,columnspan=2,pady=8)
     tk.Button(controls,text='Graphics Options',command=graphics_options).pack(side='left')
     resize_job=[None]
     def redraw_after_resize(event=None):
