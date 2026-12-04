@@ -4,6 +4,35 @@ Experimental Python/Tkinter editor for 16 KiB raw WCW Backstage Assault PS1 save
 
 ## Screenshots
 
+### New and improved 3D model previewer / viewer — 4 December 2026
+
+![Updated 3D model viewer with camera controls, compass and XYZ radar](Screenshot%202026-12-04%20082848.png)
+
+The experimental 3D viewer provides interactive inspection of wrestler and CAW model assets, with Vulkan GPU and software rendering options.
+
+- **Camera controls:** independent yaw, pitch and roll (0–360°), zoom (0.15×–12×), and X, Y and Z viewport position offsets (−4096 to +4096). Sliders and −/+ buttons allow fine adjustments.
+- **Live compass (right):** rotating directional display with heading, pitch and roll, including an artificial horizon for orientation. Direction preset buttons provide quick camera alignment.
+- **XYZ radar (left):** a separate rotating 3D orientation and position guide below the green performance overlay, with colour-coded signed axes and live viewport offsets. The radar adapts to the available viewport size.
+- **Grid and axes:** visual reference guides for model orientation and placement.
+- **Fullscreen:** inspect the render viewport without the surrounding editor controls.
+
+#### Mouse and keyboard controls
+
+| Input | Function |
+| --- | --- |
+| Left mouse drag | Rotate yaw and pitch |
+| Right mouse drag | Pan horizontally and vertically |
+| Mouse wheel | Zoom in / out |
+| Double-click viewport | Toggle fullscreen |
+| Left / Right | Yaw |
+| Up / Down | Pitch |
+| A / D | Roll |
+| W / S | Y position |
+| Shift + Left / Right | X position |
+| Shift + Up / Down | Z position |
+
+Individual keypresses move by one unit or degree. Holding a key starts repeating after 400 ms, with gradual acceleration and a 50 ms repeat interval. Rotation steps increase to 8° and position steps to 180 units, compensating for the larger XYZ range. Releasing the key or losing viewport focus clears held-key movement.
+
 ### Save Editor v20.1 — main window
 
 ![Save Editor v20.1 showing animated icon preview, save metadata, CRC16 validation and hex table](screenshots/save-editor-v20.1.png)
