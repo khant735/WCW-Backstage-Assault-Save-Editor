@@ -1239,8 +1239,12 @@ def game_assets(parent):
             rows.append((root,chain,kind,len(stored),len(data),hashlib.sha256(stored).hexdigest(),hashlib.sha256(data).hexdigest(),data[:32].hex(),error))
             if kind=='BIG':
                 try:
-                    for name,(offset,size) in big_entries(data).items():
-                        scan(root,chain+'/'+name,data[offset:offset+size],depth+1)
+                    occurrences={}
+                    for name,offset,size in big_entries(data,occurrences=True):
+                        occurrence=occurrences.get(name,0)+1
+                        occurrences[name]=occurrence
+                        label=name if occurrence==1 else f'{name}#{occurrence}'
+                        scan(root,chain+'/'+label,data[offset:offset+size],depth+1)
                 except Exception as e:rows.append((root,chain,'Archive error',0,0,'','','',str(e)))
         targets={'CAW_DATA.BIG','CAW_PSX.BIG','COSTUMES.BIG','MOD3D.BIG','FE_PINUP.BIG'}
         for name,reader in mounted.items():
