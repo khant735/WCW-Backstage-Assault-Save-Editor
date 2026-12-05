@@ -1,5 +1,5 @@
 index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
-1,"CAW_DATA.BIG",134738,"125.18 KB",ENCODER_MATCH_BIN_PENDING,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,"16 PUP and 12 PAL rebuilt; 92 RefPack exact; full archive exact; 68 BIN opaque"
+1,"CAW_DATA.BIG",134738,"125.18 KB",EXACT_STRUCTURAL_FIELDS_PENDING,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,"16 PUP and 12 PAL rebuilt; 92 RefPack exact; full archive exact; combined wrestler BIN rebuilt; field semantics pending"
 2,"CAW_PSX.BIG",134801,"2.36 MB",UNTESTED,,,
 3,"COSTUMES.BIG",136008,"5.20 MB",UNTESTED,,,
 4,"DATA.BIG",138670,"10.10 MB",UNTESTED,,,
