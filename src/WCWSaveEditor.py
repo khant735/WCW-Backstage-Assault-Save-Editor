@@ -388,7 +388,7 @@ def big_entries(data, occurrences=False):
         q=data.find(b'\0',p+8,end)
         if q<0:raise ValueError('Unterminated BIG entry')
         name=data[p+8:q].decode('ascii')
-        if not name or (name in entries and not occurrences) or offset<end or offset+size>len(data):
+        if (name in entries and not occurrences) or offset<end or offset+size>len(data):
             raise ValueError('Invalid or duplicate BIG entry: '+name)
         entries[name]=(offset,size);ordered.append((name,offset,size));p=q+1
     return ordered if occurrences else entries
@@ -1117,11 +1117,54 @@ def game_assets(parent):
         try:
             data=sources[name]()
             if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
-            entries=big_entries(data)
+            entries=big_entries(data, occurrences=True)
             history.append((dict(sources),status.get()))
-            show({n:(lambda o=o,z=z,d=data:d[o:o+z]) for n,(o,z) in entries.items()})
+            show({f'{i:06d} | {n or "(unnamed)"}':(lambda o=o,z=z,d=data:d[o:o+z]) for i,(n,o,z) in enumerate(entries)})
             status.set(f'{name}: {len(entries)} entries; stored bytes preserved')
         except Exception as e:messagebox.showerror('BIG browser',str(e),parent=dlg)
+    def extract_all():
+        import json, hashlib, tempfile, re
+        if not mounted:return
+        folder=filedialog.askdirectory(parent=dlg)
+        if not folder:return
+        root=Path(tempfile.mkdtemp(prefix='WCW-extracted-',dir=folder))
+        counts={'files':0,'archives':0,'decoded':0,'unresolved':0,'errors':0}
+        def safe(name):
+            return re.sub(r'[^A-Za-z0-9_.-]', '_', name).strip('.')[:100] or 'unnamed'
+        with (root/'manifest.jsonl').open('x',encoding='utf-8') as manifest:
+            def record(**row):
+                manifest.write(json.dumps(row,ensure_ascii=True)+'\n');manifest.flush()
+            def walk(data,target,chain,depth=0):
+                original=data
+                layers=[]
+                try:
+                    if depth>128:raise ValueError('Nesting safety limit reached')
+                    while data.startswith(b'\x10\xfb'):
+                        if len(layers)>=128:raise ValueError('Compression safety limit reached')
+                        data,used=decode_refpack(data)
+                        layers.append({'method':'RefPack','consumed':used});counts['decoded']+=1
+                    if data[:4] in (b'BIGF',b'BIG4'):
+                        children=big_entries(data,occurrences=True)
+                        target.mkdir();counts['archives']+=1
+                        record(chain=chain,kind='archive',layers=layers,entries=len(children))
+                        for i,(name,offset,size) in enumerate(children):
+                            walk(data[offset:offset+size],target/(f'{i:06d}_'+safe(name)),chain+[{'name':name,'index':i,'offset':offset,'size':size}],depth+1)
+                        return
+                    unresolved=data[:2] in (bytes.fromhex('c0fb'),bytes.fromhex('11fb'),bytes.fromhex('30fb'),bytes.fromhex('31fb'),bytes.fromhex('32fb'),bytes.fromhex('33fb'),bytes.fromhex('34fb'),bytes.fromhex('35fb'),bytes.fromhex('46fb'),bytes.fromhex('47fb'),bytes.fromhex('4afb'),bytes.fromhex('4a31')) or data[:4] in (b'SHPP',b'SHPS',b'SHPI')
+                    counts['unresolved']+=int(unresolved)
+                    with target.open('xb') as f:f.write(data)
+                    counts['files']+=1
+                    record(chain=chain,kind='unresolved' if unresolved else 'leaf_unverified',path=str(target.relative_to(root)),layers=layers,stored_size=len(original),size=len(data),sha256=hashlib.sha256(data).hexdigest())
+                except Exception as e:
+                    counts['errors']+=1
+                    record(chain=chain,kind='error',error=str(e))
+                    if not target.exists():
+                        with target.open('xb') as f:f.write(original)
+            for i,(name,reader) in enumerate(list(mounted.items())):
+                try:walk(reader(),root/(f'{i:06d}_'+safe(Path(name).name)),[{'name':name,'index':i}])
+                except Exception as e:counts['errors']+=1;record(chain=[{'name':name}],kind='error',error=str(e))
+        status.set('Extraction finished: '+str(counts))
+        messagebox.showinfo('Recursive extraction (partial format support)',str(root)+'\n'+str(counts)+'\nUnverified leaves may contain additional layers.',parent=dlg)
     def back():
         if history:
             items,label=history.pop();show(items);status.set(label)
@@ -1168,6 +1211,7 @@ def game_assets(parent):
         for label,fn in entries:menu.add_command(label=label,command=fn)
         ttk.Menubutton(toolbar,text=title,menu=menu).pack(side='left',padx=round(3*scale))
     ttk.Button(toolbar,text='Back',command=back).pack(side='left',padx=round(3*scale))
+    ttk.Button(toolbar,text='Extract all mounted',command=extract_all).pack(side='left',padx=round(3*scale))
     listing.bind('<Double-Button-1>',lambda event:browse_selected())
 
 
