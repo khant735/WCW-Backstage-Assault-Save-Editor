@@ -428,6 +428,26 @@ def decode_rle(data):
                 out.append((first&240)|(packed&15 if i%2 else packed>>4))
     return bytes(out)
 
+def decode_dxt_candidate(data):
+    import struct
+    if len(data)<8:raise ValueError('Truncated DXT header')
+    size=int.from_bytes(data[2:5],'big');width=int.from_bytes(data[6:8],'big')
+    if not width or width%4 or not size or size%(width*8):raise ValueError('Invalid block dimensions')
+    height=size//(width*2)
+    if len(data)<8+size//4:raise ValueError('Truncated blocks')
+    masks=(0xf800,0x07e0,0x001f)
+    def blend(a,b):
+        return sum((((43690*(a&m)+21846*(b&m)) & 0xffffffff)>>16)&m for m in masks)
+    out=bytearray(size);pos=8
+    for y in range(0,height,4):
+        for x in range(0,width,4):
+            a,b,*rows=struct.unpack_from('<HH4B',data,pos);pos+=8
+            p=(a,b,blend(a,b),blend(b,a)) if a>b else (a,b,sum((((a&m)+(b&m))>>1)&m for m in masks),0)
+            p=tuple(((v>>11)&31)|((v>>1)&0x3e0)|((v&31)<<10) for v in p)
+            for row in range(4):
+                struct.pack_into('<4H',out,((y+row)*width+x)*2,*(p[(rows[row]>>(2*i))&3] for i in range(4)))
+    return bytes(out)
+
 def candidate_decode(data):
     sig=data[:2]
     if sig in (b'\x10\xfb',b'\x11\xfb'):
@@ -439,6 +459,8 @@ def candidate_decode(data):
         return decode_bpe(data),{'method':'BPE','routing':'provisional'}
     if sig in (b'\x4a\xfb',b'\x4a\x31'):
         return decode_rle(data),{'method':'RLE','routing':'provisional'}
+    if sig==b'\x18\xfb':
+        return decode_dxt_candidate(data),{'method':'DXT-style RGB555','routing':'provisional'}
     return None
 
 
@@ -1262,7 +1284,7 @@ def game_assets(parent):
         folder=filedialog.askdirectory(parent=dlg)
         if not folder:return
         root=Path(tempfile.mkdtemp(prefix='WCW-extracted-',dir=folder))
-        counts={'files':0,'archives':0,'decoded':0,'unresolved':0,'errors':0}
+        counts={'files':0,'archives':0,'decoded':0,'provisional':0,'unresolved':0,'errors':0}
         def safe(name):
             return re.sub(r'[^A-Za-z0-9_.-]', '_', name).strip('.')[:100] or 'unnamed'
         with (root/'manifest.jsonl').open('x',encoding='utf-8') as manifest:
@@ -1280,8 +1302,10 @@ def game_assets(parent):
                         if len(layers)>=128:raise ValueError('Compression safety limit reached')
                         data,layer=result
                         if layer.get('routing')=='provisional':
-                            with target.with_name(target.name+f'.layer{len(layers)}.stored').open('xb') as f:
-                                f.write(original if not layers else previous)
+                            counts['provisional']+=1
+                            stored=target.with_name(target.name+f'.layer{len(layers)}.stored')
+                            with stored.open('xb') as f:f.write(previous)
+                            layer.update(stored_path=str(stored.relative_to(root)),stored_sha256=hashlib.sha256(previous).hexdigest(),decoded_sha256=hashlib.sha256(data).hexdigest())
                         layers.append(layer);counts['decoded']+=1
                         previous=data
                     if data[:4] in (b'BIGF',b'BIG4') or data[:2]==bytes.fromhex('c0fb'):
@@ -1291,7 +1315,7 @@ def game_assets(parent):
                         for i,(name,offset,size) in enumerate(children):
                             walk(data[offset:offset+size],target/(f'{i:06d}_'+safe(name)),chain+[{'name':name,'index':i,'offset':offset,'size':size}],depth+1)
                         return
-                    unresolved=data[:2] in (bytes.fromhex('c0fb'),bytes.fromhex('11fb'),bytes.fromhex('30fb'),bytes.fromhex('31fb'),bytes.fromhex('32fb'),bytes.fromhex('33fb'),bytes.fromhex('34fb'),bytes.fromhex('35fb'),bytes.fromhex('46fb'),bytes.fromhex('47fb'),bytes.fromhex('4afb'),bytes.fromhex('4a31')) or data[:4] in (b'SHPP',b'SHPS',b'SHPI')
+                    unresolved=data[:2] in (bytes.fromhex('19fb'),bytes.fromhex('4bfb'),bytes.fromhex('c0fb'),bytes.fromhex('11fb'),bytes.fromhex('30fb'),bytes.fromhex('31fb'),bytes.fromhex('32fb'),bytes.fromhex('33fb'),bytes.fromhex('34fb'),bytes.fromhex('35fb'),bytes.fromhex('46fb'),bytes.fromhex('47fb'),bytes.fromhex('4afb'),bytes.fromhex('4a31')) or data[:4] in (b'SHPP',b'SHPS',b'SHPI')
                     counts['unresolved']+=int(unresolved)
                     with target.open('xb') as f:f.write(data)
                     counts['files']+=1
