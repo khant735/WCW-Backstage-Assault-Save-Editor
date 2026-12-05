@@ -75,17 +75,20 @@ deterministic reproducibility. Do not substitute zeros on that evidence.
 Original SHA-256:
 `9d8f320df2fa667fc707df5ac7115aad82bda5ceccc1e1308e6520d440ad5d64`.
 
-Status: RAW_PAD_IDENTITY_VERIFIED. No reconstructed hash.
+Status: EXCLUDED_DISC_PADDING. Source identity retained for provenance; no further generator/reconstruction research requested.
 
 ## Scope correction and tests
 
 The 24-file progress tracker covers root files only. FMV contains 31 XA
-directory entries and FMV1 contains 21 (52 combined). Their media-sector
-layouts and semantics are outside this root-file pass and remain untested.
+directory entries and FMV1 contains 21 (52 combined). The user confirms the earlier conversion to MP4 was completed and delivered as
+`WCW_FMV_H264_MP3_320_Part1.zip` and `WCW_FMV_H264_MP3_320_Part2.zip`.
+Status: CONVERSION_COMPLETED_USER_CONFIRMED (H.264 video, MP3 320 kbps,
+44.1 kHz). The ZIP contents were not independently reverified in this pass;
+no repeat conversion or FMV decoder investigation is requested.
 Synthetic BIGF tests passed for accepted repeated anonymous entries and
 a final member extending past the declared size but within physical data;
 wrong magic, truncated data, overlap and invalid directory extent were rejected.
 
 The root-file first pass is complete; remaining semantic model, motion,
-audio, native-runtime and media audits are not complete. No game binary,
+audio and native-runtime audits are not complete. No game binary,
 audio/video, or original assets committed or exported.
