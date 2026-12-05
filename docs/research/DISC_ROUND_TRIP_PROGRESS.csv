@@ -1,6 +1,6 @@
 index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
 1,"CAW_DATA.BIG",134738,"125.18 KB",EXACT_NATIVE_ACCESSOR_STATIC_TRACED,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,"16 PUP and 12 PAL rebuilt; 92 RefPack exact; full archive exact; combined wrestler BIN rebuilt; native loader and ordinal lookup traced; default accessor caller and setter traced; runtime behavior and field semantics pending"
-2,"CAW_PSX.BIG",134801,"2.36 MB",UNTESTED,,,
+2,"CAW_PSX.BIG",134801,"2.36 MB",EXACT_NATIVE_DIRECTORY_TRACED,cee52f3f72df8d7f6d20d2d10abfb88a728864449038e0a6c9b505d5e24bb297,cee52f3f72df8d7f6d20d2d10abfb88a728864449038e0a6c9b505d5e24bb297,"1622 PUP and RefPack streams exact; 8-byte padding regenerated; native directory and lookup traced; runtime mask and streaming semantics pending"
 3,"COSTUMES.BIG",136008,"5.20 MB",UNTESTED,,,
 4,"DATA.BIG",138670,"10.10 MB",UNTESTED,,,
 5,"FE_MAIN.BIG",143844,"356.93 KB",UNTESTED,,,
