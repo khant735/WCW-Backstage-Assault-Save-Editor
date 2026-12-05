@@ -49,10 +49,23 @@ def shpp(data,stats):
         stored_size=h>>8
         assert mode in (0x40,0x41,0x42,0xc0,0xc1) and w>0 and ht>0
         if mode==0x42:
-            # Direct-color variant: zero length field, no CLUT, exact dimensions.
-            assert stored_size==0 and end-off==16+w*ht*2
+            # Direct-color variant: no CLUT. Zero extent implies the entire
+            # block; explicit extent may be followed by a 0x70 name record.
+            extent=16+w*ht*2
+            assert stored_size in (0,extent)
+            assert off+extent<=end
+            suffix=b''
+            if stored_size==0:
+                assert off+extent==end
+            elif off+extent!=end:
+                assert end-off-extent==16
+                kind,label=struct.unpack_from('<I12s',data,off+extent)
+                assert kind==0x70 and label.rstrip(b'\0').isascii() and label.rstrip(b'\0')
+                suffix=struct.pack('<I12s',kind,label)
+                stats['direct-color name extensions']+=1
             pixels=struct.unpack_from(f'<{w*ht}H',data,off+16)
-            records.append((name,struct.pack('<I6H',h,w,ht,*extra)+struct.pack(f'<{len(pixels)}H',*pixels)))
+            header=struct.pack('<I6H',(extent<<8|mode) if stored_size else mode,w,ht,*extra)
+            records.append((name,header+struct.pack(f'<{len(pixels)}H',*pixels)+suffix))
             stats['visible pixels']+=w*ht
             stats['decoded plane bytes']+=2*w*ht
             stats['mode 0x42']+=1
