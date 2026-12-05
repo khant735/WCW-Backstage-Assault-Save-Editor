@@ -115,6 +115,41 @@ def audit(data):
     assert len(w)==70260 and len(group)==120 and len(color)==7144
     assert all(len(r)==984 and w[140+i*984:140+(i+1)*984]==r for i,r in enumerate(records))
     assert w[6:126]==group and w[63116:]==color
+    # Cross-check all serialized costume slots against the standalone header
+    # and group descriptors. Channel semantics are intentionally not asserted.
+    header=bins['cawhead.bin']
+    assert len(header)==20
+    roster,slots,group_count,param_count,flag_count,param_bytes,stride=header[:7]
+    assert (roster,slots,group_count,param_count,flag_count)==(64,4,40,51,2)
+    assert param_bytes==4*param_count and stride==group_count+param_bytes+flag_count
+    assert len(records)==roster and all(len(r)==slots*stride for r in records)
+    assert w[4:6]==bytes((slots,group_count))
+    assert struct.unpack_from('<III',w,128)==(roster,param_count,flag_count)
+    descriptors=list(struct.iter_unpack('3B',group))
+    assert len(descriptors)==group_count
+    assert sum(n for _,n,_ in descriptors)==param_count
+    assert sum(flag for _,_,flag in descriptors)==flag_count
+    assert len(color)==sum(count*n*4 for count,n,_ in descriptors)
+    sentinel_count=0
+    structured=[]
+    for r in records:
+        rebuilt_slots=[]
+        for i in range(slots):
+            raw=r[i*stride:(i+1)*stride]
+            selectors=raw[:group_count]
+            for v,(count,_,_) in zip(selectors,descriptors):
+                assert v==255 or v<count
+                sentinel_count+=v==255
+            params=list(struct.iter_unpack('4B',raw[group_count:group_count+param_bytes]))
+            assert len(params)==param_count
+            flags=raw[group_count+param_bytes:]
+            assert len(flags)==flag_count
+            rebuilt_slots.append(bytes(selectors)+b''.join(bytes(t) for t in params)+flags)
+        structured.append(b''.join(rebuilt_slots))
+    assert structured==records
+    records=structured
+    print(f'{roster*slots} costume slots: {group_count} selectors, {param_count} four-byte parameters, {flag_count} trailing bytes each')
+    print(f'{sentinel_count} FF selectors; all other selectors in bounds; {len(color)//4} default parameter tuples')
     rebuilt=w[:6]+group+w[126:140]+b''.join(records)+color
     assert rebuilt==w
     def replace(name,raw):
