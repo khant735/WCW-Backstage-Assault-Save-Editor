@@ -448,6 +448,28 @@ def decode_dxt_candidate(data):
                 struct.pack_into('<4H',out,((y+row)*width+x)*2,*(p[(rows[row]>>(2*i))&3] for i in range(4)))
     return bytes(out)
 
+def resource_children(data):
+    """Validated structural slices; retain original container for research."""
+    import struct
+    if data[:4] in (b'BIGF',b'BIG4') or data[:2]==bytes.fromhex('c0fb'):
+        return big_entries(data,occurrences=True)
+    if len(data)>=0x550 and data[0]<=3 and data[0x310:0x314]==b'SHPP':
+        w,h=struct.unpack_from('<HH',data,0x334)
+        if w and h and 0x350+w*h+512==len(data):
+            masks=[(f'mask_{i}.bin',0x10+i*256,256) for i in range(data[0])]
+            if all(v in (0,255) for _,o,z in masks for v in data[o:o+z]):
+                return [('pup_header.bin',0,16)]+masks+[('embedded.psh',0x310,len(data)-0x310)]
+    if data[:4]==b'SHPP':
+        if len(data)<16:raise ValueError('Truncated SHPP header')
+        count=struct.unpack_from('<I',data,8)[0]
+        end=16+8*count
+        if not count or end>len(data):raise ValueError('Invalid SHPP directory')
+        entries=[struct.unpack_from('<4sI',data,16+i*8) for i in range(count)]
+        offsets=sorted(set(o for _,o in entries)|{len(data)})
+        if any(o<end or o+16>len(data) for _,o in entries):raise ValueError('Invalid SHPP entry offset')
+        return [(n.decode('latin1').rstrip(chr(0))+'.chunk',o,offsets[offsets.index(o)+1]-o) for n,o in entries]
+    return None
+
 def candidate_decode(data):
     sig=data[:2]
     if sig in (b'\x10\xfb',b'\x11\xfb'):
@@ -1273,7 +1295,8 @@ def game_assets(parent):
                 if result is None:break
                 data,_=result
             else:raise ValueError('Compression safety limit reached')
-            entries=big_entries(data, occurrences=True)
+            entries=resource_children(data)
+            if entries is None:raise ValueError('No supported internal directory; use Inspect entry or Export stored entry')
             history.append((dict(sources),status.get()))
             show({f'{i:06d} | {n or "(unnamed)"}':(lambda o=o,z=z,d=data:d[o:o+z]) for i,(n,o,z) in enumerate(entries)})
             status.set(f'{name}: {len(entries)} entries; stored bytes preserved')
@@ -1308,8 +1331,10 @@ def game_assets(parent):
                             layer.update(stored_path=str(stored.relative_to(root)),stored_sha256=hashlib.sha256(previous).hexdigest(),decoded_sha256=hashlib.sha256(data).hexdigest())
                         layers.append(layer);counts['decoded']+=1
                         previous=data
-                    if data[:4] in (b'BIGF',b'BIG4') or data[:2]==bytes.fromhex('c0fb'):
-                        children=big_entries(data,occurrences=True)
+                    children=resource_children(data)
+                    if children is not None:
+                        if data[:4] not in (b'BIGF',b'BIG4') and data[:2]!=bytes.fromhex('c0fb'):
+                            with target.with_name(target.name+'.container').open('xb') as f:f.write(data)
                         target.mkdir();counts['archives']+=1
                         record(chain=chain,kind='archive',layers=layers,entries=len(children))
                         for i,(name,offset,size) in enumerate(children):
