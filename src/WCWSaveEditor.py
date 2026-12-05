@@ -373,21 +373,23 @@ class PSXDisc:
         with self.path.open('rb') as f:return self.extent(f,*self.entries[name])
 
 def big_entries(data, occurrences=False):
-    # Standard EA BIGF/BIG4 layout; reject unverified variants.
-    if data[:4] not in (b'BIGF',b'BIG4') or len(data)<16:
-        raise ValueError('Unsupported BIG signature: '+data[:16].hex(' '))
-    count=int.from_bytes(data[8:12],'big')
-    end=int.from_bytes(data[12:16],'big')
-    if not 16<=end<=len(data) or count>(end-16)//9:
+    if data[:2]==bytes.fromhex('c0fb') and len(data)>=6:
+        end=int.from_bytes(data[2:4],'big')+4
+        count=int.from_bytes(data[4:6],'big');p=6;width=3
+    elif data[:4] in (b'BIGF',b'BIG4') and len(data)>=16:
+        count=int.from_bytes(data[8:12],'big')
+        end=int.from_bytes(data[12:16],'big');p=16;width=4
+    else:raise ValueError('Unsupported BIG signature: '+data[:16].hex(' '))
+    if not p<=end<=len(data) or count>(end-p)//(2*width+1):
         raise ValueError('Invalid BIG directory bounds')
-    entries={};ordered=[];p=16
+    entries={};ordered=[]
     for i in range(count):
-        if p+9>end:raise ValueError('Truncated BIG directory')
-        offset=int.from_bytes(data[p:p+4],'big')
-        size=int.from_bytes(data[p+4:p+8],'big')
-        q=data.find(b'\0',p+8,end)
+        if p+2*width+1>end:raise ValueError('Truncated BIG directory')
+        offset=int.from_bytes(data[p:p+width],'big')
+        size=int.from_bytes(data[p+width:p+2*width],'big')
+        q=data.find(b'\0',p+2*width,end)
         if q<0:raise ValueError('Unterminated BIG entry')
-        name=data[p+8:q].decode('ascii')
+        name=data[p+2*width:q].decode('latin1')
         if (name in entries and not occurrences) or offset<end or offset+size>len(data):
             raise ValueError('Invalid or duplicate BIG entry: '+name)
         entries[name]=(offset,size);ordered.append((name,offset,size));p=q+1
@@ -735,7 +737,7 @@ def game_assets(parent):
         try:
             disc=PSXDisc(p)
             active_disc[:]=[disc]
-            mount({f'{Path(p).name}/{n}':(lambda n=n,d=disc:d.read(n)) for n in disc.entries if n.endswith('.BIG')})
+            mount({f'{Path(p).name}/{n}':(lambda n=n,d=disc:d.read(n)) for n in disc.entries })
             matches=sum(disc.entries.get(n,(-1,0))[0]==lba for n,lba in KNOWN_ASSET_LBAS.items())
             status.set(f'{len(sources)} BIG archives; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
             if matches!=len(KNOWN_ASSET_LBAS):
@@ -752,7 +754,7 @@ def game_assets(parent):
         messagebox.showinfo('Built-in FileList verification','\n'.join(report),parent=dlg)
     def open_dir():
         p=filedialog.askdirectory(parent=dlg)
-        if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file() and f.suffix.lower()=='.big'})
+        if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file()})
     def open_big():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Game archives','*.big')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
@@ -1143,7 +1145,7 @@ def game_assets(parent):
                         if len(layers)>=128:raise ValueError('Compression safety limit reached')
                         data,used=decode_refpack(data)
                         layers.append({'method':'RefPack','consumed':used});counts['decoded']+=1
-                    if data[:4] in (b'BIGF',b'BIG4'):
+                    if data[:4] in (b'BIGF',b'BIG4') or data[:2]==bytes.fromhex('c0fb'):
                         children=big_entries(data,occurrences=True)
                         target.mkdir();counts['archives']+=1
                         record(chain=chain,kind='archive',layers=layers,entries=len(children))
