@@ -11,7 +11,7 @@ index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
 10,"FLUFF.OVR",145200,"391.16 KB",RAW_OVERLAY_LAYOUT_VERIFIED,cd6406052aab017f1d5ee3b3b980809d8c2a56f71f5e39b095cd22a4c2d434fd,,"Original hash matches prior research; base and selected native addresses verified; 39 headings 1016 choices and 19 pairs match current Editor CSVs; semantic instruction reconstruction and execution pending"
 11,"FONTS.BIG",145396,"12.93 KB",EXACT_FNTP_RAW,5f23efe600ec23e76a61e87b1ff06480c68177d1e761dc797795f6f58117f1fd,5f23efe600ec23e76a61e87b1ff06480c68177d1e761dc797795f6f58117f1fd,"4 FNTP containers and 209 glyph records exact; raw 4-bit planes and 21 AD alignment bytes; Editor directory only; native metric and palette semantics pending"
 12,"GAME.OVR",145403,"393.61 KB",RAW_OVERLAY_LAYOUT_VERIFIED,7b934b6e2f7b92691879c7f46e6a8b5ef1f3633ca871c28b35ace0820a243d25,,"Raw overlay; base 0x800B1B20 supported by 359 candidate target/prologue matches; 12 bounded header pointers; 3 incidental RefPack signatures rejected; semantic reconstruction pending"
-13,"HUD.BIG",145600,"51.32 KB",UNTESTED,,,
+13,"HUD.BIG",145600,"51.32 KB",EXACT_PSH_RAW,670eb1651fafde6f146491b9b9274526345a8716ff3ad861cf5f2ec2e5320c78,670eb1651fafde6f146491b9b9274526345a8716ff3ad861cf5f2ec2e5320c78,"14 SHPP containers 33 raw blocks exact; six 8-byte-only payloads including raw 4-bit; FE_MAIN FE_ONCE FE_PINUP DATA icon regressions pass; Editor directory matches; native HUD runtime pending"
 14,"LICENSEA.DAT",145626,"27.38 KB",UNTESTED,,,
 15,"LOADSCRN.BIG",145640,"6.10 MB",UNTESTED,,,
 16,"MOD3D.BIG",148761,"9.70 MB",UNTESTED,,,
