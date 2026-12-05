@@ -1,0 +1,52 @@
+name: Generate consolidated disc index
+on:
+  push:
+    paths:
+      - '.github/workflows/consolidate-disc-index.yml'
+      - 'docs/research/disc-index/*.csv'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate and verify single text index
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, csv, hashlib, io
+          p = pathlib.Path('docs/research/disc-index')
+          files = {}
+          for line in (p/'SHA256SUMS.txt').read_text().splitlines():
+              digest, name = line.split()
+              raw = (p/name).read_bytes()
+              assert hashlib.sha256(raw).hexdigest() == digest, name
+              files[name] = raw.decode('utf-8')
+          root = files.pop('disc_root.csv')
+          counts = [0,0]
+          for name, content in files.items():
+              counts[int('.records' in name)] += len(list(csv.DictReader(io.StringIO(content))))
+          assert counts == [7378,8075], counts
+          assert len(list(csv.DictReader(io.StringIO(root)))) == 20
+          header = """WCW BACKSTAGE ASSAULT (USA) - SLUS-01274
+          Complete non-audio/non-FMV disc index
+          20 root files; 7378 nested members; 8075 internal records.
+          CODE CLASSIFICATION
+          SLUS_012.74: PS-X EXE, native MIPS code and data.
+          GAME.OVR and FLUFF.OVR: executable overlays, native MIPS code and associated data.
+          SYSTEM.CNF: boot configuration, not executable.
+          Other members: executable status not established by directory signatures alone.
+          Excluded: ZSOUND.BIG, ZZMUSIC.BIG, ZZSPEECH.BIG, FMV/, FMV1/, dummy ZZZZZZZZ.PAD.
+          Internal records are not independent filesystem files.
+          """
+          sections = [('disc_root.csv',root)] + sorted(files.items())
+          (p/'Filelist.txt').write_text(header+'\n'+'\n'.join('===== '+name+' =====\n'+data.rstrip()+'\n' for name,data in sections),encoding='utf-8')
+          PY
+      - name: Commit consolidated index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/research/disc-index/Filelist.txt
+          git diff --cached --quiet || (git commit -m "Generate verified consolidated disc index" && git push)
