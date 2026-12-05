@@ -14,7 +14,7 @@ index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
 13,"HUD.BIG",145600,"51.32 KB",EXACT_PSH_RAW,670eb1651fafde6f146491b9b9274526345a8716ff3ad861cf5f2ec2e5320c78,670eb1651fafde6f146491b9b9274526345a8716ff3ad861cf5f2ec2e5320c78,"14 SHPP containers 33 raw blocks exact; six 8-byte-only payloads including raw 4-bit; FE_MAIN FE_ONCE FE_PINUP DATA icon regressions pass; Editor directory matches; native HUD runtime pending"
 14,"LICENSEA.DAT",145626,"27.38 KB",RAW_LICENSE_LAYOUT_VERIFIED,492b094e1f8764a08a939c9a5f52bb14477eab7d24c17240bbb8eebfe772725c,,"12 sector-template records with duplicated subheaders and zero EDC/ECC regions; notice and platform logo extent verified; proprietary logo not decoded or reconstructed"
 15,"LOADSCRN.BIG",145640,"6.10 MB",EXACT_PSH_RAW,74a6bdcc0d949450761e92e8ba4e64edaac1467b7737116fd2459956b1786387,74a6bdcc0d949450761e92e8ba4e64edaac1467b7737116fd2459956b1786387,"26 distinct raw 0x42 direct-color 512x240 planes exact; two explicit extents and 0x70 name records; all earlier SHPP regressions pass; prior VRAM research corroborated not rerun"
-16,"MOD3D.BIG",148761,"9.70 MB",UNTESTED,,,
+16,"MOD3D.BIG",148761,"9.70 MB",EXACT_STRUCTURAL_MODEL_SEMANTICS_PENDING,b43e5f559290088a0062ba566b6e57a3fa5dbfac65afa0000b8ec018124061bb,b43e5f559290088a0062ba566b6e57a3fa5dbfac65afa0000b8ec018124061bb,"485 ordered members; 366 SHPP and 2017 blocks exact; 1790 RefPack streams exact; 110 V3O layouts and 7 BSE containers (363 headers) verified; two SCC occurrences framed; opaque model and arena bodies retained; semantic codec and native runtime pending"
 17,"N64VS.BIG",153727,"36.72 KB",UNTESTED,,,
 18,"POPUP.BIG",153746,"11.80 KB",UNTESTED,,,
 19,"SLUS_012.74",153752,"1.02 MB",UNTESTED,,,
