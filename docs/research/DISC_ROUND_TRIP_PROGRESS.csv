@@ -7,7 +7,7 @@ index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
 6,"FE_ONCE.BIG",144023,"342.21 KB",EXACT_PSH_RAW,351a479db3c2db2749a12c768cd8bf2c86eaf18c0f91d7eeef569377b5dbdf12,351a479db3c2db2749a12c768cd8bf2c86eaf18c0f91d7eeef569377b5dbdf12,"48 SHPP containers and 66 raw blocks exact; 4-bit and 8-bit indexed and 16-bit direct; five 8-byte-only payloads, three palette name extensions; FE_MAIN and DATA icon regressions pass; native VRAM runtime pending"
 7,"FE_PINUP.BIG",144195,"1.40 MB",EXACT_PSH_REFPACK,929e8259ad4ff940e0660e6550d13644eeee2c505cf3d959c13fdc726b3f03a0,929e8259ad4ff940e0660e6550d13644eeee2c505cf3d959c13fdc726b3f03a0,"60 SHPP/0xC1 images and RefPack streams exact; 229x147 with stride 230; 58 numeric IDs match FE_MAIN portrait set; two wireframe files; Editor decoder matches; native VRAM runtime pending"
 8,"FE_SEC.BIG",144913,"571.52 KB",EXACT_DETERMINISTIC_FILLER,9c5c708ae1b316b318324d098e2da4c4f6cd1f6f13048e957f683bea1cbce820,9c5c708ae1b316b318324d098e2da4c4f6cd1f6f13048e957f683bea1cbce820,"Not EA BIG; 585190 deterministic filler bytes plus 48 typed metadata bytes; independent reconstructed hash exact; Editor BIG parser rejection expected; native purpose unverified"
-9,"FILESYS.BIG",145199,"0.02 KB",UNTESTED,,,
+9,"FILESYS.BIG",145199,"0.02 KB",EXACT_EMPTY_BIGF,bbe18a1ef30cd08030b686a066750a1638c9d4cee94c61cb761dcff1fdbb089e,bbe18a1ef30cd08030b686a066750a1638c9d4cee94c61cb761dcff1fdbb089e,"16-byte valid BIGF header with zero entries; independent regeneration exact; Editor parser returns empty list; native use unverified"
 10,"FLUFF.OVR",145200,"391.16 KB",UNTESTED,,,
 11,"FONTS.BIG",145396,"12.93 KB",UNTESTED,,,
 12,"GAME.OVR",145403,"393.61 KB",UNTESTED,,,
