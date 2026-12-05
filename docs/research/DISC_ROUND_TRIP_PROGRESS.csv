@@ -9,7 +9,7 @@ index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
 8,"FE_SEC.BIG",144913,"571.52 KB",EXACT_DETERMINISTIC_FILLER,9c5c708ae1b316b318324d098e2da4c4f6cd1f6f13048e957f683bea1cbce820,9c5c708ae1b316b318324d098e2da4c4f6cd1f6f13048e957f683bea1cbce820,"Not EA BIG; 585190 deterministic filler bytes plus 48 typed metadata bytes; independent reconstructed hash exact; Editor BIG parser rejection expected; native purpose unverified"
 9,"FILESYS.BIG",145199,"0.02 KB",EXACT_EMPTY_BIGF,bbe18a1ef30cd08030b686a066750a1638c9d4cee94c61cb761dcff1fdbb089e,bbe18a1ef30cd08030b686a066750a1638c9d4cee94c61cb761dcff1fdbb089e,"16-byte valid BIGF header with zero entries; independent regeneration exact; Editor parser returns empty list; native use unverified"
 10,"FLUFF.OVR",145200,"391.16 KB",RAW_OVERLAY_LAYOUT_VERIFIED,cd6406052aab017f1d5ee3b3b980809d8c2a56f71f5e39b095cd22a4c2d434fd,,"Original hash matches prior research; base and selected native addresses verified; 39 headings 1016 choices and 19 pairs match current Editor CSVs; semantic instruction reconstruction and execution pending"
-11,"FONTS.BIG",145396,"12.93 KB",UNTESTED,,,
+11,"FONTS.BIG",145396,"12.93 KB",EXACT_FNTP_RAW,5f23efe600ec23e76a61e87b1ff06480c68177d1e761dc797795f6f58117f1fd,5f23efe600ec23e76a61e87b1ff06480c68177d1e761dc797795f6f58117f1fd,"4 FNTP containers and 209 glyph records exact; raw 4-bit planes and 21 AD alignment bytes; Editor directory only; native metric and palette semantics pending"
 12,"GAME.OVR",145403,"393.61 KB",UNTESTED,,,
 13,"HUD.BIG",145600,"51.32 KB",UNTESTED,,,
 14,"LICENSEA.DAT",145626,"27.38 KB",UNTESTED,,,
