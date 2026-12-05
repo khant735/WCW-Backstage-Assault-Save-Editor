@@ -1,5 +1,5 @@
 index,path,lba,reported_size,status,original_sha256,reconstructed_sha256,notes
-1,"CAW_DATA.BIG",134738,"125.18 KB",PROVENANCE_MATCH,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,,"6 BIGF rebuilds and 92 RefPack command reconstructions passed; independent encoder and combined rebuild pending"
+1,"CAW_DATA.BIG",134738,"125.18 KB",PROVENANCE_MATCH,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f,"Combined recursive reconstruction byte-identical; independent encoder and internal leaf rebuild pending"
 2,"CAW_PSX.BIG",134801,"2.36 MB",UNTESTED,,,
 3,"COSTUMES.BIG",136008,"5.20 MB",UNTESTED,,,
 4,"DATA.BIG",138670,"10.10 MB",UNTESTED,,,
