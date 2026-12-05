@@ -316,6 +316,132 @@ def decode_refpack(b):
     if len(out)!=size: raise ValueError(f'size {len(out)} != {size}')
     return bytes(out),p
 
+def decode_huffman(data):
+    method=data[0]; p=5 if method&1 else 2
+    if len(data)<p+4:raise ValueError('truncated Huffman header')
+    size=int.from_bytes(data[p:p+3],'big'); esc=data[p+3]; pos=(p+4)*8
+    def read(n):
+        nonlocal pos
+        if pos+n>len(data)*8: raise ValueError('truncated')
+        v=0
+        for _ in range(n): v=(v<<1)|((data[pos//8]>>(7-pos%8))&1); pos+=1
+        return v
+    def integer():
+        w=2
+        while not read(1):
+            w+=1
+            if w>32: raise ValueError('integer too large')
+        return read(w)+(1<<w)-4
+    counts=[]; slots=1
+    while slots:
+        n=integer(); slots=slots*2-n; counts.append(n)
+        if slots<0 or len(counts)>16 or sum(counts)>256: raise ValueError('invalid tree')
+    symbols=[]; d=255
+    for _ in range(sum(counts)):
+        n=integer()+1
+        if n>256-len(symbols): raise ValueError('invalid symbol rank')
+        while n:
+            d=(d+1)&255
+            if d not in symbols: n-=1
+        symbols.append(d)
+    table={}; code=0; idx=0
+    for width,n in enumerate(counts,1):
+        code<<=1
+        for _ in range(n): table[width,code]=symbols[idx]; idx+=1; code+=1
+    out=bytearray()
+    while True:
+        code=0
+        for width in range(1,len(counts)+1):
+            code=code*2+read(1)
+            if (width,code) in table: break
+        else: raise ValueError('invalid code')
+        d=table[width,code]
+        if d==esc:
+            n=integer()
+            if not n:
+                if read(1): break
+                d=read(8); n=1
+            else:
+                if not out: raise ValueError('repeat before output')
+                d=out[-1]
+        else: n=1
+        if len(out)+n>size: raise ValueError('output overflow')
+        out.extend(bytes([d])*n)
+    if len(out)!=size: raise ValueError('size mismatch')
+    x=y=0
+    for i,d in enumerate(out):
+        x=(x+d)&255; y=(y+x)&255
+        if method&0xfe==0x32: out[i]=x
+        if method&0xfe==0x34: out[i]=y
+    return bytes(out)
+
+def decode_bpe(data):
+    p=5 if data[0]==0x47 else 2
+    if len(data)<p+5:raise ValueError('truncated BPE header')
+    size=int.from_bytes(data[p:p+3],'big');esc,count=data[p+3:p+5];p+=5
+    pairs={};out=bytearray()
+    for _ in range(count):
+        if p+3>len(data):raise ValueError('truncated dictionary')
+        s,a,b=data[p:p+3];p+=3
+        if s==esc or s in pairs:raise ValueError('conflicting dictionary entry')
+        pairs[s]=(a,b)
+    def emit(s):
+        if len(out)>=size:raise ValueError('output overflow')
+        out.append(s)
+    def expand(s,active):
+        if s==esc:raise ValueError('control symbol in dictionary')
+        if s not in pairs:emit(s);return
+        if s in active:raise ValueError('circular dictionary')
+        a,b=pairs[s];active.add(s)
+        expand(a,active);expand(b,active);active.remove(s)
+    while p<len(data):
+        s=data[p];p+=1
+        if s==esc:
+            if p==len(data):raise ValueError('truncated escape')
+            s=data[p];p+=1
+            if s==0:
+                if len(out)!=size:raise ValueError('size mismatch')
+                return bytes(out)
+            emit(s)
+        else:expand(s,set())
+    raise ValueError('missing terminator')
+
+def decode_rle(data):
+    p=4 if data[1]==0x31 else 5
+    if len(data)<p:raise ValueError('truncated header')
+    size=int.from_bytes(data[2:p],'big');out=bytearray();repeat=0
+    def take(n):
+        nonlocal p
+        if p+n>len(data):raise ValueError('truncated input')
+        v=data[p:p+n];p+=n;return v
+    while len(out)<size:
+        cmd=take(1)[0];kind,n=cmd>>6,cmd&63
+        if not n or n>size-len(out):raise ValueError('invalid count')
+        if kind==0:out.extend(take(n))
+        elif kind in (1,2):
+            if kind==1:repeat=take(1)[0]
+            out.extend(bytes([repeat])*n)
+        else:
+            first=take(1)[0];out.append(first)
+            for i in range(n-1):
+                if i%2==0:packed=take(1)[0]
+                out.append((first&240)|(packed&15 if i%2 else packed>>4))
+    return bytes(out)
+
+def candidate_decode(data):
+    sig=data[:2]
+    if sig in (b'\x10\xfb',b'\x11\xfb'):
+        decoded,used=decode_refpack(data)
+        return decoded,{'method':'RefPack','consumed':used}
+    if len(sig)==2 and sig[1]==251 and 0x30<=sig[0]<=0x35:
+        return decode_huffman(data),{'method':'Huffman/delta','routing':'provisional'}
+    if sig in (b'\x46\xfb',b'\x47\xfb'):
+        return decode_bpe(data),{'method':'BPE','routing':'provisional'}
+    if sig in (b'\x4a\xfb',b'\x4a\x31'):
+        return decode_rle(data),{'method':'RLE','routing':'provisional'}
+    return None
+
+
 class PSXDisc:
     """Read-only raw 2352-byte PS1 data track."""
     def __init__(self, path):
@@ -1121,8 +1247,9 @@ def game_assets(parent):
         try:
             data=sources[name]()
             for layer in range(128):
-                if data[:2] not in (b'\x10\xfb',b'\x11\xfb'):break
-                data,_=decode_refpack(data)
+                result=candidate_decode(data)
+                if result is None:break
+                data,_=result
             else:raise ValueError('Compression safety limit reached')
             entries=big_entries(data, occurrences=True)
             history.append((dict(sources),status.get()))
@@ -1146,10 +1273,17 @@ def game_assets(parent):
                 layers=[]
                 try:
                     if depth>128:raise ValueError('Nesting safety limit reached')
-                    while data[:2] in (b'\x10\xfb',b'\x11\xfb'):
+                    previous=data
+                    while True:
+                        result=candidate_decode(data)
+                        if result is None:break
                         if len(layers)>=128:raise ValueError('Compression safety limit reached')
-                        data,used=decode_refpack(data)
-                        layers.append({'method':'RefPack','consumed':used});counts['decoded']+=1
+                        data,layer=result
+                        if layer.get('routing')=='provisional':
+                            with target.with_name(target.name+f'.layer{len(layers)}.stored').open('xb') as f:
+                                f.write(original if not layers else previous)
+                        layers.append(layer);counts['decoded']+=1
+                        previous=data
                     if data[:4] in (b'BIGF',b'BIG4') or data[:2]==bytes.fromhex('c0fb'):
                         children=big_entries(data,occurrences=True)
                         target.mkdir();counts['archives']+=1
