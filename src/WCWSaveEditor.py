@@ -290,8 +290,10 @@ KNOWN_ASSET_LBAS = {
 
 def decode_refpack(b):
     # Recovered from WCW_CAW_RefPack_Stage74.zip/refpack.py.
-    if b[:2]!=b'\x10\xfb': raise ValueError('unsupported header')
-    size=int.from_bytes(b[2:5],'big'); p=5; out=bytearray()
+    if b[:2] not in (b'\x10\xfb',b'\x11\xfb'): raise ValueError('unsupported header')
+    start=5 if b[0]&1 else 2
+    if len(b)<start+3:raise ValueError('truncated header')
+    size=int.from_bytes(b[start:start+3],'big'); p=start+3; out=bytearray()
     def take(n):
         nonlocal p
         if p+n>len(b): raise ValueError('truncated')
@@ -739,7 +741,7 @@ def game_assets(parent):
             active_disc[:]=[disc]
             mount({f'{Path(p).name}/{n}':(lambda n=n,d=disc:d.read(n)) for n in disc.entries })
             matches=sum(disc.entries.get(n,(-1,0))[0]==lba for n,lba in KNOWN_ASSET_LBAS.items())
-            status.set(f'{len(sources)} BIG archives; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
+            status.set(f'{len(sources)} filesystem entries; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
             if matches!=len(KNOWN_ASSET_LBAS):
                 messagebox.showwarning('Disc layout','Disc differs from reference LBA table. Using detected directory extents, not fixed offsets.',parent=dlg)
 
@@ -1118,7 +1120,10 @@ def game_assets(parent):
         name=listing.get(selected[0])
         try:
             data=sources[name]()
-            if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+            for layer in range(128):
+                if data[:2] not in (b'\x10\xfb',b'\x11\xfb'):break
+                data,_=decode_refpack(data)
+            else:raise ValueError('Compression safety limit reached')
             entries=big_entries(data, occurrences=True)
             history.append((dict(sources),status.get()))
             show({f'{i:06d} | {n or "(unnamed)"}':(lambda o=o,z=z,d=data:d[o:o+z]) for i,(n,o,z) in enumerate(entries)})
@@ -1141,7 +1146,7 @@ def game_assets(parent):
                 layers=[]
                 try:
                     if depth>128:raise ValueError('Nesting safety limit reached')
-                    while data.startswith(b'\x10\xfb'):
+                    while data[:2] in (b'\x10\xfb',b'\x11\xfb'):
                         if len(layers)>=128:raise ValueError('Compression safety limit reached')
                         data,used=decode_refpack(data)
                         layers.append({'method':'RefPack','consumed':used});counts['decoded']+=1
