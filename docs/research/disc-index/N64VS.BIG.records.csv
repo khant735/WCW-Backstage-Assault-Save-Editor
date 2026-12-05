@@ -1,0 +1,4 @@
+root,parent_path,parent_ordinal_path,record_kind,record_ordinal,name_or_id,offset_relative_to_parent,size_bytes
+N64VS.BIG,N64VS.BIG/crowd.psh,0,SHPP image block,0,crow,32,34368
+N64VS.BIG,N64VS.BIG/vs2.psh,1,SHPP image block,0,vs2 ,32,2736
+N64VS.BIG,N64VS.BIG/warp.psh,2,SHPP image block,0,warp,32,336

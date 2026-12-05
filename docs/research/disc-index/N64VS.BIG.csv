@@ -1,0 +1,4 @@
+root,ordinal_path,path,offset_relative_to_parent,size_bytes,magic_hex,kind
+N64VS.BIG,0,N64VS.BIG/crowd.psh,68,34400,53485050,member
+N64VS.BIG,1,N64VS.BIG/vs2.psh,34468,2768,53485050,member
+N64VS.BIG,2,N64VS.BIG/warp.psh,37236,368,53485050,member

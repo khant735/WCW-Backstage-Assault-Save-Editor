@@ -1,0 +1,5 @@
+root,ordinal_path,path,offset_relative_to_parent,size_bytes,magic_hex,kind
+FONTS.BIG,0,FONTS.BIG/Courier8.pfn,92,4560,464e5450,member
+FONTS.BIG,1,FONTS.BIG/fc7bi.pfn,4652,6992,464e5450,member
+FONTS.BIG,2,FONTS.BIG/Royko10n.pfn,11644,1072,464e5450,member
+FONTS.BIG,3,FONTS.BIG/tom.pfn,12716,528,464e5450,member

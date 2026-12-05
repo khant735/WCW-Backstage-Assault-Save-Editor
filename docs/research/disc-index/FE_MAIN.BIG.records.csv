@@ -1,0 +1,195 @@
+root,parent_path,parent_ordinal_path,record_kind,record_ordinal,name_or_id,offset_relative_to_parent,size_bytes
+FE_MAIN.BIG,FE_MAIN.BIG/ACCESS.psh,0,SHPP image block,0,0000,32,864
+FE_MAIN.BIG,FE_MAIN.BIG/add.psh,1,SHPP image block,0,addi,32,320
+FE_MAIN.BIG,FE_MAIN.BIG/air.psh,2,SHPP image block,0,aeri,32,352
+FE_MAIN.BIG,FE_MAIN.BIG/arrow.psh,3,SHPP image block,0,arro,32,1264
+FE_MAIN.BIG,FE_MAIN.BIG/bar.psh,4,SHPP image block,0,bar ,32,128
+FE_MAIN.BIG,FE_MAIN.BIG/bcast.psh,5,SHPP image block,0,bcas,32,416
+FE_MAIN.BIG,FE_MAIN.BIG/belt.psh,6,SHPP image block,0,hard,48,2400
+FE_MAIN.BIG,FE_MAIN.BIG/belt.psh,6,SHPP image block,1,US  ,2448,1904
+FE_MAIN.BIG,FE_MAIN.BIG/belt.psh,6,SHPP image block,2,wold,4352,2288
+FE_MAIN.BIG,FE_MAIN.BIG/biggrid.psh,7,SHPP image block,0,0000,32,1120
+FE_MAIN.BIG,FE_MAIN.BIG/black.psh,8,SHPP image block,0,blac,32,80
+FE_MAIN.BIG,FE_MAIN.BIG/blnk.psh,9,SHPP image block,0,side,32,12352
+FE_MAIN.BIG,FE_MAIN.BIG/boiler.psh,10,SHPP image block,0,boil,32,512
+FE_MAIN.BIG,FE_MAIN.BIG/bolt.psh,11,SHPP image block,0,bolt,32,544
+FE_MAIN.BIG,FE_MAIN.BIG/boxy.psh,12,SHPP image block,0,boxy,32,880
+FE_MAIN.BIG,FE_MAIN.BIG/bubble.psh,13,SHPP image block,0,0000,32,672
+FE_MAIN.BIG,FE_MAIN.BIG/coil.psh,14,SHPP image block,0,coil,32,944
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,0,1.ti,80,1056
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,1,2.ti,1136,1088
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,2,3.ti,2224,1088
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,3,4.ti,3312,1072
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,4,5.ti,4384,1072
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,5,6.ti,5456,1088
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,6,7.ti,6544,1088
+FE_MAIN.BIG,FE_MAIN.BIG/count.psh,15,SHPP image block,7,8.ti,7632,1088
+FE_MAIN.BIG,FE_MAIN.BIG/crsu.psh,16,SHPP image block,0,cas ,32,1440
+FE_MAIN.BIG,FE_MAIN.BIG/cursor2.psh,17,SHPP image block,0,0000,32,80
+FE_MAIN.BIG,FE_MAIN.BIG/digits.psh,18,SHPP image block,0,digi,32,944
+FE_MAIN.BIG,FE_MAIN.BIG/dom.psh,19,SHPP image block,0,domi,32,320
+FE_MAIN.BIG,FE_MAIN.BIG/down.psh,20,SHPP image block,0,left,32,128
+FE_MAIN.BIG,FE_MAIN.BIG/ele1.psh,21,SHPP image block,0,ele1,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/electric.psh,22,SHPP image block,0,elec,32,240
+FE_MAIN.BIG,FE_MAIN.BIG/ex1.psh,23,SHPP image block,0,ex1 ,32,144
+FE_MAIN.BIG,FE_MAIN.BIG/exercise.psh,24,SHPP image block,0,exer,32,448
+FE_MAIN.BIG,FE_MAIN.BIG/exhi.psh,25,SHPP image block,0,exh ,32,848
+FE_MAIN.BIG,FE_MAIN.BIG/frame.psh,26,SHPP image block,0,fram,32,1696
+FE_MAIN.BIG,FE_MAIN.BIG/Frame3.psh,27,SHPP image block,0,fram,32,3728
+FE_MAIN.BIG,FE_MAIN.BIG/Gaun.psh,28,SHPP image block,0,gaun,32,1376
+FE_MAIN.BIG,FE_MAIN.BIG/glob.psh,29,SHPP image block,0,glob,32,1776
+FE_MAIN.BIG,FE_MAIN.BIG/globrew.psh,30,SHPP image block,0,glob,32,864
+FE_MAIN.BIG,FE_MAIN.BIG/glop.psh,31,SHPP image block,0,glob,32,1200
+FE_MAIN.BIG,FE_MAIN.BIG/green.psh,32,SHPP image block,0,gree,32,544
+FE_MAIN.BIG,FE_MAIN.BIG/hach.psh,33,SHPP image block,0,hard,32,1456
+FE_MAIN.BIG,FE_MAIN.BIG/hall.psh,34,SHPP image block,0,hall,32,1392
+FE_MAIN.BIG,FE_MAIN.BIG/janitor.psh,35,SHPP image block,0,jani,32,240
+FE_MAIN.BIG,FE_MAIN.BIG/l1.psh,36,SHPP image block,0,l1  ,32,176
+FE_MAIN.BIG,FE_MAIN.BIG/lb1.psh,37,SHPP image block,0,lb1 ,32,576
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,0,semi,80,7120
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,1,bath,7200,9264
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,2,bloc,16464,9984
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,3,medi,26448,10192
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,4,lock,36640,8224
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,5,load,44864,9840
+FE_MAIN.BIG,FE_MAIN.BIG/level.psh,38,SHPP image block,6,park,54704,10368
+FE_MAIN.BIG,FE_MAIN.BIG/line.psh,39,SHPP image block,0,line,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/lok1.psh,40,SHPP image block,0,lok1,32,112
+FE_MAIN.BIG,FE_MAIN.BIG/lr1.psh,41,SHPP image block,0,lr1 ,32,256
+FE_MAIN.BIG,FE_MAIN.BIG/LUMIN.psh,42,SHPP image block,0,lumi,32,1424
+FE_MAIN.BIG,FE_MAIN.BIG/m_bott.psh,43,SHPP image block,0,m_bo,32,1616
+FE_MAIN.BIG,FE_MAIN.BIG/m_left.psh,44,SHPP image block,0,m_le,32,2000
+FE_MAIN.BIG,FE_MAIN.BIG/m_noch1.psh,45,SHPP image block,0,m_no,32,1568
+FE_MAIN.BIG,FE_MAIN.BIG/m_noch2.psh,46,SHPP image block,0,m_no,32,1488
+FE_MAIN.BIG,FE_MAIN.BIG/m_rite.psh,47,SHPP image block,0,m_ri,32,1840
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,0,m_to,64,1488
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,1,m_to,1552,1472
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,2,m_to,3024,1456
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,3,m_to,4480,1488
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,4,m_to,5968,1504
+FE_MAIN.BIG,FE_MAIN.BIG/M_TOA.psh,48,SHPP image block,5,m_to,7472,1472
+FE_MAIN.BIG,FE_MAIN.BIG/m_top.psh,49,SHPP image block,0,m_to,32,1168
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,0,exh3,64,3632
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,1,hard,3696,3440
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,2,gaun,7136,3552
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,3,edit,10688,3264
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,4,hall,13952,3632
+FE_MAIN.BIG,FE_MAIN.BIG/main5.psh,50,SHPP image block,5,glob,17584,3536
+FE_MAIN.BIG,FE_MAIN.BIG/men.psh,51,SHPP image block,0,men ,32,368
+FE_MAIN.BIG,FE_MAIN.BIG/mesh.psh,52,SHPP image block,0,mesh,32,768
+FE_MAIN.BIG,FE_MAIN.BIG/minime.psh,53,SHPP image block,0,hard,48,752
+FE_MAIN.BIG,FE_MAIN.BIG/minime.psh,53,SHPP image block,1,US  ,800,752
+FE_MAIN.BIG,FE_MAIN.BIG/minime.psh,53,SHPP image block,2,wold,1552,768
+FE_MAIN.BIG,FE_MAIN.BIG/move.psh,54,SHPP image block,0,move,32,352
+FE_MAIN.BIG,FE_MAIN.BIG/nada.psh,55,SHPP image block,0,blac,32,80
+FE_MAIN.BIG,FE_MAIN.BIG/NOISE.psh,56,SHPP image block,0,0000,32,1152
+FE_MAIN.BIG,FE_MAIN.BIG/ntch.psh,57,SHPP image block,0,ntch,32,128
+FE_MAIN.BIG,FE_MAIN.BIG/numb.psh,58,SHPP image block,0,numb,32,464
+FE_MAIN.BIG,FE_MAIN.BIG/opmi.psh,59,SHPP image block,0,opmi,32,1456
+FE_MAIN.BIG,FE_MAIN.BIG/optt.psh,60,SHPP image block,0,0000,32,1840
+FE_MAIN.BIG,FE_MAIN.BIG/Optt2.psh,61,SHPP image block,0,OPTT,32,1600
+FE_MAIN.BIG,FE_MAIN.BIG/oran.psh,62,SHPP image block,0,oran,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/park.psh,63,SHPP image block,0,park,32,224
+FE_MAIN.BIG,FE_MAIN.BIG/pixels.psh,64,SHPP image block,0,pixe,32,1168
+FE_MAIN.BIG,FE_MAIN.BIG/players.psh,65,SHPP image block,0,ply1,48,1808
+FE_MAIN.BIG,FE_MAIN.BIG/players.psh,65,SHPP image block,1,ply2,1856,1872
+FE_MAIN.BIG,FE_MAIN.BIG/players.psh,65,SHPP image block,2,CPU ,3728,2864
+FE_MAIN.BIG,FE_MAIN.BIG/pole.psh,66,SHPP image block,0,pole,32,1360
+FE_MAIN.BIG,FE_MAIN.BIG/portback.psh,67,SHPP image block,0,fram,48,560
+FE_MAIN.BIG,FE_MAIN.BIG/portback.psh,67,SHPP image block,1,fram,608,560
+FE_MAIN.BIG,FE_MAIN.BIG/portback.psh,67,SHPP image block,2,fram,1168,560
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,0,WIRE,512,2272
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,1,9   ,2784,2416
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,2,1   ,5200,2336
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,3,10  ,7536,2512
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,4,11  ,10048,2272
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,5,12  ,12320,2464
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,6,13  ,14784,2512
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,7,14  ,17296,2384
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,8,15  ,19680,2320
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,9,16  ,22000,2432
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,10,17  ,24432,2576
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,11,18  ,27008,2160
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,12,19  ,29168,2080
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,13,20  ,31248,2432
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,14,21  ,33680,2128
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,15,22  ,35808,2080
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,16,23  ,37888,2352
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,17,24  ,40240,2256
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,18,25  ,42496,2368
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,19,26  ,44864,2480
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,20,27  ,47344,2240
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,21,28  ,49584,2400
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,22,29  ,51984,2464
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,23,3   ,54448,2416
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,24,30  ,56864,2416
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,25,31  ,59280,2592
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,26,32  ,61872,2544
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,27,33  ,64416,2576
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,28,34  ,66992,2368
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,29,35  ,69360,2304
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,30,36  ,71664,2384
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,31,37  ,74048,2288
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,32,38  ,76336,2480
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,33,39  ,78816,2496
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,34,40  ,81312,2480
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,35,41  ,83792,2320
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,36,42  ,86112,2368
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,37,43  ,88480,2496
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,38,45  ,90976,2304
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,39,44  ,93280,2336
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,40,46  ,95616,2368
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,41,47  ,97984,2240
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,42,48  ,100224,2336
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,43,49  ,102560,2336
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,44,5   ,104896,2464
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,45,50  ,107360,2480
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,46,51  ,109840,2528
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,47,52  ,112368,2480
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,48,53  ,114848,2352
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,49,6   ,117200,2208
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,50,7   ,119408,2432
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,51,8   ,121840,2384
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,52,0   ,124224,2608
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,53,LOCF,126832,1376
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,54,LOCM,128208,1600
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,55,4   ,129808,2336
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,56,58  ,132144,2512
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,57,54  ,134656,2432
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,58,56  ,137088,2384
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,59,57  ,139472,2448
+FE_MAIN.BIG,FE_MAIN.BIG/portrait.psh,68,SHPP image block,60,55  ,141920,2544
+FE_MAIN.BIG,FE_MAIN.BIG/powerew.psh,69,SHPP image block,0,powe,32,912
+FE_MAIN.BIG,FE_MAIN.BIG/prk1.psh,70,SHPP image block,0,prk1,32,176
+FE_MAIN.BIG,FE_MAIN.BIG/r1.psh,71,SHPP image block,0,r1  ,32,176
+FE_MAIN.BIG,FE_MAIN.BIG/rect2.psh,72,SHPP image block,0,rct2,32,416
+FE_MAIN.BIG,FE_MAIN.BIG/room.psh,73,SHPP image block,0,room,32,416
+FE_MAIN.BIG,FE_MAIN.BIG/score.psh,74,SHPP image block,0,scor,32,320
+FE_MAIN.BIG,FE_MAIN.BIG/scr_arow.psh,75,SHPP image block,0,scro,32,240
+FE_MAIN.BIG,FE_MAIN.BIG/scrbut.psh,76,SHPP image block,0,scrb,32,608
+FE_MAIN.BIG,FE_MAIN.BIG/SCRNOTCH.psh,77,SHPP image block,0,scrn,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/scroll.psh,78,SHPP image block,0,scro,32,352
+FE_MAIN.BIG,FE_MAIN.BIG/sem1.psh,79,SHPP image block,0,sem1,32,112
+FE_MAIN.BIG,FE_MAIN.BIG/sem2.psh,80,SHPP image block,0,sem2,32,144
+FE_MAIN.BIG,FE_MAIN.BIG/semis.psh,81,SHPP image block,0,semi,32,480
+FE_MAIN.BIG,FE_MAIN.BIG/side.psh,82,SHPP image block,0,side,32,80
+FE_MAIN.BIG,FE_MAIN.BIG/stam.psh,83,SHPP image block,0,STAM,32,768
+FE_MAIN.BIG,FE_MAIN.BIG/static.psh,84,SHPP image block,0,1.TI,48,5056
+FE_MAIN.BIG,FE_MAIN.BIG/static.psh,84,SHPP image block,1,3.TI,5104,5056
+FE_MAIN.BIG,FE_MAIN.BIG/static.psh,84,SHPP image block,2,2.TI,10160,5040
+FE_MAIN.BIG,FE_MAIN.BIG/sto1.psh,85,SHPP image block,0,sto1,32,112
+FE_MAIN.BIG,FE_MAIN.BIG/storage.psh,86,SHPP image block,0,stor,32,336
+FE_MAIN.BIG,FE_MAIN.BIG/tech.psh,87,SHPP image block,0,tech,32,2480
+FE_MAIN.BIG,FE_MAIN.BIG/time.psh,88,SHPP image block,0,time,32,352
+FE_MAIN.BIG,FE_MAIN.BIG/tool.psh,89,SHPP image block,0,tool,32,320
+FE_MAIN.BIG,FE_MAIN.BIG/top.psh,90,SHPP image block,0,top ,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/tri.psh,91,SHPP image block,0,tri ,32,848
+FE_MAIN.BIG,FE_MAIN.BIG/trophy.psh,92,SHPP image block,0,trop,32,464
+FE_MAIN.BIG,FE_MAIN.BIG/up.psh,93,SHPP image block,0,left,32,128
+FE_MAIN.BIG,FE_MAIN.BIG/vs.psh,94,SHPP image block,0,0000,32,1024
+FE_MAIN.BIG,FE_MAIN.BIG/wcwlogo.psh,95,SHPP image block,0,wcw_,32,3696
+FE_MAIN.BIG,FE_MAIN.BIG/weapon.psh,96,SHPP image block,0,weap,32,352
+FE_MAIN.BIG,FE_MAIN.BIG/wom1.psh,97,SHPP image block,0,wom1,32,96
+FE_MAIN.BIG,FE_MAIN.BIG/woman.psh,98,SHPP image block,0,wome,32,368
+FE_MAIN.BIG,FE_MAIN.BIG/WOMEN.psh,99,SHPP image block,0,wome,32,368
+FE_MAIN.BIG,FE_MAIN.BIG/xbut.psh,100,SHPP image block,0,xbut,32,848

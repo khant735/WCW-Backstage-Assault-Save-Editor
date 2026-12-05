@@ -1,0 +1,15 @@
+root,ordinal_path,path,offset_relative_to_parent,size_bytes,magic_hex,kind
+HUD.BIG,0,HUD.BIG/clock.psh,260,3608,53485050,member
+HUD.BIG,1,HUD.BIG/cpu.psh,3868,832,53485050,member
+HUD.BIG,2,HUD.BIG/name1.psh,4700,2640,53485050,member
+HUD.BIG,3,HUD.BIG/name2.psh,7340,2640,53485050,member
+HUD.BIG,4,HUD.BIG/notch.psh,9980,904,53485050,member
+HUD.BIG,5,HUD.BIG/num1.psh,10884,488,53485050,member
+HUD.BIG,6,HUD.BIG/num2.psh,11372,488,53485050,member
+HUD.BIG,7,HUD.BIG/num3.psh,11860,488,53485050,member
+HUD.BIG,8,HUD.BIG/center.psh,12348,21696,53485050,member
+HUD.BIG,9,HUD.BIG/p1.psh,34044,832,53485050,member
+HUD.BIG,10,HUD.BIG/p2.psh,34876,832,53485050,member
+HUD.BIG,11,HUD.BIG/demo.psh,35708,4224,53485050,member
+HUD.BIG,12,HUD.BIG/roam.psh,39932,192,53485050,member
+HUD.BIG,13,HUD.BIG/overlay.psh,40124,12432,53485050,member

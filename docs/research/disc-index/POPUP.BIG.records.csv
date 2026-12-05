@@ -1,0 +1,19 @@
+root,parent_path,parent_ordinal_path,record_kind,record_ordinal,name_or_id,offset_relative_to_parent,size_bytes
+POPUP.BIG,POPUP.BIG/he_circ.psh,0,SHPP image block,0,he_c,32,736
+POPUP.BIG,POPUP.BIG/he_dwn.psh,1,SHPP image block,0,he_d,24,672
+POPUP.BIG,POPUP.BIG/he_l1.psh,2,SHPP image block,0,he_l,24,744
+POPUP.BIG,POPUP.BIG/he_left.psh,3,SHPP image block,0,he_l,24,672
+POPUP.BIG,POPUP.BIG/he_r1.psh,4,SHPP image block,0,he_r,24,760
+POPUP.BIG,POPUP.BIG/he_r2.psh,5,SHPP image block,0,he_r,24,744
+POPUP.BIG,POPUP.BIG/he_rit.psh,6,SHPP image block,0,he_r,24,672
+POPUP.BIG,POPUP.BIG/he_sel.psh,7,SHPP image block,0,he_s,24,744
+POPUP.BIG,POPUP.BIG/he_sqr.psh,8,SHPP image block,0,he_s,32,736
+POPUP.BIG,POPUP.BIG/he_start.psh,9,SHPP image block,0,he_s,24,728
+POPUP.BIG,POPUP.BIG/he_tri.psh,10,SHPP image block,0,he_t,32,736
+POPUP.BIG,POPUP.BIG/he_up.psh,11,SHPP image block,0,he_u,24,672
+POPUP.BIG,POPUP.BIG/he_x.psh,12,SHPP image block,0,he_x,32,720
+POPUP.BIG,POPUP.BIG/popback.psh,13,SHPP image block,0,0000,32,192
+POPUP.BIG,POPUP.BIG/popcorn.psh,14,SHPP image block,0,popc,32,96
+POPUP.BIG,POPUP.BIG/popmid.psh,15,SHPP image block,0,popm,32,256
+POPUP.BIG,POPUP.BIG/popside.psh,16,SHPP image block,0,pops,32,96
+POPUP.BIG,POPUP.BIG/curv.psh,17,SHPP image block,0,0000,32,1248
