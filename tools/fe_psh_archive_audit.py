@@ -1,4 +1,4 @@
-"""Read-only BIGF/SHPP indexed texture verification; no image files are exported."""
+"""Read-only BIGF/SHPP texture layout verification; no image files are exported."""
 import argparse
 from collections import Counter
 from hashlib import sha256
@@ -10,10 +10,10 @@ from caw_portable_audit import refpack, encode
 def aligned(n, a):
     return (n+a-1)//a*a
 
-def indexed_plane(raw, width, height, bpp, stats):
+def indexed_plane(raw, width, height, bpp, stats, alignment=16):
     rowbytes=(width*bpp+7)//8
     stride=aligned(rowbytes,2)
-    assert len(raw)==aligned(stride*height,16)
+    assert len(raw)==aligned(stride*height,alignment)
     out=bytearray()
     for y in range(height):
         row=raw[y*stride:(y+1)*stride]
@@ -47,19 +47,33 @@ def shpp(data,stats):
         h,w,ht,*extra=struct.unpack_from('<I6H',data,off)
         mode=h&255
         stored_size=h>>8
-        assert mode in (0x40,0xc0,0xc1) and w>0 and ht>0
-        assert stored_size>=16 and stored_size%16==0
+        assert mode in (0x40,0x41,0x42,0xc0,0xc1) and w>0 and ht>0
+        if mode==0x42:
+            # Direct-color variant: zero length field, no CLUT, exact dimensions.
+            assert stored_size==0 and end-off==16+w*ht*2
+            pixels=struct.unpack_from(f'<{w*ht}H',data,off+16)
+            records.append((name,struct.pack('<I6H',h,w,ht,*extra)+struct.pack(f'<{len(pixels)}H',*pixels)))
+            stats['visible pixels']+=w*ht
+            stats['decoded plane bytes']+=2*w*ht
+            stats['mode 0x42']+=1
+            stats['image blocks']+=1
+            continue
+        assert stored_size>=16 and stored_size%(8 if mode==0x41 else 16)==0
         bpp=8 if mode&1 else 4
         p=off+stored_size
         colors=1<<bpp
-        assert p+16+2*colors==end
+        assert p+16+2*colors<=end
         stored=data[off+16:p]
         if mode&128:
             assert stored[:2]==b'\x10\xfb'
             raw=refpack(stored)
         else:
             raw=stored
-        rebuilt=indexed_plane(raw,w,ht,bpp,stats)
+        alignment=16
+        if mode==0x41 and len(raw)!=aligned(aligned(w,2)*ht,16):
+            alignment=8
+            stats['8-byte-only raw payloads']+=1
+        rebuilt=indexed_plane(raw,w,ht,bpp,stats,alignment)
         assert rebuilt==raw
         if mode&128:
             encoded=encode(rebuilt)
@@ -75,10 +89,25 @@ def shpp(data,stats):
         else:
             stored=rebuilt
         pal_header=struct.unpack_from('<I6H',data,p)
-        assert pal_header==(0x23,colors,1,colors,0,0,0x00f0)
+        palette_tag,*palette_fields=pal_header
+        assert palette_fields[:5]==[colors,1,colors,0,0]
+        assert palette_fields[-1] in (0,0x00f0)
+        suffix_start=p+16+2*colors
+        suffix=b''
+        if palette_tag==0x23:
+            assert suffix_start==end
+        else:
+            # Tagged palette extent (528 bytes) followed by fixed-size 0x70
+            # metadata with NUL-padded name. Preserve its typed fields.
+            assert palette_tag==0x21023 and colors==256 and end-suffix_start==16
+            kind,label=struct.unpack_from('<I12s',data,suffix_start)
+            assert kind==0x70 and label.rstrip(b'\0').isascii() and label.rstrip(b'\0')
+            suffix=struct.pack('<I12s',kind,label)
+            stats['palette name extensions']+=1
+        stats['palette zero terminal field']+=palette_fields[-1]==0
         palette=struct.unpack_from(f'<{colors}H',data,p+16)
         header=struct.pack('<I6H',((16+len(stored))<<8)|mode,w,ht,*extra)
-        records.append((name,header+stored+struct.pack('<I6H',*pal_header)+struct.pack(f'<{colors}H',*palette)))
+        records.append((name,header+stored+struct.pack('<I6H',*pal_header)+struct.pack(f'<{colors}H',*palette)+suffix))
         stats[f'mode 0x{mode:02x}']+=1
         stats['image blocks']+=1
     cursor=enddir+len(metadata)
@@ -103,7 +132,7 @@ def audit(blob):
     for k,v in sorted(stats.items()):print(f'{k}: {v}')
     print('Original SHA-256:',sha256(blob).hexdigest())
     print('Rebuilt SHA-256: ',sha256(result).hexdigest())
-    print('PASS: exact PSH planes, palettes, RefPack streams and container; alignment residue preserved')
+    print('PASS: exact PSH planes, palettes, applicable RefPack streams and container; alignment residue preserved')
     return stats
 
 if __name__=='__main__':
