@@ -58,7 +58,7 @@ def shpp(data,stats):
             stats['mode 0x42']+=1
             stats['image blocks']+=1
             continue
-        assert stored_size>=16 and stored_size%(8 if mode==0x41 else 16)==0
+        assert stored_size>=16 and stored_size%(16 if mode&128 else 8)==0
         bpp=8 if mode&1 else 4
         p=off+stored_size
         colors=1<<bpp
@@ -70,7 +70,7 @@ def shpp(data,stats):
         else:
             raw=stored
         alignment=16
-        if mode==0x41 and len(raw)!=aligned(aligned(w,2)*ht,16):
+        if not mode&128 and len(raw)!=aligned(aligned((w*bpp+7)//8,2)*ht,16):
             alignment=8
             stats['8-byte-only raw payloads']+=1
         rebuilt=indexed_plane(raw,w,ht,bpp,stats,alignment)
