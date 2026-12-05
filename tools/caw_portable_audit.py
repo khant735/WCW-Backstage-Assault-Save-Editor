@@ -119,7 +119,8 @@ def audit(data):
     # and group descriptors. Channel semantics are intentionally not asserted.
     header=bins['cawhead.bin']
     assert len(header)==20
-    roster,slots,group_count,param_count,flag_count,param_bytes,stride=header[:7]
+    roster,slots,group_count,param_count,flag_count,param_bytes,stride=struct.unpack_from('<6BH',header)
+    assert header[8:]==bytes(12)
     assert (roster,slots,group_count,param_count,flag_count)==(64,4,40,51,2)
     assert param_bytes==4*param_count and stride==group_count+param_bytes+flag_count
     assert len(records)==roster and all(len(r)==slots*stride for r in records)
