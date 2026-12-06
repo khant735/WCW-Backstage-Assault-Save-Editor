@@ -4,6 +4,31 @@ Experimental Python/Tkinter editor for 16 KiB raw WCW Backstage Assault PS1 save
 
 ## Screenshots
 
+### Game Assets browser and recursive extraction — 6 December 2026
+
+![Game Assets browser displaying 48 entries in FE_ONCE.BIG, with tranlogo.psh selected](Screenshot%202026-12-06%20031138.png)
+
+Browse original game assets directly from a BIN/CUE disc image, ISO, extracted directory or mounted BIG archives. This example shows the 48 entries inside `FE_ONCE.BIG` from the USA disc, with `tranlogo.psh` selected at entry 000044.
+
+- **Open / Navigate:** mount assets, verify the embedded expanded disc map, browse supported nested archives and return to previous directory levels. The numbered entries distinguish repeated filenames.
+- **Preview:** inspect supported textures and portraits, including native PlayStation image formats, without first extracting them.
+- **Entry tools:** inspect entries, search the disc map and export stored bytes or supported decoded data.
+- **Extract game structure:** recreate the disc directory hierarchy, recursively extracting supported nested archives into their corresponding folders while preserving original archive bytes separately.
+- **Extract all mounted:** recursively process mounted assets using the available archive and compression decoders. Unsupported payloads can still be retained as stored files.
+
+### Resizable image and texture previewer — 6 December 2026
+
+![Side-by-side original and recoloured WCW logo from tranlogo.psh, enlarged using bicubic filtering](Screenshot%202026-12-06%20031058.png)
+
+The new viewer displays the original and adjusted versions of `tranlogo.psh` side by side. The native SHPP texture is **307 × 120 pixels**, displayed at **4.16×** magnification with bicubic filtering. Independent red, green, blue and alpha adjustments create the blue/cyan variation on the right without changing the original game asset.
+
+- **Resizable viewing:** automatic fit-to-window, native 1× display, 1×–16× zoom slider, fine −/+ steps, pointer-centred mouse-wheel zoom and drag-to-pan.
+- **Comparison:** show Original, Adjusted or Both; nearest-neighbour, bilinear and bicubic filtering affect only the preview.
+- **Image adjustments:** select a CLUT palette or available image/glyph/mask index, rotate in 90° steps, adjust RGBA channels independently (0–200%), and mirror horizontally or vertically. Reset restores the original settings.
+- **Image information:** decoded source size, detected format, image mode, image and palette counts, native dimensions and current magnification.
+- **Fullscreen:** double-click the preview or press F11; Esc returns to windowed mode.
+- **Export adjusted PNG:** save the adjusted image at its native pixel dimensions, independently of display magnification and filtering. Transparent areas are shown against a checkerboard.
+
 ### New and improved 3D model previewer / viewer — 4 December 2026
 
 ![Updated 3D model viewer with camera controls, compass and XYZ radar](Screenshot%202026-12-04%20082848.png)
