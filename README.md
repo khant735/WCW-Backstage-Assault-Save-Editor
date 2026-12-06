@@ -101,8 +101,18 @@ The pane heading shows the native dimensions and actual display magnification.
   RefPack-wrapped BIG containers. Expand filename-based categories such as
   numbered portrait candidates, numbered 3D archive textures, arena/level, logos,
   loading screens, wireframes, controller/help icons, HUD and menu textures.
+  Loading screens are split into **Won** (`w_` / `W_`), **Lost** (`l_` / `L_`)
+  and **General** (unprefixed loading screens).
   Entries are naturally sorted (2 before 10), duplicate names retain their source
-  paths, and multi-image PSH files offer an image-index selector. The categories
+  paths. Multi-image PSH files expand to show their internal image names in
+  directory order, with an image-index selector and paged clickable thumbnails.
+  `DATA.BIG/wcwicons.psh` is grouped under **Save icons**: its three named
+  textures (0000, 0001, 0002) form the animated memory-card save icon. Play/Stop
+  previews this sequence at the editor’s 250 ms frame interval. Other multi-image
+  containers are not assumed to be animations. **Export all textures as PNG**
+  writes individual native-size images into a new folder with index-prefixed
+  names; unsupported images are reported and existing exports are not overwritten.
+  The categories
   are heuristics, not verified runtime usage or wrestler IDs. Images decode on
   selection; unsupported PSH entries remain listed with an explanatory error.
 

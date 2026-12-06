@@ -1,11 +1,13 @@
 import csv
+import tempfile
+from PIL import Image
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'src'))
 import WCWSaveEditor as e
-from psh_catalogue import TextureRecord, category, find_psh, group_records, psh_image_count
+from psh_catalogue import TextureRecord, category, find_psh, group_records, psh_image_count, psh_image_names, export_psh_pngs, unwrap_psh
 from test_disc_index import big
 from test_psh_preview import shpp, indexed
 
@@ -37,8 +39,12 @@ class TextureCatalogueTests(unittest.TestCase):
             ('tranlogo.psh','FE_ONCE.BIG/tranlogo.psh','Logos and branding'),
             ('he_circ.psh','POPUP.BIG/he_circ.psh','Controller and help icons'),
             ('level70c.psh','MOD3D.BIG/level70c.psh','Arena / level textures'),
-            ('L_BATH.psh','LOADSCRN.BIG/L_BATH.psh','Loading screens'),
-            ('wcwicons.psh','DATA.BIG/wcwicons.psh','Icons'),
+            ('L_BATH.psh','LOADSCRN.BIG/L_BATH.psh','Loading screens – Lost'),
+            ('l_bath.psh','l_bath.psh','Loading screens – Lost'),
+            ('W_BATH.psh','LOADSCRN.BIG/W_BATH.psh','Loading screens – Won'),
+            ('w_bath.psh','w_bath.psh','Loading screens – Won'),
+            ('bath.psh','LOADSCRN.BIG/bath.psh','Loading screens – General'),
+            ('wcwicons.psh','DATA.BIG/wcwicons.psh','Save icons'),
             ('arrow.psh','FE_MAIN.BIG/arrow.psh','Menu and interface textures'),
             ('123.psh','123.psh','Other numbered textures'),
         ]:
@@ -63,3 +69,91 @@ class TextureCatalogueTests(unittest.TestCase):
         self.assertEqual(meta['image_index'],1)
         with self.assertRaises(ValueError):
             psh_image_count(b'SHPP'+b'\0'*12)
+
+    def test_internal_names_and_multi_export(self):
+        a=indexed(0x41,2,1,b'\x02\x01'+b'\0'*6)
+        raw=bytearray(shpp([a,a,a]))
+        for i,name in enumerate((b'0000',b'0001',b'0002')):
+            raw[16+8*i:20+8*i]=name
+        data=bytes(raw)
+        self.assertEqual(psh_image_names(data),('0000','0001','0002'))
+        self.assertEqual(unwrap_psh(b'\x10\xfb',lambda _:data),data)
+        with tempfile.TemporaryDirectory() as folder:
+            root,written,errors=export_psh_pngs(data,'wcwicons.psh',folder,e.decode_asset_image)
+            self.assertEqual(errors,[])
+            self.assertEqual([p.name for p in written],['0000_0000.png','0001_0001.png','0002_0002.png'])
+            for p in written:
+                with Image.open(p) as im:
+                    self.assertEqual(im.size,(2,1))
+            second,_,_=export_psh_pngs(data,'wcwicons.psh',folder,e.decode_asset_image)
+            self.assertNotEqual(root,second)
+            self.assertTrue(all(p.exists() for p in written))
+        with self.assertRaises(ValueError):
+            psh_image_names(data[:-1])
+
+    def test_export_retains_valid_images_when_one_fails(self):
+        a=indexed(0x41,2,1,b'\x02\x01'+b'\0'*6)
+        data=shpp([a,a,a])
+        def decode(data,image_index):
+            if image_index==1:raise ValueError('Unsupported mode')
+            return e.decode_asset_image(data,image_index=image_index)
+        with tempfile.TemporaryDirectory() as folder:
+            root,written,errors=export_psh_pngs(data,'multi.psh',folder,decode)
+            self.assertEqual(len(written),2)
+            self.assertEqual(errors,[(1,'Unsupported mode')])
+            self.assertEqual(len(list(root.iterdir())),2)
+
+    def test_tk_catalogue_multi_image_smoke(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+        from image_preview import ImagePreview
+        try:
+            root=tk.Tk()
+        except tk.TclError:
+            self.skipTest('No graphical display available')
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+        def menu_invoke(window,title,label):
+            button=next(w for w in descendants(window) if isinstance(w,ttk.Menubutton) and w.cget('text')==title)
+            menu=window.nametowidget(str(button.cget('menu')))
+            for i in range(menu.index('end')+1):
+                if menu.entrycget(i,'label')==label:
+                    menu.invoke(i);return
+            self.fail('Missing menu entry: '+label)
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                a=indexed(0x41,2,1,b'\x02\x01'+b'\0'*6)
+                (Path(folder)/'wcwicons.psh').write_bytes(shpp([a,a,a]))
+                e.game_assets(root);root.update()
+                dlg=root._wcw_active_child
+                with patch.object(e.filedialog,'askdirectory',return_value=folder):
+                    menu_invoke(dlg,'Open','Open extracted directory')
+                menu_invoke(dlg,'Preview','.psh texture finder / viewer')
+                root.update()
+                win=dlg._wcw_active_child
+                tree=next(w for w in descendants(win) if isinstance(w,ttk.Treeview))
+                group=tree.get_children()[0]
+                self.assertIn('Save icons',tree.item(group,'text'))
+                file=tree.get_children(group)[0]
+                children=tree.get_children(file)
+                self.assertEqual(len(children),3)
+                tree.item(group,open=True);tree.item(file,open=True)
+                tree.selection_set(children[2]);root.update()
+                viewer=next(w for w in descendants(win) if isinstance(w,ImagePreview))
+                picker=next(w for w in descendants(win) if isinstance(w,ttk.Spinbox))
+                self.assertEqual(picker.get(),'2')
+                self.assertEqual(viewer.panes[0].image.size,(2,1))
+                play=next(w for w in descendants(win) if isinstance(w,ttk.Button) and w.cget('text')=='Play animation')
+                self.assertEqual(str(play.cget('state')),'normal')
+                play.invoke()
+                done=tk.BooleanVar(value=False)
+                root.after(320,lambda:done.set(True))
+                root.wait_variable(done)
+                self.assertEqual(picker.get(),'0')
+                play.invoke()
+                win.destroy();root.update()
+        finally:
+            root.destroy()

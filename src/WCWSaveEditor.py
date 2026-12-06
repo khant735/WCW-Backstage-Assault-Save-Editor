@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
-from psh_catalogue import find_psh, group_records, psh_image_count
+from psh_catalogue import find_psh, group_records, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
@@ -1455,21 +1455,33 @@ def game_assets(parent):
         tree.grid(row=0,column=0,sticky='nsew');scroll.grid(row=0,column=1,sticky='ns')
         hscroll.grid(row=1,column=0,sticky='ew')
         items={}
+        from collections import Counter
         for group,entries in groups.items():
             parent_id=tree.insert('','end',text=f'{group} ({len(entries)})',open=False)
-            from collections import Counter
             duplicates=Counter(record.filename.casefold() for record in entries)
             for record in entries:
                 label_text=record.filename
                 if duplicates[record.filename.casefold()]>1:
                     label_text+=' — '+record.path
-                node=tree.insert(parent_id,'end',text=label_text)
-                items[node]=record
+                try:
+                    image_names=psh_image_names(unwrap_psh(record.stored,lambda d:decode_refpack(d)[0]))
+                except Exception:
+                    image_names=()
+                if len(image_names)>1:label_text+=f' ({len(image_names)} textures)'
+                node=tree.insert(parent_id,'end',text=label_text,open=False)
+                items[node]=(record,0)
+                if len(image_names)>1:
+                    for index,name in enumerate(image_names):
+                        frame=f' — Frame {index+1}' if record.filename.casefold()=='wcwicons.psh' and len(image_names)==3 else ''
+                        child=tree.insert(node,'end',text=f'{index:04d} | {name}{frame}')
+                        items[child]=(record,index)
         from tkinter import font as tkfont
         font=tkfont.nametofont('TkDefaultFont')
         tree.column('#0',width=max(300,min(650,max((font.measure(tree.item(node,'text'))+45 for node in items),default=300))))
         def expand_all(opened):
-            for node in tree.get_children():tree.item(node,open=opened)
+            for group in tree.get_children():
+                tree.item(group,open=opened)
+                for node in tree.get_children(group):tree.item(node,open=opened)
         ttk.Button(actions,text='Expand all',command=lambda:expand_all(True)).pack(side='left')
         ttk.Button(actions,text='Collapse all',command=lambda:expand_all(False)).pack(side='left')
         if errors:
@@ -1486,40 +1498,122 @@ def game_assets(parent):
         ttk.Label(row,text='Image index:').pack(side='left')
         picker=ttk.Spinbox(row,from_=0,to=0,textvariable=idx,width=6,state='disabled')
         picker.pack(side='left')
+        play=ttk.Button(row,text='Play animation',state='disabled');play.pack(side='left')
+        export_all=ttk.Button(row,text='Export all textures as PNG',state='disabled');export_all.pack(side='left')
+        thumb_frame=ttk.Frame(panel)
+        thumb_nav=ttk.Frame(thumb_frame);thumb_nav.pack(fill='x')
+        thumb_row=ttk.Frame(thumb_frame);thumb_row.pack(fill='x')
+        page_label=tk.StringVar()
+        ttk.Label(thumb_nav,textvariable=page_label).pack(side='left')
         viewer=ImagePreview(panel);viewer.pack(fill='both',expand=True)
         pane=viewer.panes[0]
-        selected=[None,None]
+        selected=[None,None,()]
+        preview_cache={}
+        thumb_page=[0]
+        animation=[None]
+        page_size=4
+        def stop():
+            if animation[0] is not None:
+                win.after_cancel(animation[0]);animation[0]=None
+            play.configure(text='Play animation')
+        def decode(index):
+            if index in preview_cache:return preview_cache[index]
+            image,meta=decode_asset_image(selected[1],image_index=index)
+            # Cache only the small confirmed save-icon animation, not arbitrary textures.
+            if selected[0].filename.casefold()=='wcwicons.psh' and len(selected[2])==3 and image.width*image.height<=4096:
+                preview_cache[index]=(image,meta)
+            return image,meta
         def render():
-            record,data=selected
+            record,data,names=selected
             if record is None:return
-            pane.clear_image()
             try:
-                image,meta=decode_asset_image(data,image_index=idx.get())
+                image,meta=decode(idx.get())
                 pane.set_image(image)
                 info.set(f'{record.path} | {image.width} × {image.height} px | '+ ' | '.join(f'{k}: {v}' for k,v in meta.items()))
             except Exception as exc:
+                pane.clear_image()
                 info.set(f'{record.path} | Preview unavailable: {exc}')
-        picker.configure(command=render)
+        def manual(index=None):
+            stop()
+            if index is not None:idx.set(index)
+            render()
+            if idx.get()//page_size!=thumb_page[0]:show_thumbnails(idx.get()//page_size)
+        picker.configure(command=manual)
+        def show_thumbnails(page=0):
+            for widget in thumb_row.winfo_children():widget.destroy()
+            count=len(selected[2])
+            if count<=1:
+                thumb_frame.pack_forget();return
+            thumb_frame.pack(fill='x',before=viewer)
+            page=max(0,min(page,(count-1)//page_size));thumb_page[0]=page
+            first=page*page_size;end=min(first+page_size,count)
+            page_label.set(f'Textures {first+1}–{end} of {count}')
+            prev.configure(state='normal' if page else 'disabled')
+            nxt.configure(state='normal' if end<count else 'disabled')
+            for index in range(first,end):
+                name=selected[2][index]
+                try:
+                    image,_=decode(index)
+                    thumb=image.copy()
+                    thumb.thumbnail((64,64),Image.Resampling.NEAREST)
+                    if max(thumb.size)<64:
+                        factor=64/max(thumb.size)
+                        thumb=thumb.resize(tuple(max(1,round(n*factor)) for n in thumb.size),Image.Resampling.NEAREST)
+                    photo=ImageTk.PhotoImage(thumb,master=win)
+                    button=ttk.Button(thumb_row,text=f'{index}: {name}',image=photo,compound='top',command=lambda i=index:manual(i))
+                    button.image=photo
+                except Exception:
+                    button=ttk.Button(thumb_row,text=f'{index}: {name} (unavailable)',command=lambda i=index:manual(i))
+                button.pack(side='left',padx=2)
+        prev=ttk.Button(thumb_nav,text='Previous',command=lambda:show_thumbnails(thumb_page[0]-1));prev.pack(side='right')
+        nxt=ttk.Button(thumb_nav,text='Next',command=lambda:show_thumbnails(thumb_page[0]+1));nxt.pack(side='right')
+        def tick():
+            idx.set((idx.get()+1)%len(selected[2]));render()
+            animation[0]=win.after(250,tick)
+        def toggle():
+            if animation[0] is not None:stop();return
+            play.configure(text='Stop animation')
+            animation[0]=win.after(250,tick)
+        play.configure(command=toggle)
+        def export_images():
+            stop()
+            record,data,names=selected
+            if record is None:return
+            folder=filedialog.askdirectory(parent=win,title='Choose parent folder for exported textures')
+            if not folder:return
+            try:
+                root,written,failures=export_psh_pngs(data,record.filename,folder,decode_asset_image)
+                message=f'Exported {len(written)} of {len(names)} textures to:\n{root}'
+                if failures:messagebox.showwarning('PNG export',message+'\n'+ '\n'.join(f'Image {i}: {error}' for i,error in failures[:10]),parent=win)
+                else:messagebox.showinfo('PNG export',message,parent=win)
+            except Exception as exc:messagebox.showerror('PNG export',str(exc),parent=win)
+        export_all.configure(command=export_images)
         def select(event=None):
             ids=tree.selection()
             if not ids or ids[0] not in items:return
-            record=items[ids[0]]
-            selected[:]=[None,None];pane.clear_image();idx.set(0)
-            picker.configure(to=0,state='disabled')
+            record,index=items[ids[0]]
+            stop()
+            if selected[0] is record:
+                manual(index);return
+            selected[:]=[None,None,()];preview_cache.clear();pane.clear_image();idx.set(index)
+            show_thumbnails()
+            picker.configure(to=0,state='disabled');play.configure(state='disabled');export_all.configure(state='disabled')
             win.title('.psh texture finder / viewer: '+record.filename)
             try:
-                data=record.stored
-                for _ in range(128):
-                    if data[:2] not in (b'\x10\xfb',b'\x11\xfb'):break
-                    data=decode_refpack(data)[0]
-                else:raise ValueError('RefPack nesting safety limit reached')
-                count=psh_image_count(data)
-                selected[:]=[record,data]
+                data=unwrap_psh(record.stored,lambda d:decode_refpack(d)[0])
+                names=psh_image_names(data);count=len(names)
+                selected[:]=[record,data,names]
                 picker.configure(to=count-1,state='readonly' if count>1 else 'disabled')
-                viewer.fit_window();render()
+                if record.filename.casefold()=='wcwicons.psh' and count==3:play.configure(state='normal')
+                export_all.configure(state='normal')
+                viewer.fit_window();render();show_thumbnails(index//page_size)
             except Exception as exc:
                 info.set(f'{record.path} | Preview unavailable: {exc}')
         tree.bind('<<TreeviewSelect>>',select)
+        def cleanup(event):
+            if event.widget is win and animation[0] is not None:
+                win.after_cancel(animation[0]);animation[0]=None
+        win.bind('<Destroy>',cleanup,add='+')
         if not records:info.set('No .psh textures found. Mount a disc, BIG archive or extracted directory first.')
     def add_images():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])

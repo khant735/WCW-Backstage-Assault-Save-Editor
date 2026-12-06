@@ -17,6 +17,12 @@ def category(filename, path):
     """Filename-based hints, not verified game usage or wrestler mappings."""
     stem = basename(filename).casefold().removesuffix('.psh')
     archives = {part.casefold() for part in path.replace('\\', '/').split('/')[:-1]}
+    if stem == 'wcwicons':
+        return 'Save icons'
+    if stem.startswith('l_'):
+        return 'Loading screens – Lost'
+    if stem.startswith('w_'):
+        return 'Loading screens – Won'
     if 'wire' in stem:
         return 'Wireframes'
     if 'logo' in stem:
@@ -31,8 +37,8 @@ def category(filename, path):
         if 'mod3d.big' in archives:
             return 'Numbered 3D archive textures'
         return 'Other numbered textures'
-    if 'loadscrn.big' in archives or stem.startswith(('l_', 'w_')) or stem in ('load', 'legal', 'title'):
-        return 'Loading screens'
+    if 'loadscrn.big' in archives or stem in ('load', 'legal', 'title'):
+        return 'Loading screens – General'
     if 'hud.big' in archives:
         return 'HUD and overlays'
     if 'mod3d.big' in archives:
@@ -118,11 +124,53 @@ def find_psh(sources, archive_entries, decompress, progress=None):
     return records, errors
 
 
-def psh_image_count(data):
-    """Validate only the SHPP table header; individual images decode on demand."""
-    if len(data) < 16 or data[:4] != b'SHPP':
-        return 1
+def unwrap_psh(data, decompress):
+    for _ in range(128):
+        if data[:2] not in (b'\x10\xfb', b'\x11\xfb'):
+            return data
+        data = decompress(data)
+    raise ValueError('RefPack nesting safety limit reached')
+
+
+def psh_image_names(data):
+    """Read SHPP internal names in directory order without decoding pixels."""
+    if data[:4] != b'SHPP':
+        return ('0000',)
+    if len(data) < 16:
+        raise ValueError('Truncated SHPP header')
+    size = int.from_bytes(data[4:8], 'little')
     count = int.from_bytes(data[8:12], 'little')
-    if not 1 <= count <= 4096 or 16+8*count > len(data):
-        raise ValueError('Invalid SHPP image count')
-    return count
+    if size != len(data) or not 1 <= count <= 4096 or 16+8*count > size:
+        raise ValueError('Invalid SHPP image count or size')
+    offsets = [int.from_bytes(data[20+8*i:24+8*i], 'little') for i in range(count)] + [size]
+    if offsets[0] < 16+8*count or any(b-a < 16 for a,b in zip(offsets,offsets[1:])):
+        raise ValueError('Invalid SHPP image offsets')
+    return tuple(data[16+8*i:20+8*i].decode('ascii', errors='replace').rstrip(chr(0)) for i in range(count))
+
+
+def psh_image_count(data):
+    return len(psh_image_names(data))
+
+
+def export_psh_pngs(data, filename, folder, decode):
+    """Export each internal texture independently; never overwrite existing files."""
+    from pathlib import Path
+    from tempfile import mkdtemp
+    from disc_index import safe_component
+    names = psh_image_names(data)
+    root = Path(mkdtemp(prefix=safe_component(filename)+'-', dir=folder))
+    written, errors = [], []
+    for i, name in enumerate(names):
+        target = root / f'{i:04d}_{safe_component(name)}.png'
+        created = False
+        try:
+            image, _ = decode(data, image_index=i)
+            with target.open('xb') as out:
+                created = True
+                image.save(out, format='PNG')
+            written.append(target)
+        except Exception as exc:
+            if created:
+                target.unlink(missing_ok=True)
+            errors.append((i, str(exc)))
+    return root, written, errors
