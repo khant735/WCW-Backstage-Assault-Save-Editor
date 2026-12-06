@@ -55,6 +55,22 @@ Install Python 3 with Tkinter on Windows, then run `Launch_WCWSaveEditor.bat` or
 - CRC16 validation and repair
 - Read-only save icon preview and raw data inspection
 
+### Game Assets image preview
+
+Select a supported texture or portrait and choose **Preview image**. The resizable
+viewer opens in fit-to-window mode (including enlargement of small PS1 textures).
+Use **Original / Adjusted / Both** for individual viewing or side-by-side comparison.
+The pane heading shows the native dimensions and actual display magnification.
+
+- **Fit**, **1×**, zoom slider (1×–16×), and −/+ fine steps.
+- Mouse wheel zooms around the pointer; left-drag pans oversized images.
+- **Nearest** preserves pixel edges; **Bilinear** and **Bicubic** smooth the display.
+- Double-click the image or press **F11** for fullscreen; **Esc** exits fullscreen.
+- Transparency appears over a checkerboard. Display zoom and filtering do not
+  change the decoded pixels or the native-size adjusted PNG export.
+- Palette/image index, rotation, mirroring and RGBA adjustments remain available.
+  **Portrait candidates** also uses the resizable zoomable viewer.
+
 ## PS1 memory cards and extracting a raw save
 
 The [WCW Backstage Assault PC recompilation](https://github.com/khant735/WCW-Backstage-Assault-RECOMP) uses the original PlayStation 1 memory-card system. Its `game.toml` specifies `memcard_dir = "saves"`; memory-card images can be stored as `.mcd` files. **An `.mcd` file represents a whole memory card, not an individual WCW save.**

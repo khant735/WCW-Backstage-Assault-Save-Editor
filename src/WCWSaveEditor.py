@@ -3,6 +3,7 @@ from PIL import Image, ImageTk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
+from image_preview import ImagePreview, configure_preview_window
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
@@ -1331,31 +1332,37 @@ def game_assets(parent):
             data=sources[name]()
             if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
             original,meta=decode_asset_image(data)
-            win=compact_dialog(dlg);win.title(name)
-            tk.Label(win,text=str(meta),wraplength=800).pack()
-            views=tk.Frame(win);views.pack()
-            left=tk.Label(views);left.grid(row=1,column=0)
-            right=tk.Label(views);right.grid(row=1,column=1)
-            tk.Label(views,text='Original').grid(row=0,column=0)
-            tk.Label(views,text='Adjusted').grid(row=0,column=1)
-            def display(label,im):
-                im=im.copy();im.thumbnail((400,400))
-                photo=ImageTk.PhotoImage(im);label.configure(image=photo);label.image=photo
-            display(left,original)
-            controls=tk.Frame(win);controls.pack(fill='x')
+            win=managed_window(dlg);win.title('Image preview: '+name)
+            configure_preview_window(win)
+            info=tk.StringVar()
+            metadata=tk.Label(win,textvariable=info,justify='left',anchor='w')
+            metadata.pack(fill='x',padx=6,pady=3)
+            metadata.bind('<Configure>',lambda event:metadata.configure(wraplength=max(1,event.width-12)))
+            body=tk.Frame(win);body.pack(fill='both',expand=True)
+            controls=tk.LabelFrame(body,text='Image adjustments',padx=5,pady=4)
+            controls.pack(side='right',fill='y',padx=(3,6),pady=3)
+            viewer=ImagePreview(body,('Original','Adjusted'))
+            viewer.pack(side='left',fill='both',expand=True)
+            viewer.mode.set('Adjusted');viewer.layout()
+            left,right=viewer.panes
+            left.set_image(original)
             palette=tk.IntVar(value=0);image_index=tk.IntVar(value=0);rotation=tk.IntVar(value=0)
             mirror_u=tk.BooleanVar();mirror_v=tk.BooleanVar()
             rgba=[tk.IntVar(value=100) for _ in range(4)]
             current=[original]
             def refresh(*args):
                 try:
-                    im,_=decode_asset_image(data,palette.get(),image_index.get())
-                    if meta.get('images',1)>1:display(left,im)
+                    im,details=decode_asset_image(data,palette.get(),image_index.get())
+                    if meta.get('images',1)>1:left.set_image(im)
                     if mirror_u.get():im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                     if mirror_v.get():im=im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
                     im=im.rotate(-rotation.get(),expand=True)
                     im=Image.merge('RGBA',tuple(ch.point([min(255,i*v.get()//100) for i in range(256)]) for ch,v in zip(im.split(),rgba)))
-                    current[0]=im;display(right,im)
+                    current[0]=im;right.set_image(im)
+                    details=dict(details)
+                    details.setdefault('format','TIM' if data.startswith(b'\x10\0\0\0') else 'Standard image')
+                    fields=' | '.join(f'{k}: {v}' for k,v in details.items())
+                    info.set(f'{len(data):,} decoded source bytes | RGBA preview'+(' | '+fields if fields else ''))
                 except (ValueError,tk.TclError):return
             def reset():
                 palette.set(0);image_index.set(0);rotation.set(0);mirror_u.set(False);mirror_v.set(False)
@@ -1368,17 +1375,18 @@ def game_assets(parent):
                         with Path(p).open('xb') as f:current[0].save(f,format='PNG')
                     except Exception as e:messagebox.showerror('PNG export',str(e),parent=win)
             if meta.get('images',1)>1:
-                tk.Label(controls,text='Image / glyph / mask index').pack()
-                tk.Spinbox(controls,from_=0,to=meta['images']-1,textvariable=image_index,command=refresh,state='readonly').pack()
-            tk.Label(controls,text='CLUT palette').pack()
-            tk.Spinbox(controls,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,command=refresh,state='readonly').pack()
-            tk.Scale(controls,label='Rotation',from_=0,to=360,resolution=90,orient='horizontal',variable=rotation,command=refresh).pack(fill='x')
-            for label,v in [('Red',rgba[0]),('Green',rgba[1]),('Blue',rgba[2]),('Alpha',rgba[3])]:
-                tk.Scale(controls,label=label+' %',from_=0,to=200,orient='horizontal',variable=v,command=refresh).pack(fill='x')
-            scaled_checkbox(controls,text='Mirror horizontal',variable=mirror_u,command=refresh).pack()
-            scaled_checkbox(controls,text='Mirror vertical',variable=mirror_v,command=refresh).pack()
-            tk.Button(controls,text='Reset original',command=reset).pack(side='left')
-            tk.Button(controls,text='Export adjusted PNG',command=export_png).pack(side='left')
+                tk.Label(controls,text='Image / glyph / mask index').pack(anchor='w')
+                tk.Spinbox(controls,from_=0,to=meta['images']-1,textvariable=image_index,command=refresh,state='readonly',width=10).pack(anchor='w')
+            tk.Label(controls,text='CLUT palette').pack(anchor='w')
+            tk.Spinbox(controls,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,command=refresh,state='readonly',width=10).pack(anchor='w')
+            for label,v,maximum,step in [('Rotation',rotation,360,90), *[(label+' %',v,200,1) for label,v in zip(('Red','Green','Blue','Alpha'),rgba)]]:
+                row=tk.Frame(controls);row.pack(fill='x')
+                tk.Label(row,text=label,width=8,anchor='w').pack(side='left')
+                tk.Scale(row,from_=0,to=maximum,resolution=step,orient='horizontal',variable=v,command=refresh,length=100).pack(side='left',fill='x',expand=True)
+            scaled_checkbox(controls,text='Mirror horizontal',variable=mirror_u,command=refresh).pack(anchor='w')
+            scaled_checkbox(controls,text='Mirror vertical',variable=mirror_v,command=refresh).pack(anchor='w')
+            tk.Button(controls,text='Reset original',command=reset).pack(fill='x')
+            tk.Button(controls,text='Export adjusted PNG',command=export_png).pack(fill='x')
             refresh()
         except Exception as e:messagebox.showerror('Image preview',str(e),parent=dlg)
     def model_inventory():
@@ -1422,7 +1430,8 @@ def game_assets(parent):
         except Exception as e:messagebox.showerror('Model inventory',str(e),parent=dlg)
     def portrait_catalogue():
         import io
-        win=compact_dialog(dlg);win.title('Portrait candidates')
+        win=managed_window(dlg);win.title('Portrait candidates')
+        configure_preview_window(win)
         records=[]
         def scan(name,data,depth=0):
             if depth>8:return
@@ -1448,18 +1457,25 @@ def game_assets(parent):
             if suffix not in ('.png','.bmp','.jpg','.jpeg','.tim','.psh') and Path(name).name.upper() not in ('FE_MAIN.BIG','FE_PINUP.BIG'):continue
             try:scan(name,reader())
             except Exception:continue
-        lb=tk.Listbox(win,width=95,height=15);lb.pack(fill='both',expand=True)
+        tk.Label(win,text='Candidates only: portrait type and wrestler ID not verified.').pack()
+        split=ttk.Panedwindow(win,orient='horizontal');split.pack(fill='both',expand=True)
+        names=ttk.Frame(split);split.add(names,weight=1)
+        lb=tk.Listbox(names,width=35,height=15,exportselection=False)
+        scroll=ttk.Scrollbar(names,orient='vertical',command=lb.yview)
+        lb.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y');lb.pack(side='left',fill='both',expand=True)
         for name,w,h,im in records:
             lb.insert('end',f'{w} x {h} | {name}')
-        label=tk.Label(win);label.pack()
+        viewer=ImagePreview(split);split.add(viewer,weight=3)
         def select(event=None):
             ids=lb.curselection()
             if not ids:return
             name,w,h,im=records[ids[0]]
-            copy=im.copy();copy.thumbnail((512,512))
-            photo=ImageTk.PhotoImage(copy);label.configure(image=photo);label.image=photo
+            win.title('Portrait candidates: '+name)
+            viewer.panes[0].set_image(im)
         lb.bind('<<ListboxSelect>>',select)
-        tk.Label(win,text='Candidates only: portrait type and wrestler ID not verified.').pack()
+        if records:
+            lb.selection_set(0);select()
     def add_images():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
