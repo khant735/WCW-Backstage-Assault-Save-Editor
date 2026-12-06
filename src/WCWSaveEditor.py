@@ -2,6 +2,7 @@ import tkinter as tk
 from PIL import Image, ImageTk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
+from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
@@ -492,6 +493,7 @@ class PSXDisc:
         import re
         path=Path(path)
         self.start=0
+        self.stride=2352
         if path.suffix.lower()=='.cue':
             current=None; mode=None; found=False
             for line in path.read_text(encoding='utf-8-sig',errors='replace').splitlines():
@@ -500,13 +502,17 @@ class PSXDisc:
                 m=re.match(r'\s*TRACK\s+\d+\s+(\S+)',line,re.I)
                 if m:mode=m.group(1).upper()
                 m=re.match(r'\s*INDEX\s+01\s+(\d+):(\d+):(\d+)',line,re.I)
-                if m and current and mode in ('MODE1/2352','MODE2/2352'):
+                if m and current and mode in ('MODE1/2352','MODE2/2352','MODE1/2048'):
                     self.start=(int(m[1])*60+int(m[2]))*75+int(m[3])
-                    path=current;found=True;break
+                    self.stride=int(mode.split("/")[1]);path=current;found=True;break
             if not found:raise ValueError('No supported raw data track in CUE')
-        if path.suffix.lower()!='.bin':raise ValueError('Select a BIN or CUE file')
+        if path.suffix.lower() not in ('.bin','.iso'):raise ValueError('Select a BIN, ISO or CUE file')
+        if self.start==0:
+            with path.open('rb') as f:
+                f.seek(16*2048)
+                if f.read(7)==b'\x01CD001\x01':self.stride=2048
         self.path=path
-        self.sectors=path.stat().st_size//2352-self.start
+        self.sectors=path.stat().st_size//self.stride-self.start
         with path.open('rb') as f:
             p=self.sector(f,16)
             if p[:7]!=b'\x01CD001\x01':raise ValueError('PS1 primary volume descriptor not found')
@@ -516,10 +522,13 @@ class PSXDisc:
             raise ValueError('WCW Backstage Assault US executable not found')
     def sector(self,f,lba):
         if not 0<=lba<self.sectors:raise ValueError('Sector outside image')
-        f.seek((self.start+lba)*2352);b=f.read(2352)
+        f.seek((self.start+lba)*self.stride);b=f.read(self.stride)
+        if self.stride==2048:
+            if len(b)!=2048:raise ValueError("Truncated ISO sector")
+            return b
         if len(b)!=2352 or b[:12]!=b'\x00'+b'\xff'*10+b'\x00':raise ValueError('Invalid raw sector')
         if b[15]==1:return b[16:2064]
-        if b[15]==2 and not b[18]&32:return b[24:2072]
+        if b[15]==2 and b[16:20]==b[20:24] and not b[18]&32:return b[24:2072]
         raise ValueError('Unsupported data sector')
     def extent(self,f,lba,size):
         if size<0 or lba+(size+2047)//2048>self.sectors:raise ValueError('Invalid extent')
@@ -542,7 +551,17 @@ class PSXDisc:
             if rec[25]&2:self.walk(f,rec,full+'/',seen)
             elif not rec[25]&128:self.entries[full]=(int.from_bytes(rec[2:6],'little'),int.from_bytes(rec[10:14],'little'))
     def read(self,name):
-        with self.path.open('rb') as f:return self.extent(f,*self.entries[name])
+        lba,size=self.entries[name]
+        with self.path.open('rb') as f:
+            if name.upper().endswith('.XA') and self.stride==2352:
+                # ISO length counts 2048-byte logical blocks; preserve full XA sectors.
+                count=(size+2047)//2048
+                if lba+count>self.sectors:raise ValueError('XA extent outside image')
+                f.seek((self.start+lba)*2352)
+                raw=f.read(count*2352)
+                if len(raw)!=count*2352:raise ValueError('Truncated XA sectors')
+                return raw
+            return self.extent(f,lba,size)
 
 def big_entries(data, occurrences=False):
     if data[:2]==bytes.fromhex('c0fb') and len(data)>=6:
@@ -886,7 +905,7 @@ def game_assets(parent):
     scale=max(.25,float(dlg.tk.call('tk','scaling'))*72/96)
     tk.Label(dlg,textvariable=status,wraplength=round(650*scale)).pack(fill='x')
     browser=ttk.Frame(dlg);browser.pack(fill='both',expand=True)
-    listing=tk.Listbox(browser,width=60,height=18)
+    listing=tk.Listbox(browser,width=60,height=18,selectmode='extended')
     vertical=ttk.Scrollbar(browser,orient='vertical',command=listing.yview)
     horizontal=ttk.Scrollbar(browser,orient='horizontal',command=listing.xview)
     listing.configure(yscrollcommand=vertical.set,xscrollcommand=horizontal.set)
@@ -898,32 +917,84 @@ def game_assets(parent):
     def show(items):
         sources.clear();sources.update(items);listing.delete(0,'end')
         for name in sources:listing.insert('end',name)
-        status.set(f'{len(sources)} archives found. Native model decoding is not yet connected.')
+        status.set(f'{len(sources)} files or archive entries')
     def root_view():
         history.clear();show(dict(mounted))
     def mount(items):
         mounted.update(items);root_view()
     def open_disc():
-        p=filedialog.askopenfilename(parent=dlg,filetypes=[('PS1 BIN/CUE','*.bin *.cue')])
+        p=filedialog.askopenfilename(parent=dlg,filetypes=[('PS1 BIN/CUE/ISO','*.bin *.cue *.iso')])
         if not p:return
         try:
             disc=PSXDisc(p)
             active_disc[:]=[disc]
             mount({f'{Path(p).name}/{n}':(lambda n=n,d=disc:d.read(n)) for n in disc.entries })
             matches=sum(disc.entries.get(n,(-1,0))[0]==lba for n,lba in KNOWN_ASSET_LBAS.items())
-            status.set(f'{len(sources)} filesystem entries; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. Native model decoding pending.')
+            status.set(f'{len(sources)} filesystem entries; known LBA matches: {matches}/{len(KNOWN_ASSET_LBAS)}. XA exports preserve full raw sectors.')
             if matches!=len(KNOWN_ASSET_LBAS):
                 messagebox.showwarning('Disc layout','Disc differs from reference LBA table. Using detected directory extents, not fixed offsets.',parent=dlg)
 
         except Exception as e:messagebox.showerror('Disc reader',str(e),parent=dlg)
+    def reference_index():
+        return DiscIndex(RESOURCE_DIR/'Filelist.txt')
     def verify_filelist():
         if not active_disc:
-            messagebox.showinfo('LBA verification','Open BIN/CUE first.',parent=dlg);return
-        disc=active_disc[0];report=[]
-        for name,lba in KNOWN_ASSET_LBAS.items():
-            actual=disc.entries.get(name)
-            report.append(f'{name}: expected {lba}, detected {actual[0] if actual else "missing"} — {"MATCH" if actual and actual[0]==lba else "MISMATCH"}')
-        messagebox.showinfo('Built-in FileList verification','\n'.join(report),parent=dlg)
+            messagebox.showinfo('Filelist verification','Open BIN/CUE first.',parent=dlg);return
+        try:
+            index=reference_index()
+            count=sum(1 for _ in index.verified(active_disc[0],big_entries,include_records=True))
+            messagebox.showinfo('Filelist verification',f'{count} verified root, member and bounded internal record entries. Internal records are slices, not standalone filesystem files.',parent=dlg)
+        except Exception as e:messagebox.showwarning('Reference mismatch',str(e)+'\nUse ISO9660 and live archive browsing instead.',parent=dlg)
+    def search_filelist():
+        if not active_disc:return
+        query=simpledialog.askstring('Disc search','Filename or path contains:',parent=dlg)
+        if not query:return
+        try:
+            disc=active_disc[0];index=reference_index();matches={}
+            for name,data in index.verified(disc,big_entries,include_records=True):
+                if query.casefold() in name.casefold():matches[name]=lambda d=data:d
+        except Exception as e:
+            matches={}
+            messagebox.showwarning('Reference search',str(e)+'\nUsing ISO9660 filenames instead.',parent=dlg)
+        for name in disc.entries:
+            if query.casefold() in name.casefold() and name not in matches:
+                matches[name]=lambda n=name:disc.read(n)
+        history.append((dict(sources),status.get()));show(matches)
+        status.set(f'{len(matches)} search matches')
+    def extract_game():
+        if not active_disc:
+            messagebox.showinfo('Extract game structure','Open BIN/CUE or ISO first.',parent=dlg);return
+        folder=filedialog.askdirectory(parent=dlg,title='Choose parent folder for extracted game')
+        if not folder:return
+        root=Path(folder)/'WCW Backstage Assault'
+        if root.exists():
+            messagebox.showerror('Extract game structure','Choose a location without an existing WCW Backstage Assault folder.',parent=dlg);return
+        def decode_container(data):
+            if data[:2] in (b'\x10\xfb',b'\x11\xfb'):
+                return decode_refpack(data)[0]
+            return None
+        try:
+            status.set('Extracting original game structure…');dlg.update_idletasks()
+            counts,errors=export_game_structure(active_disc[0],root,resource_children,decode_container)
+            status.set(f'Extracted {counts["roots"]} disc files; {len(errors)} errors')
+            messagebox.showinfo('Extract game structure',f'{counts["roots"]} disc files; {counts["containers"]} containers expanded; {counts["files"]} leaf files; {len(errors)} errors.\n{root}',parent=dlg)
+        except Exception as e:messagebox.showerror('Extract game structure',str(e),parent=dlg)
+    def raw_batch(all_mounted=False,recursive=False):
+        items=list(mounted.items()) if all_mounted else [(listing.get(i),sources[listing.get(i)]) for i in listing.curselection()]
+        if not items:return
+        folder=filedialog.askdirectory(parent=dlg)
+        if not folder:return
+        import tempfile
+        root=Path(tempfile.mkdtemp(prefix='WCW-raw-',dir=folder));count=0;errors=[]
+        for i,(name,reader) in enumerate(items):
+            try:
+                parts=[safe_component(part) for part in name.replace('\\','/').split('/') if part]
+                target=root.joinpath(*parts[:-1],f'{i:06d}_{parts[-1]}')
+                target.parent.mkdir(parents=True,exist_ok=True)
+                count+=export_raw(reader(),target,resource_children,recursive)
+            except Exception as e:errors.append(f'{name}: {e}')
+        if errors:(root/'errors.txt').write_text('\n'.join(errors),encoding='utf-8')
+        messagebox.showinfo('Raw extraction',f'{count} files written; {len(errors)} errors.\n{root}',parent=dlg)
     def open_dir():
         p=filedialog.askdirectory(parent=dlg)
         if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file()})
@@ -1385,7 +1456,7 @@ def game_assets(parent):
         selected=listing.curselection()
         if not selected:return
         name=listing.get(selected[0])
-        p=filedialog.asksaveasfilename(parent=dlg,initialfile=Path(name).name,defaultextension=Path(name).suffix)
+        p=filedialog.asksaveasfilename(parent=dlg,initialfile=safe_component(name.rsplit('/',1)[-1]),defaultextension=Path(name).suffix)
         if not p:return
         try:
             target=Path(p)
@@ -1399,12 +1470,13 @@ def game_assets(parent):
     actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
     # Keep primary navigation visible; group the remaining tools in menus.
     groups=[('Open',actions[:5]),('Navigate',[actions[i] for i in (5,6,16,17)]),
-            ('Preview',actions[7:16]),('Entry tools',actions[18:])]
+            ('Preview',actions[7:16]),('Entry tools',actions[18:]+[('Search expanded Filelist',search_filelist),('Extract selected raw',raw_batch),('Extract selected recursively (raw)',lambda:raw_batch(recursive=True)),('Extract all mounted raw',lambda:raw_batch(True)),('Extract all mounted recursively (raw)',lambda:raw_batch(True,True))])]
     for title,entries in groups:
         menu=tk.Menu(toolbar,tearoff=False)
         for label,fn in entries:menu.add_command(label=label,command=fn)
         ttk.Menubutton(toolbar,text=title,menu=menu).pack(side='left',padx=round(3*scale))
     ttk.Button(toolbar,text='Back',command=back).pack(side='left',padx=round(3*scale))
+    ttk.Button(toolbar,text='Extract game structure',command=extract_game).pack(side='left',padx=round(3*scale))
     ttk.Button(toolbar,text='Extract all mounted',command=extract_all).pack(side='left',padx=round(3*scale))
     listing.bind('<Double-Button-1>',lambda event:browse_selected())
 

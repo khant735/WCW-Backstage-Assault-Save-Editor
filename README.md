@@ -100,3 +100,37 @@ Related PC port: https://github.com/khant735/WCW-Backstage-Assault-RECOMP
 - `previous-versions/`: editor version archives
 - `tests/`: recorded test results
 - `docs/`: import documentation
+
+### Expanded disc map and raw extraction
+
+Game Assets → Open accepts the original BIN/CUE or a 2048-byte-sector ISO.
+The embedded `resources/Filelist.txt` mirrors `docs/research/disc-index/Filelist.txt`:
+20 reference root files, 7,378 BIGF member occurrences, and 8,075 internal
+structural records. Game Assets → Open → Verify built-in FileList checks ISO
+extents, reference root SHA-256 hashes, nested directory offsets and signatures,
+and bounded internal record slices. The Entry tools menu provides expanded-map
+search and raw export of selected or all mounted entries, optionally recursing
+through supported stored archive directories. Raw export retains the original
+container as well as its indexed children; decoded extraction remains separate.
+Duplicate names are distinguished by ordinal. Outputs go into a new directory,
+never overwrite existing files, and report extraction errors.
+
+The ISO9660 directory is authoritative for filesystem browsing, including the
+56 entries excluded from the reference map (audio archives, XA streams and
+padding). XA exports from a raw BIN preserve complete 2352-byte sectors rather
+than stripping the XA headers. Internal records are binary slices, not
+independent disc files or necessarily decoded assets. Unsupported formats can
+still be exported as stored bytes. No game payloads are distributed with the editor.
+
+Local test: `python -m unittest discover -s tests -v`. To additionally test an
+original disc, set `WCW_TEST_DISC` to the original BIN or CUE path before running.
+
+**Extract game structure** in the Game Assets toolbar exports the currently
+opened disc into a new `WCW Backstage Assault` folder. Recognized nested
+containers become directories with their original names (for example
+`COSTUMES.BIG/costu000.big/heads01B.pup`); ordinary files retain their names
+and ISO directory paths. Only invalid Windows filenames and collisions are
+renamed. Original container bytes are retained under `_original_archives`,
+and `extraction_manifest.jsonl` records source names, offsets and hashes.
+Recognized RefPack-wrapped containers can be traversed; other undecoded
+payloads remain stored files. Extraction errors are reported separately.
