@@ -17,6 +17,8 @@ def category(filename, path):
     """Filename-based hints, not verified game usage or wrestler mappings."""
     stem = basename(filename).casefold().removesuffix('.psh')
     archives = {part.casefold() for part in path.replace('\\', '/').split('/')[:-1]}
+    if any(part.endswith('.pup') for part in archives) or basename(filename).casefold().endswith('.pup'):
+        return 'Embedded PUP textures'
     if stem == 'wcwicons':
         return 'Save icons'
     if stem.startswith('l_'):
@@ -98,7 +100,14 @@ def catalogue_groups(records, mapping):
     groups = {}
     for record in sorted(records, key=lambda r: (natural_key(r.filename), natural_key(r.path))):
         row = arena_mapping(record, mapping)
-        if row and row['arena']:
+        if record.category == 'Embedded PUP textures':
+            parts = record.path.replace(chr(92), '/').split('/')
+            source = next((part.upper() for part in parts if part.upper() in
+                           ('CAW_PSX.BIG','CAW_DATA.BIG','COSTUMES.BIG')), 'Other PUP files')
+            pup = next((part for part in reversed(parts) if part.casefold().endswith('.pup')), record.filename)
+            family = re.match(r'[a-z]+', basename(pup).casefold())
+            path = ('Embedded PUP textures', source, family.group() if family else 'Other filenames')
+        elif row and row['arena']:
             path = ('Arena textures', 'Named arenas', row['arena'], row['kind'])
         elif row and row['level']:
             path = ('Arena textures', 'Level IDs (arena names unverified)',
@@ -123,8 +132,26 @@ def arena_description(record, mapping):
     return f"Level {row['level']} / {row['kind']}{state} (arena name unverified) | "
 
 
+def embedded_pup_psh(data):
+    """Return the audited complete SHPP slice, not the wrapper or palette masks."""
+    import struct
+    if len(data) < 0x550 or data[0] > 3 or data[0x310:0x314] != b'SHPP':
+        raise ValueError('Unsupported PUP wrapper')
+    w, h = struct.unpack_from('<HH', data, 0x334)
+    if not w or not h or 0x350+w*h+512 != len(data):
+        raise ValueError('Invalid PUP dimensions or bounds')
+    if any(v not in (0, 255) for v in data[0x10:0x310]):
+        raise ValueError('Invalid PUP recolour masks')
+    psh = data[0x310:]
+    if (len(psh_image_names(psh)) != 1 or
+            struct.unpack_from('<I', psh, 20)[0] != 0x20 or
+            struct.unpack_from('<I', psh, 0x20)[0] != ((16+w*h)<<8)|0x41):
+        raise ValueError('Unsupported embedded PUP SHPP layout')
+    return psh
+
+
 def find_psh(sources, archive_entries, decompress, progress=None):
-    """Scan mounted BIG/PSH roots and nested BIG directories, including RefPack.
+    """Scan mounted BIG/PSH/PUP roots and nested BIG directories, including RefPack.
 
     Named PSH files are recorded even if their image format is unsupported.
     Every occurrence has its own path; duplicate archive names are retained.
@@ -144,6 +171,9 @@ def find_psh(sources, archive_entries, decompress, progress=None):
             data = decompress(data)
         else:
             raise ValueError('RefPack nesting safety limit reached')
+        if filename.casefold().endswith('.pup'):
+            records.append(TextureRecord(filename, path+'/embedded.psh', embedded_pup_psh(data)))
+            return
         if data[:4] not in (b'BIGF', b'BIG4') and data[:2] != b'\xc0\xfb':
             if filename.casefold().endswith('.big'):
                 errors.append((path, 'Unsupported BIG container signature'))
@@ -153,7 +183,7 @@ def find_psh(sources, archive_entries, decompress, progress=None):
         for ordinal, (child, offset, size) in enumerate(entries):
             name = basename(child)
             signature = data[offset:offset+min(size, 4)]
-            if not (name.casefold().endswith(('.psh', '.big')) or
+            if not (name.casefold().endswith(('.psh', '.big', '.pup')) or
                     signature in (b'BIGF', b'BIG4') or signature[:2] == b'\xc0\xfb'):
                 continue
             # Include member ordinal for every occurrence, without altering the leaf filename.
@@ -166,7 +196,7 @@ def find_psh(sources, archive_entries, decompress, progress=None):
                 errors.append((child_path, str(exc)))
 
     roots = [(path, reader) for path, reader in sources.items()
-             if basename(path).casefold().endswith(('.psh', '.big'))]
+             if basename(path).casefold().endswith(('.psh', '.big', '.pup'))]
     for i, (path, reader) in enumerate(roots):
         if progress:
             progress(i+1, len(roots), path)

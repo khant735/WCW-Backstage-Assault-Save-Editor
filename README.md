@@ -112,6 +112,14 @@ The pane heading shows the native dimensions and actual display magnification.
   remain unverified; they are not assigned to arenas by guesswork. Other loading
   screens retain their General/Won/Lost categories. Expand/collapse all traverses
   every level of the hierarchy.
+  **Embedded PUP textures** discovers RefPack-compressed or loose `.pup`
+  files, validates the embedded SHPP at offset 0x310 and previews the original
+  indexed texture with its palette. Groups preserve CAW_PSX.BIG, CAW_DATA.BIG
+  and COSTUMES.BIG provenance and filename prefixes; repeated costume entries
+  remain separate. The reference Filelist contains 5,879 PUP occurrences in
+  addition to 637 named PSH members. PUP recolour masks remain in the original
+  wrapper and are not treated as separate PSH textures. Unsupported wrappers
+  are reported as scan errors. Mount individual PUP or PSH files with Add BIG / PUP / PSH files, or scan a disc/extracted directory.
   Entries are naturally sorted (2 before 10), duplicate names retain their source
   paths. Multi-image PSH files expand to show their internal image names in
   directory order, with an image-index selector and paged clickable thumbnails.

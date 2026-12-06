@@ -86,6 +86,38 @@ class TextureCatalogueTests(unittest.TestCase):
         for row in csv.DictReader(recovered.read_text().splitlines()[2:]):
             self.assertEqual(mapping[('mod3d.big',row['filename'])]['runtime_state_hex'],row['runtime_state_hex'])
 
+    def test_embedded_pup_scan_and_preview(self):
+        import struct
+        block=indexed(0x41,4,4,bytes([1,2,1,2]*4))
+        embedded=struct.pack('<4sII4s4sI',b'SHPP',32+len(block),1,b'GIMX',b'hd01',32)+b'Buy ERTS'+block
+        pup=bytes(0x310)+embedded
+        compressed=b'\x10\xfb'+len(pup).to_bytes(3,'big')
+        for start in range(0,len(pup),112):
+            chunk=pup[start:start+112]
+            compressed+=bytes([224+len(chunk)//4-1])+chunk
+        compressed+=b'\xfc'
+        roots={'COSTUMES.BIG':lambda:big([(b'costu001.big',big([(b'heads001.pup',compressed),(b'heads001.pup',compressed),(b'bad.pup',b'bad')]))]),
+               'CAW_PSX.BIG/HEADS001.PUP':lambda:pup,
+               'loose.pup':lambda:pup}
+        records,errors=find_psh(roots,lambda d:e.big_entries(d,occurrences=True), lambda d:e.decode_refpack(d)[0])
+        self.assertEqual(len(records),4)
+        self.assertEqual(len(errors),1)
+        self.assertEqual(len({r.path for r in records}),4)
+        self.assertTrue(all(r.path.endswith('/embedded.psh') and r.stored==embedded for r in records))
+        groups=catalogue_groups(records,{})
+        self.assertEqual(len(groups[('Embedded PUP textures','COSTUMES.BIG','heads')]),2)
+        self.assertEqual(len(groups[('Embedded PUP textures','CAW_PSX.BIG','heads')]),1)
+        self.assertEqual(len(groups[('Embedded PUP textures','Other PUP files','loose')]),1)
+        im,meta=e.decode_asset_image(records[0].stored)
+        self.assertEqual(im.size,(4,4))
+        self.assertEqual(im.getpixel((0,0)),(255,0,0,255))
+
+    def test_reference_pup_member_counts(self):
+        from collections import Counter
+        rows=csv.reader((e.RESOURCE_DIR/'Filelist.txt').read_text(encoding='utf-8').splitlines())
+        counts=Counter(r[0] for r in rows if len(r)==7 and r[-1]=='member' and r[2].casefold().endswith('.pup'))
+        self.assertEqual(counts,{'CAW_PSX.BIG':1622,'CAW_DATA.BIG':16,'COSTUMES.BIG':4241})
+
     def test_multi_image_count_and_decode(self):
         a=indexed(0x41,2,1,b'\x02\x01'+b'\0'*6)
         data=shpp([a,a])

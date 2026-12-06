@@ -1086,7 +1086,7 @@ def game_assets(parent):
         p=filedialog.askdirectory(parent=dlg)
         if p:mount({str(f.resolve()):f.read_bytes for f in Path(p).rglob('*') if f.is_file()})
     def open_big():
-        paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Game archives','*.big')])
+        paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Game archives and textures','*.big *.pup *.psh'),('Game archives','*.big'),('PUP textures','*.pup'),('PSH textures','*.psh')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
     def remove_mount():
         if history:
@@ -1442,7 +1442,7 @@ def game_assets(parent):
             lambda data:decode_refpack(data)[0],progress)
         mapping=load_arena_map(RESOURCE_DIR/'arena_texture_map.csv')
         groups=catalogue_groups(records,mapping)
-        summary.set(f'{len(records)} .psh files in {len(groups)} groups | {len(errors)} scan errors | arena names only where mapped')
+        summary.set(f'{len(records)} PSH textures (including embedded PUP) in {len(groups)} groups | {len(errors)} scan errors | arena names only where mapped')
         split=ttk.Panedwindow(win,orient='horizontal');split.pack(fill='both',expand=True)
         names=ttk.Frame(split);split.add(names,weight=1)
         actions=ttk.Frame(names);actions.pack(fill='x')
@@ -1470,6 +1470,7 @@ def game_assets(parent):
             duplicates=Counter(record.filename.casefold() for record in entries)
             for record in entries:
                 label_text=record.filename
+                if record.filename.casefold().endswith('.pup'):label_text+=' / embedded.psh'
                 if duplicates[record.filename.casefold()]>1:
                     label_text+=' — '+record.path
                 try:
@@ -1624,7 +1625,7 @@ def game_assets(parent):
             if event.widget is win and animation[0] is not None:
                 win.after_cancel(animation[0]);animation[0]=None
         win.bind('<Destroy>',cleanup,add='+')
-        if not records:info.set('No .psh textures found. Mount a disc, BIG archive or extracted directory first.')
+        if not records:info.set('No PSH textures found. Mount a disc, BIG archive, PUP file or extracted directory first.')
     def add_images():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
@@ -1736,7 +1737,7 @@ def game_assets(parent):
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
     toolbar=tk.Frame(dlg)
     toolbar.pack(side='top',fill='x',before=browser,padx=4,pady=4)
-    actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('.psh texture finder / viewer',psh_texture_finder),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
+    actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG / PUP / PSH files',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('.psh texture finder / viewer',psh_texture_finder),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
     # Keep primary navigation visible; group the remaining tools in menus.
     groups=[('Open',actions[:5]),('Navigate',[actions[i] for i in (5,6,16,17)]),
             ('Preview',actions[7:16]),('Entry tools',actions[18:]+[('Search expanded Filelist',search_filelist),('Extract selected raw',raw_batch),('Extract selected recursively (raw)',lambda:raw_batch(recursive=True)),('Extract all mounted raw',lambda:raw_batch(True)),('Extract all mounted recursively (raw)',lambda:raw_batch(True,True))])]
