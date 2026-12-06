@@ -1,0 +1,75 @@
+name: Publish v26 verified build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v26.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified Windows build 418
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view 47602590247 --json conclusion --jq .conclusion)" = success
+          test "$(gh run view 47602590247 --json headSha --jq .headSha)" = 7dd61a6ae972f2e176a1008f406fb6ae4df48396
+          mkdir -p packages staging
+          for name in WCW-Save-Editor-Windows-x64 WCW-Save-Editor-Source WCW-Save-Editor-Unpacked-x64; do
+            gh run download 47602590247 --name "$name" --dir "staging/$name"
+            if test -f "staging/$name/$name.zip"; then
+              cp "staging/$name/$name.zip" "packages/$name.zip"
+            else
+              (cd "staging/$name" && zip -q -r "../../packages/$name.zip" .)
+            fi
+            unzip -tq "packages/$name.zip"
+          done
+          unzip -j packages/WCW-Save-Editor-Windows-x64.zip WCWBackstageAssaultSaveEditor.exe -d packages
+          test -s packages/WCWBackstageAssaultSaveEditor.exe
+          unzip -l packages/WCW-Save-Editor-Windows-x64.zip | grep 'README.md'
+          unzip -l packages/WCW-Save-Editor-Source.zip | grep 'src/image_preview.py'
+          unzip -l packages/WCW-Save-Editor-Source.zip | grep 'resources/Filelist.txt'
+          unzip -l packages/WCW-Save-Editor-Unpacked-x64.zip | grep 'WCWBackstageAssaultSaveEditor.exe'
+      - name: Retain synthetic sample assets from previous release
+        run: |
+          if gh release download v25 --pattern WCW-Save-Editor-Sample-Assets.zip --dir packages; then
+            unzip -tq packages/WCW-Save-Editor-Sample-Assets.zip
+          else
+            echo 'Prior sample package not available; proceeding with verified build artifacts.'
+          fi
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v26 >/dev/null 2>&1; then
+            echo 'v26 already exists; refusing to overwrite.'
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          ## Game Assets and image preview update
+
+          - Browse original BIN/CUE and ISO images with embedded expanded Filelist.txt and ISO9660 fallback.
+          - Navigate supported nested archives, export stored files, and recursively extract the game directory structure while retaining original archive bytes.
+          - Preview native SHPP/PSH, TIM, PUP and FNTP images, including supported image, mask and glyph indices.
+          - Resizable image and portrait viewer with fit-to-window, native 1x and 1x–16x zoom, mouse-wheel zoom, drag panning and fullscreen.
+          - Nearest, bilinear and bicubic display filtering; original/adjusted comparison, palette, RGBA, rotation and mirror controls; native-resolution PNG export.
+          - Preserves the Save Editor and 3D software/Vulkan viewer.
+
+          ## Downloads
+          - **WCW-Save-Editor-Windows-x64.zip**: standalone executable and README.
+          - **WCWBackstageAssaultSaveEditor.exe**: standalone executable.
+          - **WCW-Save-Editor-Unpacked-x64.zip**: unpacked Windows distribution.
+          - **WCW-Save-Editor-Source.zip**: source and resources.
+          - Sample assets, if included, are synthetic OBJ/MTL/PNG fixtures from v25, not original game assets.
+
+          Verified Windows build [#418](https://github.com/khant735/WCW-Backstage-Assault-Save-Editor/actions/runs/47602590247): source tests, CPU and Vulkan renderer tests, and executable smoke tests passed. Original-disc testing requires the user's own disc image.
+          EOF
+          gh release create v26 packages/*.zip packages/*.exe --target 7dd61a6ae972f2e176a1008f406fb6ae4df48396 --latest --title 'v26 - Game Assets and Image Preview' --notes-file notes.md
+          gh release view v26 --json tagName,url,isDraft,isLatest,assets
