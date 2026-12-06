@@ -624,9 +624,49 @@ def decode_psx_tim(data, palette=0):
     im=Image.new('RGBA',(width,h));im.putdata(pixels)
     return im,dict(mode=mode,vram=(x,y,w,h),clut=clut,palettes=palettes,palette=palette)
 
-def decode_asset_image(data,palette=0):
+def decode_shpp_image(data, index=0):
+    """Decode the audited PS1 SHPP modes, including row and plane padding."""
+    import struct
+    if len(data)<16 or data[:4]!=b'SHPP':raise ValueError('Invalid SHPP header')
+    size,count=struct.unpack_from('<II',data,4)
+    if size!=len(data) or not 0<=index<count or 16+8*count>size:
+        raise ValueError('Invalid SHPP directory')
+    entries=[struct.unpack_from('<4sI',data,16+8*i) for i in range(count)]
+    offsets=[o for _,o in entries]+[size]
+    if offsets[0]<16+8*count or any(y-x<16 for x,y in zip(offsets,offsets[1:])):
+        raise ValueError('Invalid SHPP image offsets')
+    name,off=entries[index];end=offsets[index+1]
+    header,w,h=struct.unpack_from('<IHH',data,off)
+    mode=header&255;extent=header>>8
+    if not w or not h or w*h>16777216:raise ValueError('Invalid SHPP dimensions')
+    if mode==0x42:
+        n=16+w*h*2
+        if extent not in (0,n) or off+n>end:raise ValueError('Invalid SHPP direct-color extent')
+        im=decode_raw_texture(data,w,h,w*2,off+16,16)
+        palettes=0
+    elif mode in (0x40,0x41,0xc0,0xc1):
+        bpp=8 if mode&1 else 4
+        colors=1<<bpp;p=off+extent
+        if extent<16 or p+16+colors*2>end or data[p]!=0x23:
+            raise ValueError('Invalid SHPP palette extent')
+        fields=struct.unpack_from('<6H',data,p+4)
+        if fields[:5]!=(colors,1,colors,0,0):raise ValueError('Invalid SHPP palette header')
+        plane=data[off+16:p]
+        if mode&128:plane,_=decode_refpack(plane)
+        stride=((w*bpp+7)//8+1)//2*2
+        required=stride*h
+        if len(plane) not in (required,(required+7)//8*8,(required+15)//16*16):
+            raise ValueError('Invalid SHPP pixel plane size')
+        im=decode_raw_texture(plane+data[p+16:p+16+colors*2],w,h,stride,0,bpp,len(plane))
+        palettes=1
+    else:raise ValueError(f'Unsupported SHPP image mode 0x{mode:02X}')
+    return im,dict(format='SHPP',mode=hex(mode),images=count,image_index=index,name=name.decode('ascii',errors='replace'),palettes=palettes)
+
+
+def decode_asset_image(data,palette=0,image_index=0):
     import io
     if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+    if data.startswith(b'SHPP'):return decode_shpp_image(data,image_index)
     if data.startswith(b'\x10\0\0\0'):return decode_psx_tim(data,palette)
     with Image.open(io.BytesIO(data)) as im:
         if im.width*im.height>16777216:raise ValueError('Image too large')
@@ -1258,13 +1298,14 @@ def game_assets(parent):
                 photo=ImageTk.PhotoImage(im);label.configure(image=photo);label.image=photo
             display(left,original)
             controls=tk.Frame(win);controls.pack(fill='x')
-            palette=tk.IntVar(value=0);rotation=tk.IntVar(value=0)
+            palette=tk.IntVar(value=0);image_index=tk.IntVar(value=0);rotation=tk.IntVar(value=0)
             mirror_u=tk.BooleanVar();mirror_v=tk.BooleanVar()
             rgba=[tk.IntVar(value=100) for _ in range(4)]
             current=[original]
             def refresh(*args):
                 try:
-                    im,_=decode_asset_image(data,palette.get())
+                    im,_=decode_asset_image(data,palette.get(),image_index.get())
+                    if meta.get('images',1)>1:display(left,im)
                     if mirror_u.get():im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                     if mirror_v.get():im=im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
                     im=im.rotate(-rotation.get(),expand=True)
@@ -1272,7 +1313,7 @@ def game_assets(parent):
                     current[0]=im;display(right,im)
                 except (ValueError,tk.TclError):return
             def reset():
-                palette.set(0);rotation.set(0);mirror_u.set(False);mirror_v.set(False)
+                palette.set(0);image_index.set(0);rotation.set(0);mirror_u.set(False);mirror_v.set(False)
                 for v in rgba:v.set(100)
                 refresh()
             def export_png():
@@ -1281,6 +1322,9 @@ def game_assets(parent):
                     try:
                         with Path(p).open('xb') as f:current[0].save(f,format='PNG')
                     except Exception as e:messagebox.showerror('PNG export',str(e),parent=win)
+            if meta.get('images',1)>1:
+                tk.Label(controls,text='SHPP image index').pack()
+                tk.Spinbox(controls,from_=0,to=meta['images']-1,textvariable=image_index,command=refresh,state='readonly').pack()
             tk.Label(controls,text='CLUT palette').pack()
             tk.Spinbox(controls,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,command=refresh,state='readonly').pack()
             tk.Scale(controls,label='Rotation',from_=0,to=360,resolution=90,orient='horizontal',variable=rotation,command=refresh).pack(fill='x')
@@ -1335,14 +1379,29 @@ def game_assets(parent):
         import io
         win=compact_dialog(dlg);win.title('Portrait candidates')
         records=[]
-        for name,reader in {**mounted,**sources}.items():
-            if Path(name).suffix.lower() not in ('.png','.bmp','.jpg','.jpeg','.tim'):continue
-            try:
-                data=reader()
-                if data.startswith(bytes.fromhex('10fb')):data,_=decode_refpack(data)
+        def scan(name,data,depth=0):
+            if depth>8:return
+            if data[:4] in (b'BIGF',b'BIG4'):
+                for i,(child,o,z) in enumerate(big_entries(data,occurrences=True)):
+                    try:scan(f'{name}/{child}',data[o:o+z],depth+1)
+                    except (ValueError,OSError):continue
+                return
+            if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+            if data.startswith(b'SHPP'):
+                count=int.from_bytes(data[8:12],'little')
+                if count>4096:return
+                for i in range(count):
+                    try:
+                        im,meta=decode_shpp_image(data,i)
+                        records.append((f'{name} [{i}: {meta["name"]}]',*im.size,im))
+                    except ValueError:continue
+            else:
                 im,meta=decode_asset_image(data)
-                w,h=im.size
-                records.append((name,w,h,im))
+                records.append((name,*im.size,im))
+        for name,reader in {**mounted,**sources}.items():
+            suffix=Path(name).suffix.lower()
+            if suffix not in ('.png','.bmp','.jpg','.jpeg','.tim','.psh') and Path(name).name.upper() not in ('FE_MAIN.BIG','FE_PINUP.BIG'):continue
+            try:scan(name,reader())
             except Exception:continue
         lb=tk.Listbox(win,width=95,height=15);lb.pack(fill='both',expand=True)
         for name,w,h,im in records:
