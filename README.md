@@ -41,7 +41,21 @@ The experimental 3D viewer provides interactive inspection of wrestler and CAW m
 - **Grid and axes:** visual reference guides for model orientation and placement.
 - **Fullscreen:** inspect the render viewport without the surrounding editor controls.
 
-#### Mouse and keyboard controls
+### Roster and costume preview / export
+Choose one of the roster records and its four costume slots, then select a local
+model folder containing `costuNNN/wrestler.obj` (or `body.obj`), or assign a
+local OBJ explicitly to the selected slot for the current session. The viewer
+loads its referenced local MTL and diffuse textures. **Export original OBJ /
+MTL / PNG** creates a fresh folder with `wrestler.obj`, `wrestler.mtl` and
+`atlas.png`, retaining original vertex coordinates rather than camera transforms.
+Multiple diffuse textures are packed with edge padding and UV remapping;
+repeating UVs outside the unit range on multi-material models are reported
+rather than silently altered. This exports the loaded original mesh and diffuse
+textures, not interactive lighting, camera changes, VRAM overrides, recolours,
+normals, rigging or animation. Native assembly of all stock game wrestlers
+from game archives is not implemented.
+
+### Mouse and keyboard controls
 
 | Input | Function |
 | --- | --- |

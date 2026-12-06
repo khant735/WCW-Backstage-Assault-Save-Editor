@@ -4,6 +4,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
+from model_export import roster_model_path, export_preview_package
 from psh_catalogue import find_psh, catalogue_groups, load_arena_map, arena_description, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
@@ -1971,6 +1972,7 @@ def model_preview(parent, path=None, appearance_source=None):
         hi=[max(v[i] for v in vertices) for i in range(3)]
         span=max(b-a for a,b in zip(lo,hi))
         if not span:raise ValueError("Degenerate geometry")
+        original_vertices=tuple(vertices)
         vertices=[tuple((v[i]-(lo[i]+hi[i])/2)/span for i in range(3)) for v in vertices]
     except (OSError,ValueError,IndexError) as e:
         messagebox.showerror("Model preview",str(e),parent=parent);return
@@ -1981,6 +1983,15 @@ def model_preview(parent, path=None, appearance_source=None):
     canvas=tk.Canvas(win,bg="#20252b",highlightthickness=0);canvas.pack(fill="both",expand=True)
     mode_button=tk.Menubutton(controls,text='Window mode',menu=install_window_modes(win,canvas),relief='raised')
     mode_button.pack(side='left')
+    export_materials=dict(materials)
+    def export_model_package():
+        folder=filedialog.askdirectory(parent=win,title='Choose destination for OBJ / MTL / atlas package')
+        if not folder:return
+        try:
+            root=export_preview_package(folder,original_vertices,faces,face_groups,uv,face_uv,export_materials)
+            messagebox.showinfo('Model export',f'Exported original geometry and textures to:\n{root}',parent=win)
+        except (OSError,ValueError) as exc:messagebox.showerror('Model export',str(exc),parent=win)
+    tk.Button(controls,text='Export original OBJ / MTL / PNG',command=export_model_package).pack(side='left')
     state=[0.0,0.0,1.0,0.0,0.0,0.0];last=[0,0]
     roll=tk.DoubleVar(value=0); show_grid=tk.BooleanVar(value=True); show_axes=tk.BooleanVar(value=True)
     camera_vars=[tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=1),roll,tk.DoubleVar(value=0),tk.DoubleVar(value=0),tk.DoubleVar(value=0)]
@@ -3567,7 +3578,7 @@ def roster_preview(parent):
     """Browse locally exported models by database record and costume."""
     win=compact_dialog(parent);win.title("Roster and costume preview")
     entries=roster()
-    tk.Label(win,text="Select any roster record and costume. Models must be exported locally first.").pack(padx=12,pady=8)
+    tk.Label(win,text="Select a wrestler and costume. Load your local OBJ/MTL/texture package.").pack(padx=12,pady=8)
     directory=tk.StringVar(value="")
     row=tk.Frame(win);row.pack(fill="x",padx=12)
     tk.Entry(row,textvariable=directory,width=55).pack(side="left",fill="x",expand=True)
@@ -3580,20 +3591,27 @@ def roster_preview(parent):
     costume=ttk.Combobox(win,state="readonly",values=["Costume 1","Costume 2","Costume 3","Costume 4"],width=20)
     costume.pack(pady=6);costume.current(0)
     status=tk.StringVar()
+    assigned={}
+    def slot_key():return entries[names.current()][0],costume.current()
     def selected_path():
-        i=entries[names.current()][0];j=costume.current()
-        return Path(directory.get())/f"costu{i*10+j:03d}"/"wrestler.obj"
+        i,j=slot_key()
+        return assigned.get((i,j),roster_model_path(directory.get(),i,j))
+    def bind_model():
+        p=filedialog.askopenfilename(parent=win,title='Choose local model for selected costume',filetypes=[('Wavefront OBJ','*.obj')])
+        if p:assigned[slot_key()]=Path(p);refresh()
+    def available(p):return (bool(directory.get()) or slot_key() in assigned) and p.is_file()
     def refresh(*args):
         p=selected_path()
-        status.set(str(p)+("\\nAvailable" if directory.get() and p.is_file() else "\\nModel not exported yet"))
+        status.set(str(p)+("\nAvailable" if available(p) else "\nModel not exported yet"))
     def open_model():
         p=selected_path()
-        if not directory.get() or not p.is_file():
-            messagebox.showinfo("Roster preview","Export the selected model to the displayed path first.",parent=win);return
+        if not available(p):
+            messagebox.showinfo("Roster preview","Choose a local model for this slot, or select a folder containing the costume packages.",parent=win);return
         model_preview(win,str(p))
     names.bind("<<ComboboxSelected>>",refresh);costume.bind("<<ComboboxSelected>>",refresh)
     directory.trace_add("write",refresh)
     tk.Label(win,textvariable=status,wraplength=550).pack(pady=8)
+    tk.Button(win,text="Choose local OBJ for selected costume",command=bind_model).pack(pady=4)
     tk.Button(win,text="Open selected model",command=open_model).pack(pady=8)
     tk.Button(win,text="Open stationary reference ZIP (diagnostic)",command=lambda:stationary_reference_preview(win)).pack(pady=4)
     refresh()
