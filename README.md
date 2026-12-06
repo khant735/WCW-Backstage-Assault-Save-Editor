@@ -65,7 +65,12 @@ and place local costume texture images at explicit X/Y coordinates on the
 256 × 256 diagnostic atlas, then open the textured geometry in the existing
 3D viewer. Placement is checked for overlap and bounds. This uses the
 existing candidate UV decoder; it does not infer the original placement,
-skin recolour parameters or skeletal pose.
+skin recolour parameters or skeletal pose. **Save binding** remembers the selected
+geometry and atlas coordinates for that costume. After mounting the same
+local disc, **Preview saved texture binding** restores the profile directly
+from the roster window. Exact resource paths, stored-byte hashes and decoded
+dimensions are checked; profiles contain no asset bytes. A profile must first
+be configured for each costume; the editor does not infer placement.
 
 ### Mouse and keyboard controls
 

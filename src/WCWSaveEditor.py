@@ -6,7 +6,7 @@ from disc_index import DiscIndex, export_raw, safe_component, export_game_struct
 from image_preview import ImagePreview, configure_preview_window
 from model_export import roster_model_path, export_preview_package
 from roster_resources import RosterResources
-from material_binding import MaterialAtlas
+from material_binding import MaterialAtlas, binding_profile, restore_profile
 from psh_catalogue import find_psh, catalogue_groups, load_arena_map, arena_description, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
@@ -3620,6 +3620,28 @@ def roster_preview(parent):
             disc_resources[0]=RosterResources(disc,lambda d:big_entries(d,occurrences=True),lambda d:decode_refpack(d)[0])
             disc_label.set('Mounted: '+Path(p).name)
         except (ValueError,OSError) as exc:messagebox.showerror('Disc mount',str(exc),parent=win)
+    def profile_path(i,j):
+        return Path(os.environ.get('APPDATA',str(Path.home())))/'WCWBackstageAssaultSaveEditor'/'material_profiles'/f'costu{i*10+j:03d}.json'
+    def preview_profile():
+        assets=disc_resources[0]
+        if assets is None:
+            messagebox.showinfo('Saved binding','Mount a local BIN/CUE/ISO first.',parent=win);return
+        try:
+            i,j=slot_key();path=profile_path(i,j)
+            if not path.is_file():
+                messagebox.showinfo('Saved binding','No saved binding for this costume. Configure and save one in the native resource inspector.',parent=win);return
+            if path.stat().st_size>1024*1024:raise ValueError('Binding profile too large')
+            textures,_=assets.costume(i,j)
+            record,atlas=restore_profile(json.loads(path.read_text(encoding='utf-8')),assets.geometry(),textures,
+                                         lambda data:decode_asset_image(assets.decoded(data))[0])
+            import tempfile
+            with tempfile.TemporaryDirectory() as folder:
+                target=Path(folder)/'body.obj'
+                atlas.image.save(Path(folder)/'atlas.png')
+                (Path(folder)/'body.mtl').write_text('newmtl reference_atlas\nmap_Kd atlas.png\n',encoding='ascii')
+                export_native_v3o_candidate(assets.decoded(record.data),target,atlas=True)
+                model_preview(win,str(target))
+        except Exception as exc:messagebox.showerror('Saved binding',str(exc),parent=win)
     def inspect_native():
         assets=disc_resources[0]
         if assets is None:
@@ -3675,6 +3697,22 @@ def roster_preview(parent):
                         export_native_v3o_candidate(assets.decoded(geometry[geo.current()].data),target,atlas=True)
                         model_preview(binding,str(target))
                 except Exception as exc:messagebox.showerror('Bound preview',str(exc),parent=binding)
+            def save_binding():
+                if geo.current()<0 or not atlas.regions:
+                    messagebox.showinfo('Save binding','Choose geometry and place at least one texture.',parent=binding);return
+                try:
+                    path=profile_path(i,j)
+                    if path.exists() and not messagebox.askyesno('Replace binding','Replace this costume’s saved placement profile?',parent=binding):return
+                    profile=binding_profile(geometry[geo.current()],textures,atlas)
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    import tempfile
+                    with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=path.parent,delete=False) as out:
+                        temp=Path(out.name);json.dump(profile,out,indent=2)
+                    try:temp.replace(path)
+                    finally:temp.unlink(missing_ok=True)
+                    info.set('Saved placement profile for selected costume')
+                except Exception as exc:messagebox.showerror('Save binding',str(exc),parent=binding)
+            ttk.Button(position,text='Save binding',command=save_binding).pack(side='left')
             ttk.Button(position,text='Place texture',command=add).pack(side='left')
             ttk.Button(position,text='Clear atlas',command=clear).pack(side='left')
             ttk.Button(position,text='Preview bound geometry',command=preview_bound).pack(side='left')
@@ -3710,6 +3748,7 @@ def roster_preview(parent):
     tk.Button(win,text='Mount original BIN / CUE / ISO',command=mount_native_disc).pack(pady=4)
     tk.Label(win,textvariable=disc_label,wraplength=550).pack()
     tk.Button(win,text='Inspect selected costume native resources',command=inspect_native).pack(pady=4)
+    tk.Button(win,text='Preview saved texture binding',command=preview_profile).pack(pady=4)
     names.bind("<<ComboboxSelected>>",refresh);costume.bind("<<ComboboxSelected>>",refresh)
     directory.trace_add("write",refresh)
     tk.Label(win,textvariable=status,wraplength=550).pack(pady=8)

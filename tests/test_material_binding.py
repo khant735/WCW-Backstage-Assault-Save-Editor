@@ -40,3 +40,20 @@ class MaterialBindingTests(unittest.TestCase):
             self.assertIn('mtllib body.mtl',text)
             self.assertIn('usemtl reference_atlas',text)
             self.assertIn(f'vt {10.5/256} {1-20.5/256}',text)
+
+    def test_saved_profile_exact_resource_validation(self):
+        from material_binding import binding_profile, restore_profile
+        from roster_resources import Resource
+        model=Resource('model.v3o',b'model')
+        texture=Resource('costume/texture.pup',b'texture')
+        image=Image.new('RGBA',(2,3),(25,50,75,255))
+        atlas=MaterialAtlas()
+        atlas.place(image,17,21,texture.path)
+        profile=binding_profile(model,[texture],atlas)
+        selected,restored=restore_profile(profile,[model],[texture],lambda _:image)
+        self.assertEqual(selected,model)
+        self.assertEqual(restored.image.tobytes(),atlas.image.tobytes())
+        with self.assertRaisesRegex(ValueError,'changed resource'):
+            restore_profile(profile,[model],[Resource(texture.path,b'wrong')],lambda _:image)
+        with self.assertRaisesRegex(ValueError,'dimensions changed'):
+            restore_profile(profile,[model],[texture],lambda _:Image.new('RGBA',(3,3)))
