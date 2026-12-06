@@ -50,3 +50,32 @@ class PSHPreviewTests(unittest.TestCase):
         im,_=e.decode_asset_image(shpp([b]))
         self.assertEqual(im.getpixel((0,0)),(0,0,255,255))
         with self.assertRaises(ValueError):e.decode_asset_image(shpp([b])[:-1])
+
+    def test_pup_original_and_mask(self):
+        w,h=4,4
+        raw=bytearray(0x350+w*h+512)
+        raw[0]=1
+        raw[0x10+1]=255
+        raw[0x310:0x314]=b'SHPP'
+        struct.pack_into('<HH',raw,0x334,w,h)
+        raw[0x340:0x340+w*h]=bytes([1,2,1,2]*h)
+        struct.pack_into('<H',raw,0x350+w*h+2,31)
+        struct.pack_into('<H',raw,0x350+w*h+4,31<<5)
+        im,meta=e.decode_asset_image(bytes(raw))
+        self.assertEqual(im.getpixel((0,0)),(255,0,0,255))
+        self.assertEqual(meta['images'],2)
+        mask,_=e.decode_asset_image(bytes(raw),image_index=1)
+        self.assertEqual(mask.getpixel((0,0)),(255,255,255,255))
+        self.assertEqual(mask.getpixel((1,0)),(0,0,0,255))
+
+    def test_fntp_atlas_glyph(self):
+        glyph=struct.pack('<HBBHHbbb',65,2,1,1,0,0,0,0)
+        padding=b'\xad'*5
+        atlas=struct.pack('<I6H',0x40,4,1,0,0,0,0)+b'\x10\xf2'
+        raw=struct.pack('<4sI6H3I',b'FNTP',32+len(glyph)+len(atlas),101,1,0,0,0,0,32,0,48)+glyph+padding+atlas
+        im,meta=e.decode_asset_image(raw)
+        self.assertEqual(im.size,(4,1))
+        self.assertEqual(im.getpixel((3,0)),(255,255,255,255))
+        glyph_image,meta=e.decode_asset_image(raw,image_index=1)
+        self.assertEqual(glyph_image.size,(2,1))
+        self.assertEqual(meta['glyph_code'],65)

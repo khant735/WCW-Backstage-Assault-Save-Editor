@@ -663,14 +663,59 @@ def decode_shpp_image(data, index=0):
     return im,dict(format='SHPP',mode=hex(mode),images=count,image_index=index,name=name.decode('ascii',errors='replace'),palettes=palettes)
 
 
+def decode_fntp_image(data,index=0):
+    """Preview verified raw font atlas indices, not an invented native CLUT."""
+    import struct
+    if len(data)<48:raise ValueError('Truncated FNTP header')
+    tag,declared,version,count,_,_,_,_,glyph_offset,unknown,tex=struct.unpack_from('<4sI6H3I',data)
+    end=glyph_offset+11*count
+    if tag!=b'FNTP' or version!=101 or glyph_offset!=32 or unknown or not count or tex!=(end+15)&~15 or tex+16>len(data):
+        raise ValueError('Invalid FNTP directory')
+    if declared!=len(data)-(tex-end) or data[end:tex]!=b'\xad'*(tex-end):
+        raise ValueError('Invalid FNTP alignment')
+    mode,w,h=struct.unpack_from('<IHH',data,tex)
+    if mode!=0x40 or not w or w%4 or not h or w*h>16777216 or tex+16+w*h//2!=len(data):
+        raise ValueError('Invalid FNTP atlas')
+    glyphs=list(struct.iter_unpack('<HBBHHbbb',data[glyph_offset:end]))
+    if any(not gw or not gh or x+gw>w or y+gh>h for _,gw,gh,x,y,*_ in glyphs):
+        raise ValueError('Invalid FNTP glyph rectangle')
+    if not 0<=index<=count:raise ValueError('Invalid font image index')
+    values=bytes(v*17 for b in data[tex+16:] for v in (b&15,b>>4))
+    im=Image.frombytes('L',(w,h),values).convert('RGBA')
+    meta=dict(format='FNTP',images=count+1,image_index=index,glyphs=count,palettes=0,
+              note='Grayscale index preview; original runtime palette unknown')
+    if index:
+        code,gw,gh,x,y,*_=glyphs[index-1]
+        im=im.crop((x,y,x+gw,y+gh));meta['glyph_code']=code
+    return im,meta
+
+
+def decode_pup_image(data,index=0):
+    import struct
+    original=pup_palette_image(data,None)
+    count=data[0]
+    if not 0<=index<=count:raise ValueError('Invalid PUP image index')
+    if index:
+        w,h=struct.unpack_from('<HH',data,0x334)
+        mask=data[0x10+(index-1)*256:0x10+index*256]
+        original=Image.frombytes('L',(w,h),bytes(mask[v] for v in data[0x340:0x340+w*h])).convert('RGBA')
+    return original,dict(format='PUP',images=count+1,image_index=index,masks=count,palettes=1,
+                         note='Original palette' if not index else f'Recolour mask {index}')
+
+
 def decode_asset_image(data,palette=0,image_index=0):
     import io
-    if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
+    if data[:2] in (b'\x10\xfb',b'\x11\xfb'):data,_=decode_refpack(data)
+    if len(data)>=0x550 and data[0x310:0x314]==b'SHPP':return decode_pup_image(data,image_index)
+    if data.startswith(b'FNTP'):return decode_fntp_image(data,image_index)
     if data.startswith(b'SHPP'):return decode_shpp_image(data,image_index)
     if data.startswith(b'\x10\0\0\0'):return decode_psx_tim(data,palette)
-    with Image.open(io.BytesIO(data)) as im:
-        if im.width*im.height>16777216:raise ValueError('Image too large')
-        return im.convert('RGBA'),{}
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if im.width*im.height>16777216:raise ValueError('Image too large')
+            return im.convert('RGBA'),{}
+    except OSError as exc:
+        raise ValueError(f'Unsupported texture signature {data[:8].hex(" ")}. Try Browse selected or Raw texture layout.') from exc
 
 def decode_raw_texture(data,width,height,stride,offset,mode,palette_offset=0):
     import struct
@@ -1323,7 +1368,7 @@ def game_assets(parent):
                         with Path(p).open('xb') as f:current[0].save(f,format='PNG')
                     except Exception as e:messagebox.showerror('PNG export',str(e),parent=win)
             if meta.get('images',1)>1:
-                tk.Label(controls,text='SHPP image index').pack()
+                tk.Label(controls,text='Image / glyph / mask index').pack()
                 tk.Spinbox(controls,from_=0,to=meta['images']-1,textvariable=image_index,command=refresh,state='readonly').pack()
             tk.Label(controls,text='CLUT palette').pack()
             tk.Spinbox(controls,from_=0,to=max(0,meta.get('palettes',0)-1),textvariable=palette,command=refresh,state='readonly').pack()
