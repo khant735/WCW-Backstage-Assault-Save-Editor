@@ -2,6 +2,8 @@ import tkinter as tk
 from PIL import Image, ImageTk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
+from psx_gpu_inspector import open_gpu_inspector
+from indexed_atlas_window import open_indexed_atlas
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
 from model_export import roster_model_path, export_preview_package
@@ -1743,7 +1745,7 @@ def game_assets(parent):
     actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG / PUP / PSH files',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('.psh texture finder / viewer',psh_texture_finder),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
     # Keep primary navigation visible; group the remaining tools in menus.
     groups=[('Open',actions[:5]),('Navigate',[actions[i] for i in (5,6,16,17)]),
-            ('Preview',actions[7:16]),('Entry tools',actions[18:]+[('Search expanded Filelist',search_filelist),('Extract selected raw',raw_batch),('Extract selected recursively (raw)',lambda:raw_batch(recursive=True)),('Extract all mounted raw',lambda:raw_batch(True)),('Extract all mounted recursively (raw)',lambda:raw_batch(True,True))])]
+            ('Preview',actions[7:16]+[('Indexed PNG atlas',lambda:open_indexed_atlas(dlg,model_preview)),('RAM texture diagnostics',lambda:open_gpu_inspector(dlg))]),('Entry tools',actions[18:]+[('Search expanded Filelist',search_filelist),('Extract selected raw',raw_batch),('Extract selected recursively (raw)',lambda:raw_batch(recursive=True)),('Extract all mounted raw',lambda:raw_batch(True)),('Extract all mounted recursively (raw)',lambda:raw_batch(True,True))])]
     for title,entries in groups:
         menu=tk.Menu(toolbar,tearoff=False)
         for label,fn in entries:menu.add_command(label=label,command=fn)

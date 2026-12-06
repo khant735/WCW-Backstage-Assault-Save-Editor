@@ -243,3 +243,16 @@ renamed. Original container bytes are retained under `_original_archives`,
 and `extraction_manifest.jsonl` records source names, offsets and hashes.
 Recognized RefPack-wrapped containers can be traversed; other undecoded
 payloads remain stored files. Extraction errors are reported separately.
+
+### Generic indexed PNG atlas and RAM diagnostics
+
+In **Game Assets → Preview → Indexed PNG atlas**, select user-authored indexed PNGs,
+choose an atlas size (256 × 256 by default), and export PNG plus JSON placement metadata.
+For a user-authored OBJ whose material names exactly match the selected PNG filenames,
+**Pack user OBJ + open 3D Preview** produces a separate OBJ/MTL/PNG package with remapped UVs.
+Repeating UVs outside 0–1 are rejected. This workflow does not automatically bind native
+game costume resources.
+
+**Game Assets → Preview → RAM texture diagnostics** lists candidate PS1 GPU texture-page
+and CLUT references from a 2 MiB raw RAM snapshot. Direct packet links are evidence of
+structural consistency, not proof of GPU submission.
