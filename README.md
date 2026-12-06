@@ -94,7 +94,17 @@ The pane heading shows the native dimensions and actual display magnification.
 - Transparency appears over a checkerboard. Display zoom and filtering do not
   change the decoded pixels or the native-size adjusted PNG export.
 - Palette/image index, rotation, mirroring and RGBA adjustments remain available.
-  **Portrait candidates** also uses the resizable zoomable viewer.
+  **.psh texture finder / viewer** also uses the resizable zoomable viewer.
+
+  Open it from Game Assets → Preview to discover named `.psh` textures across mounted
+  discs, BIG archives and extracted directories, including supported nested and
+  RefPack-wrapped BIG containers. Expand filename-based categories such as
+  numbered portrait candidates, numbered 3D archive textures, arena/level, logos,
+  loading screens, wireframes, controller/help icons, HUD and menu textures.
+  Entries are naturally sorted (2 before 10), duplicate names retain their source
+  paths, and multi-image PSH files offer an image-index selector. The categories
+  are heuristics, not verified runtime usage or wrestler IDs. Images decode on
+  selection; unsupported PSH entries remain listed with an explanatory error.
 
 ## PS1 memory cards and extracting a raw save
 

@@ -115,6 +115,12 @@ class PreviewPane(tk.Frame):
         self.image = image
         self.schedule()
 
+    def clear_image(self):
+        self.image = None
+        self.canvas.itemconfigure(self.item, image='')
+        self.photo = None
+        self.info.set(self.title)
+
     def schedule(self, event=None):
         if self.pending is None:
             self.pending = self.after_idle(self.redraw)

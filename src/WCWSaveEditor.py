@@ -4,6 +4,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
+from psh_catalogue import find_psh, group_records, psh_image_count
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
@@ -1428,54 +1429,98 @@ def game_assets(parent):
                 writer=csv.writer(f);writer.writerow(('source','entry_path','classification','stored_size','decoded_size','stored_sha256','decoded_sha256','decoded_header','error'));writer.writerows(rows)
             status.set(f'Exported {len(rows)} inventory rows; candidate classifications are not verified model formats.')
         except Exception as e:messagebox.showerror('Model inventory',str(e),parent=dlg)
-    def portrait_catalogue():
-        import io
-        win=managed_window(dlg);win.title('Portrait candidates')
+    def psh_texture_finder():
+        win=managed_window(dlg);win.title('.psh texture finder / viewer')
         configure_preview_window(win)
-        records=[]
-        def scan(name,data,depth=0):
-            if depth>8:return
-            if data[:4] in (b'BIGF',b'BIG4'):
-                for i,(child,o,z) in enumerate(big_entries(data,occurrences=True)):
-                    try:scan(f'{name}/{child}',data[o:o+z],depth+1)
-                    except (ValueError,OSError):continue
-                return
-            if data.startswith(b'\x10\xfb'):data,_=decode_refpack(data)
-            if data.startswith(b'SHPP'):
-                count=int.from_bytes(data[8:12],'little')
-                if count>4096:return
-                for i in range(count):
-                    try:
-                        im,meta=decode_shpp_image(data,i)
-                        records.append((f'{name} [{i}: {meta["name"]}]',*im.size,im))
-                    except ValueError:continue
-            else:
-                im,meta=decode_asset_image(data)
-                records.append((name,*im.size,im))
-        for name,reader in {**mounted,**sources}.items():
-            suffix=Path(name).suffix.lower()
-            if suffix not in ('.png','.bmp','.jpg','.jpeg','.tim','.psh') and Path(name).name.upper() not in ('FE_MAIN.BIG','FE_PINUP.BIG'):continue
-            try:scan(name,reader())
-            except Exception:continue
-        tk.Label(win,text='Candidates only: portrait type and wrestler ID not verified.').pack()
+        summary=tk.StringVar(value='Finding .psh textures in mounted assets…')
+        tk.Label(win,textvariable=summary,anchor='w').pack(fill='x',padx=6)
+        def progress(i,total,path):
+            summary.set(f'Scanning source {i}/{total}: {path}')
+            win.update_idletasks()
+        records,errors=find_psh(mounted or sources,
+            lambda data:big_entries(data,occurrences=True),
+            lambda data:decode_refpack(data)[0],progress)
+        groups=group_records(records)
+        summary.set(f'{len(records)} .psh files in {len(groups)} categories | {len(errors)} scan errors | filename-based categories, not verified usage')
         split=ttk.Panedwindow(win,orient='horizontal');split.pack(fill='both',expand=True)
         names=ttk.Frame(split);split.add(names,weight=1)
-        lb=tk.Listbox(names,width=35,height=15,exportselection=False)
-        scroll=ttk.Scrollbar(names,orient='vertical',command=lb.yview)
-        lb.configure(yscrollcommand=scroll.set)
-        scroll.pack(side='right',fill='y');lb.pack(side='left',fill='both',expand=True)
-        for name,w,h,im in records:
-            lb.insert('end',f'{w} x {h} | {name}')
-        viewer=ImagePreview(split);split.add(viewer,weight=3)
+        actions=ttk.Frame(names);actions.pack(fill='x')
+        tree_area=ttk.Frame(names);tree_area.pack(fill='both',expand=True)
+        tree=ttk.Treeview(tree_area,show='tree',selectmode='browse')
+        tree.column('#0',width=300,minwidth=160,stretch=True)
+        scroll=ttk.Scrollbar(tree_area,orient='vertical',command=tree.yview)
+        hscroll=ttk.Scrollbar(tree_area,orient='horizontal',command=tree.xview)
+        tree.configure(yscrollcommand=scroll.set,xscrollcommand=hscroll.set)
+        tree_area.columnconfigure(0,weight=1);tree_area.rowconfigure(0,weight=1)
+        tree.grid(row=0,column=0,sticky='nsew');scroll.grid(row=0,column=1,sticky='ns')
+        hscroll.grid(row=1,column=0,sticky='ew')
+        items={}
+        for group,entries in groups.items():
+            parent_id=tree.insert('','end',text=f'{group} ({len(entries)})',open=False)
+            from collections import Counter
+            duplicates=Counter(record.filename.casefold() for record in entries)
+            for record in entries:
+                label_text=record.filename
+                if duplicates[record.filename.casefold()]>1:
+                    label_text+=' — '+record.path
+                node=tree.insert(parent_id,'end',text=label_text)
+                items[node]=record
+        from tkinter import font as tkfont
+        font=tkfont.nametofont('TkDefaultFont')
+        tree.column('#0',width=max(300,min(650,max((font.measure(tree.item(node,'text'))+45 for node in items),default=300))))
+        def expand_all(opened):
+            for node in tree.get_children():tree.item(node,open=opened)
+        ttk.Button(actions,text='Expand all',command=lambda:expand_all(True)).pack(side='left')
+        ttk.Button(actions,text='Collapse all',command=lambda:expand_all(False)).pack(side='left')
+        if errors:
+            def show_errors():
+                messagebox.showwarning('Texture finder scan errors','\n'.join(f'{path}: {error}' for path,error in errors[:20])+('\n…' if len(errors)>20 else ''),parent=win)
+            ttk.Button(actions,text='Scan errors',command=show_errors).pack(side='left')
+        panel=ttk.Frame(split);split.add(panel,weight=3)
+        info=tk.StringVar(value='Expand a category and select a texture.')
+        label=tk.Label(panel,textvariable=info,justify='left',anchor='w')
+        label.pack(fill='x',padx=4)
+        label.bind('<Configure>',lambda event:label.configure(wraplength=max(1,event.width-8)))
+        row=ttk.Frame(panel);row.pack(fill='x')
+        idx=tk.IntVar(value=0)
+        ttk.Label(row,text='Image index:').pack(side='left')
+        picker=ttk.Spinbox(row,from_=0,to=0,textvariable=idx,width=6,state='disabled')
+        picker.pack(side='left')
+        viewer=ImagePreview(panel);viewer.pack(fill='both',expand=True)
+        pane=viewer.panes[0]
+        selected=[None,None]
+        def render():
+            record,data=selected
+            if record is None:return
+            pane.clear_image()
+            try:
+                image,meta=decode_asset_image(data,image_index=idx.get())
+                pane.set_image(image)
+                info.set(f'{record.path} | {image.width} × {image.height} px | '+ ' | '.join(f'{k}: {v}' for k,v in meta.items()))
+            except Exception as exc:
+                info.set(f'{record.path} | Preview unavailable: {exc}')
+        picker.configure(command=render)
         def select(event=None):
-            ids=lb.curselection()
-            if not ids:return
-            name,w,h,im=records[ids[0]]
-            win.title('Portrait candidates: '+name)
-            viewer.panes[0].set_image(im)
-        lb.bind('<<ListboxSelect>>',select)
-        if records:
-            lb.selection_set(0);select()
+            ids=tree.selection()
+            if not ids or ids[0] not in items:return
+            record=items[ids[0]]
+            selected[:]=[None,None];pane.clear_image();idx.set(0)
+            picker.configure(to=0,state='disabled')
+            win.title('.psh texture finder / viewer: '+record.filename)
+            try:
+                data=record.stored
+                for _ in range(128):
+                    if data[:2] not in (b'\x10\xfb',b'\x11\xfb'):break
+                    data=decode_refpack(data)[0]
+                else:raise ValueError('RefPack nesting safety limit reached')
+                count=psh_image_count(data)
+                selected[:]=[record,data]
+                picker.configure(to=count-1,state='readonly' if count>1 else 'disabled')
+                viewer.fit_window();render()
+            except Exception as exc:
+                info.set(f'{record.path} | Preview unavailable: {exc}')
+        tree.bind('<<TreeviewSelect>>',select)
+        if not records:info.set('No .psh textures found. Mount a disc, BIG archive or extracted directory first.')
     def add_images():
         paths=filedialog.askopenfilenames(parent=dlg,filetypes=[('Exported images','*.png *.bmp *.jpg *.jpeg')])
         if paths:mount({str(Path(p).resolve()):Path(p).read_bytes for p in paths})
@@ -1587,7 +1632,7 @@ def game_assets(parent):
         except Exception as e:messagebox.showerror('Archive export',str(e),parent=dlg)
     toolbar=tk.Frame(dlg)
     toolbar.pack(side='top',fill='x',before=browser,padx=4,pady=4)
-    actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('Portrait candidates',portrait_catalogue),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
+    actions=[('Open BIN/CUE',open_disc),('Verify built-in FileList',verify_filelist),('Open extracted directory',open_dir),('Add BIG archives',open_big),('Add exported images',add_images),('Mounted assets',root_view),('Remove mounted asset',remove_mount),('Preview image',preview_image),('Raw texture layout',raw_layout),('Texture window',window_inspector),('Inspect STP',stp_inspector),('STP blend preview',blend_inspector),('Texture layers',layer_compositor),('Native VRAM',vram_inspector),('Model inventory CSV',model_inventory),('.psh texture finder / viewer',psh_texture_finder),('Browse selected',browse_selected),('Back',back),('Inspect entry',inspect_entry),('Export stored entry',export),('Decode RefPack',decode_selected)]
     # Keep primary navigation visible; group the remaining tools in menus.
     groups=[('Open',actions[:5]),('Navigate',[actions[i] for i in (5,6,16,17)]),
             ('Preview',actions[7:16]),('Entry tools',actions[18:]+[('Search expanded Filelist',search_filelist),('Extract selected raw',raw_batch),('Extract selected recursively (raw)',lambda:raw_batch(recursive=True)),('Extract all mounted raw',lambda:raw_batch(True)),('Extract all mounted recursively (raw)',lambda:raw_batch(True,True))])]
