@@ -101,8 +101,17 @@ The pane heading shows the native dimensions and actual display magnification.
   RefPack-wrapped BIG containers. Expand filename-based categories such as
   numbered portrait candidates, numbered 3D archive textures, arena/level, logos,
   loading screens, wireframes, controller/help icons, HUD and menu textures.
-  Loading screens are split into **Won** (`w_` / `W_`), **Lost** (`l_` / `L_`)
-  and **General** (unprefixed loading screens).
+  **Arena textures → Named arenas** groups Bathroom, The Block, Loading Bay,
+  Locker Room, Broadcast Room, Parking Garage and Truck Area, each with General,
+  Won (W_) and Lost (L_) loading screens. **Level IDs (arena names unverified)**
+  groups seven base level PSHs and 36 recovered state variants by Level 1–7.
+  The bundled [arena texture map](resources/arena_texture_map.csv) records the
+  source of each association, including the recovered
+  [level-state mapping](research/recovered-text/WCW15B30_level_state_mapping.csv).
+  Named arena-to-level-ID correspondence and the 321 numbered MOD3D textures
+  remain unverified; they are not assigned to arenas by guesswork. Other loading
+  screens retain their General/Won/Lost categories. Expand/collapse all traverses
+  every level of the hierarchy.
   Entries are naturally sorted (2 before 10), duplicate names retain their source
   paths. Multi-image PSH files expand to show their internal image names in
   directory order, with an image-index selector and paged clickable thumbnails.

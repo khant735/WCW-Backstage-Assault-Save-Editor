@@ -1,0 +1,65 @@
+archive,filename,arena,level,kind,runtime_state_hex,evidence
+LOADSCRN.BIG,bath.psh,Bathroom,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_BATH.psh,Bathroom,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_BATH.psh,Bathroom,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,block.psh,The Block,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_BLOCK.psh,The Block,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_BLOCK.psh,The Block,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,load.psh,Loading Bay,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_LOAD.psh,Loading Bay,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_LOAD.psh,Loading Bay,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,locker.psh,Locker Room,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_LOCKER.psh,Locker Room,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_LOCKER.psh,Locker Room,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,media.psh,Broadcast Room,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_MEDIA.psh,Broadcast Room,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_MEDIA.psh,Broadcast Room,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,parkade.psh,Parking Garage,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_PARKAD.psh,Parking Garage,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_PARKAD.psh,Parking Garage,,Lost,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,semi.psh,Truck Area,,General,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,W_SEMI.psh,Truck Area,,Won,,User-confirmed filename mapping; Filelist.txt
+LOADSCRN.BIG,L_SEMI.psh,Truck Area,,Lost,,User-confirmed filename mapping; Filelist.txt
+MOD3D.BIG,level1.psh,,1,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level2.psh,,2,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level3.psh,,3,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level4.psh,,4,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level5.psh,,5,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level6.psh,,6,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level7.psh,,7,Base textures,,Filelist.txt; MOD3D archive audit
+MOD3D.BIG,level130.psh,,1,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level120.psh,,1,State variants,20,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level110.psh,,1,State variants,10,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level100.psh,,1,State variants,30,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level228.psh,,2,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level208.psh,,2,State variants,10,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level220.psh,,2,State variants,08,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level200.psh,,2,State variants,18,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level350.psh,,3,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level310.psh,,3,State variants,40,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level340.psh,,3,State variants,20,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level300.psh,,3,State variants,60,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level442.psh,,4,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level402.psh,,4,State variants,40,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level440.psh,,4,State variants,02,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level400.psh,,4,State variants,42,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level525.psh,,5,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level505.psh,,5,State variants,10,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level521.psh,,5,State variants,04,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level501.psh,,5,State variants,14,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level524.psh,,5,State variants,01,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level504.psh,,5,State variants,11,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level520.psh,,5,State variants,05,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level500.psh,,5,State variants,15,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level613.psh,,6,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level603.psh,,6,State variants,20,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level611.psh,,6,State variants,02,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level601.psh,,6,State variants,22,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level612.psh,,6,State variants,01,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level602.psh,,6,State variants,21,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level610.psh,,6,State variants,03,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level600.psh,,6,State variants,23,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level70c.psh,,7,State variants,00,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level704.psh,,7,State variants,08,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level708.psh,,7,State variants,04,WCW15B30_level_state_mapping.csv
+MOD3D.BIG,level700.psh,,7,State variants,0C,WCW15B30_level_state_mapping.csv

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'src'))
 import WCWSaveEditor as e
-from psh_catalogue import TextureRecord, category, find_psh, group_records, psh_image_count, psh_image_names, export_psh_pngs, unwrap_psh
+from psh_catalogue import TextureRecord, catalogue_groups, load_arena_map, arena_mapping, category, find_psh, group_records, psh_image_count, psh_image_names, export_psh_pngs, unwrap_psh
 from test_disc_index import big
 from test_psh_preview import shpp, indexed
 
@@ -59,6 +59,32 @@ class TextureCatalogueTests(unittest.TestCase):
         self.assertEqual(sum(map(len,groups.values())),637)
         self.assertEqual(len(groups['Numbered portrait candidates']),58)
         self.assertEqual(len(groups['Numbered 3D archive textures']),321)
+
+    def test_arena_reference_groups(self):
+        mapping=load_arena_map(e.RESOURCE_DIR/'arena_texture_map.csv')
+        rows=csv.reader((e.RESOURCE_DIR/'Filelist.txt').read_text(encoding='utf-8').splitlines())
+        records=[TextureRecord(r[2].split('/')[-1],r[2],b'') for r in rows
+                 if len(r)==7 and r[-1]=='member' and r[2].casefold().endswith('.psh')]
+        groups=catalogue_groups(records,mapping)
+        self.assertEqual(sum(map(len,groups.values())),637)
+        self.assertEqual(len(mapping),64)
+        for arena in ('Bathroom','The Block','Loading Bay','Locker Room','Broadcast Room','Parking Garage','Truck Area'):
+            for kind in ('General','Lost','Won'):
+                self.assertEqual(len(groups[('Arena textures','Named arenas',arena,kind)]),1)
+        for level,count in enumerate((4,4,4,4,8,8,4),1):
+            prefix=('Arena textures','Level IDs (arena names unverified)',f'Level {level}')
+            self.assertEqual(len(groups[prefix+('Base textures',)]),1)
+            self.assertEqual(len(groups[prefix+('State variants',)]),count)
+        self.assertEqual(len(groups[('Numbered 3D archive textures (arena unverified)',)]),321)
+        self.assertEqual(len(groups[('Loading screens – Won',)]),2)
+        self.assertEqual(len(groups[('Loading screens – General',)]),3)
+        for name in ('W_PARKADE.PSH','l_parkad.psh','PARKAD.psh'):
+            self.assertEqual(arena_mapping(TextureRecord(name,'LOADSCRN.BIG/'+name,b''),mapping)['arena'],'Parking Garage')
+        self.assertIsNone(arena_mapping(TextureRecord('bath.psh','FE_MAIN.BIG/bath.psh',b''),mapping))
+        self.assertIsNone(arena_mapping(TextureRecord('001.psh','MOD3D.BIG/001.psh',b''),mapping))
+        recovered=Path(__file__).resolve().parents[1]/'research/recovered-text/WCW15B30_level_state_mapping.csv'
+        for row in csv.DictReader(recovered.read_text().splitlines()[2:]):
+            self.assertEqual(mapping[('mod3d.big',row['filename'])]['runtime_state_hex'],row['runtime_state_hex'])
 
     def test_multi_image_count_and_decode(self):
         a=indexed(0x41,2,1,b'\x02\x01'+b'\0'*6)

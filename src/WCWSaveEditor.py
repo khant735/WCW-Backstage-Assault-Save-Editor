@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
-from psh_catalogue import find_psh, group_records, psh_image_names, unwrap_psh, export_psh_pngs
+from psh_catalogue import find_psh, catalogue_groups, load_arena_map, arena_description, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
 START=0x200
@@ -1440,8 +1440,9 @@ def game_assets(parent):
         records,errors=find_psh(mounted or sources,
             lambda data:big_entries(data,occurrences=True),
             lambda data:decode_refpack(data)[0],progress)
-        groups=group_records(records)
-        summary.set(f'{len(records)} .psh files in {len(groups)} categories | {len(errors)} scan errors | filename-based categories, not verified usage')
+        mapping=load_arena_map(RESOURCE_DIR/'arena_texture_map.csv')
+        groups=catalogue_groups(records,mapping)
+        summary.set(f'{len(records)} .psh files in {len(groups)} groups | {len(errors)} scan errors | arena names only where mapped')
         split=ttk.Panedwindow(win,orient='horizontal');split.pack(fill='both',expand=True)
         names=ttk.Frame(split);split.add(names,weight=1)
         actions=ttk.Frame(names);actions.pack(fill='x')
@@ -1456,8 +1457,16 @@ def game_assets(parent):
         hscroll.grid(row=1,column=0,sticky='ew')
         items={}
         from collections import Counter
+        counts=Counter()
         for group,entries in groups.items():
-            parent_id=tree.insert('','end',text=f'{group} ({len(entries)})',open=False)
+            for depth in range(1,len(group)+1):counts[group[:depth]]+=len(entries)
+        nodes={():''}
+        for group,entries in groups.items():
+            for depth in range(1,len(group)+1):
+                prefix=group[:depth]
+                if prefix not in nodes:
+                    nodes[prefix]=tree.insert(nodes[prefix[:-1]],'end',text=f'{prefix[-1]} ({counts[prefix]})',open=False)
+            parent_id=nodes[group]
             duplicates=Counter(record.filename.casefold() for record in entries)
             for record in entries:
                 label_text=record.filename
@@ -1479,9 +1488,10 @@ def game_assets(parent):
         font=tkfont.nametofont('TkDefaultFont')
         tree.column('#0',width=max(300,min(650,max((font.measure(tree.item(node,'text'))+45 for node in items),default=300))))
         def expand_all(opened):
-            for group in tree.get_children():
-                tree.item(group,open=opened)
-                for node in tree.get_children(group):tree.item(node,open=opened)
+            pending=list(tree.get_children())
+            while pending:
+                node=pending.pop();children=tree.get_children(node)
+                if children:tree.item(node,open=opened);pending.extend(children)
         ttk.Button(actions,text='Expand all',command=lambda:expand_all(True)).pack(side='left')
         ttk.Button(actions,text='Collapse all',command=lambda:expand_all(False)).pack(side='left')
         if errors:
@@ -1529,7 +1539,7 @@ def game_assets(parent):
             try:
                 image,meta=decode(idx.get())
                 pane.set_image(image)
-                info.set(f'{record.path} | {image.width} × {image.height} px | '+ ' | '.join(f'{k}: {v}' for k,v in meta.items()))
+                info.set(arena_description(record,mapping)+f'{record.path} | {image.width} × {image.height} px | '+ ' | '.join(f'{k}: {v}' for k,v in meta.items()))
             except Exception as exc:
                 pane.clear_image()
                 info.set(f'{record.path} | Preview unavailable: {exc}')

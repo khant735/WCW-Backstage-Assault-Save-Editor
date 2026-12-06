@@ -70,6 +70,59 @@ def group_records(records):
     return dict(sorted(groups.items(), key=lambda pair: natural_key(pair[0])))
 
 
+def load_arena_map(path):
+    """Read the bundled evidence map; keys are case-insensitive archive/member pairs."""
+    import csv
+    with open(path, encoding='utf-8', newline='') as source:
+        return {(row['archive'].casefold(), row['filename'].casefold()): row
+                for row in csv.DictReader(source)}
+
+
+def arena_mapping(record, mapping):
+    name = basename(record.filename).casefold()
+    # Match the innermost BIG, not an unrelated containing directory.
+    archives = [part.casefold() for part in record.path.replace(chr(92), '/').split('/')[:-1]
+                if part.casefold().endswith('.big')]
+    name = {'parkad.psh':'parkade.psh','w_parkade.psh':'w_parkad.psh',
+            'l_parkade.psh':'l_parkad.psh'}.get(name, name)
+    if archives:
+        return mapping.get((archives[-1], name))
+    # Loose files retain the exact known filename convention. PARKAD/PARKADE
+    # are alternate spellings supplied by the user.
+    candidates = [row for (_, member), row in mapping.items() if member == name]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def catalogue_groups(records, mapping):
+    """Hierarchical display groups; every PSH occurrence appears exactly once."""
+    groups = {}
+    for record in sorted(records, key=lambda r: (natural_key(r.filename), natural_key(r.path))):
+        row = arena_mapping(record, mapping)
+        if row and row['arena']:
+            path = ('Arena textures', 'Named arenas', row['arena'], row['kind'])
+        elif row and row['level']:
+            path = ('Arena textures', 'Level IDs (arena names unverified)',
+                    'Level '+row['level'], row['kind'])
+        elif record.category == 'Arena / level textures':
+            path = ('Arena textures', 'Unclassified level textures')
+        elif record.category == 'Numbered 3D archive textures':
+            path = ('Numbered 3D archive textures (arena unverified)',)
+        else:
+            path = (record.category,)
+        groups.setdefault(path, []).append(record)
+    return dict(sorted(groups.items(), key=lambda pair: tuple(map(natural_key, pair[0]))))
+
+
+def arena_description(record, mapping):
+    row = arena_mapping(record, mapping)
+    if not row:
+        return ''
+    if row['arena']:
+        return f"{row['arena']} / {row['kind']} (filename mapping) | "
+    state = f" / runtime state 0x{row['runtime_state_hex']}" if row['runtime_state_hex'] else ''
+    return f"Level {row['level']} / {row['kind']}{state} (arena name unverified) | "
+
+
 def find_psh(sources, archive_entries, decompress, progress=None):
     """Scan mounted BIG/PSH roots and nested BIG directories, including RefPack.
 
