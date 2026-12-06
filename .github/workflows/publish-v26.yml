@@ -49,9 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view v26 >/dev/null 2>&1; then
-            echo 'v26 already exists; refusing to overwrite.'
-            exit 1
-          fi
+            echo 'v26 already exists; verifying without overwriting.'
+          else
           cat > notes.md <<'EOF'
           ## Game Assets and image preview update
 
@@ -72,4 +71,10 @@ jobs:
           Verified Windows build [#418](https://github.com/khant735/WCW-Backstage-Assault-Save-Editor/actions/runs/47602590247): source tests, CPU and Vulkan renderer tests, and executable smoke tests passed. Original-disc testing requires the user's own disc image.
           EOF
           gh release create v26 packages/*.zip packages/*.exe --target 7dd61a6ae972f2e176a1008f406fb6ae4df48396 --latest --title 'v26 - Game Assets and Image Preview' --notes-file notes.md
-          gh release view v26 --json tagName,url,isDraft,isLatest,assets
+          fi
+          gh release view v26 --json tagName,url,isDraft,isPrerelease,targetCommitish,assets
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v26
+          test "$(gh release view v26 --json isDraft --jq .isDraft)" = false
+          for asset in WCW-Save-Editor-Windows-x64.zip WCWBackstageAssaultSaveEditor.exe WCW-Save-Editor-Source.zip WCW-Save-Editor-Unpacked-x64.zip WCW-Save-Editor-Sample-Assets.zip; do
+            gh release view v26 --json assets --jq '.assets[].name' | grep -Fx "$asset"
+          done
