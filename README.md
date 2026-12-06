@@ -53,7 +53,13 @@ repeating UVs outside the unit range on multi-material models are reported
 rather than silently altered. This exports the loaded original mesh and diffuse
 textures, not interactive lighting, camera changes, VRAM overrides, recolours,
 normals, rigging or animation. Native assembly of all stock game wrestlers
-from game archives is not implemented.
+from game archives is not implemented. **Mount original BIN / CUE / ISO** in
+the roster window and **Inspect selected costume native resources** to resolve
+the selected costume's nested BIG archive and 246-byte preset directly from
+the disc. The inspection window lists original PUP textures (including
+duplicate occurrences), raw selectors, and the shared V3O geometry library.
+Individual PUP images and supported V3O local-space candidates can be previewed;
+the geometry list is not a verified automatic body/hair association.
 
 ### Mouse and keyboard controls
 

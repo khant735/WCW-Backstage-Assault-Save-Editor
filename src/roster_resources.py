@@ -1,0 +1,65 @@
+"""Read-only costume resource lookup against locally supplied disc archives."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Resource:
+    path: str
+    data: bytes
+
+
+class RosterResources:
+    def __init__(self, disc, entries, decompress):
+        self.disc = disc
+        self.entries = entries
+        self.decompress = decompress
+        self.cache = {}
+
+    def decoded(self, data):
+        for _ in range(32):
+            if data[:2] not in (b'\x10\xfb', b'\x11\xfb'):
+                return data
+            data = self.decompress(data)
+        raise ValueError('RefPack nesting limit')
+
+    def archive(self, name):
+        if name not in self.cache:
+            matches = [n for n in self.disc.entries if n.rsplit('/', 1)[-1].casefold() == name.casefold()]
+            if len(matches) != 1:
+                raise ValueError(f'Missing or ambiguous archive: {name}')
+            self.cache[name] = self.decoded(self.disc.read(matches[0]))
+        return self.cache[name]
+
+    def members(self, data, path):
+        data = self.decoded(data)
+        for ordinal, (name, offset, size) in enumerate(self.entries(data)):
+            if offset < 0 or size < 0 or offset+size > len(data):
+                raise ValueError('Archive member bounds')
+            yield Resource(f'{path}/[{ordinal}] {name}', data[offset:offset+size]), name
+
+    def member(self, data, path, name):
+        matches = [r for r, n in self.members(data, path) if n.casefold() == name.casefold()]
+        if len(matches) != 1:
+            raise ValueError(f'Missing or ambiguous member: {name}')
+        return matches[0]
+
+    def costume(self, wrestler, slot):
+        if not 0 <= wrestler < 64 or not 0 <= slot < 4:
+            raise ValueError('Invalid roster or costume index')
+        name = f'costu{wrestler*10+slot:03d}.big'
+        root = self.member(self.archive('COSTUMES.BIG'), 'COSTUMES.BIG', name)
+        textures = [r for r, n in self.members(root.data, root.path) if n.casefold().endswith('.pup')]
+        if not textures:
+            raise ValueError(f'No PUP entries in {name}')
+        p = 'CAW_DATA.BIG'
+        resource = Resource(p, self.archive(p))
+        for member in ('cawbin.big', 'cawcobin.big', f'cawco{wrestler:03d}.bin'):
+            resource = self.member(resource.data, resource.path, member)
+        preset = self.decoded(resource.data)
+        if len(preset) != 984:
+            raise ValueError('Invalid costume preset size')
+        return textures, preset[slot*246:(slot+1)*246]
+
+    def geometry(self):
+        return [r for r,n in self.members(self.archive('MOD3D.BIG'), 'MOD3D.BIG')
+                if n.casefold().endswith('.v3o')]

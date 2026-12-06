@@ -5,6 +5,7 @@ from pathlib import Path
 from disc_index import DiscIndex, export_raw, safe_component, export_game_structure
 from image_preview import ImagePreview, configure_preview_window
 from model_export import roster_model_path, export_preview_package
+from roster_resources import RosterResources
 from psh_catalogue import find_psh, catalogue_groups, load_arena_map, arena_description, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
@@ -3608,6 +3609,61 @@ def roster_preview(parent):
         if not available(p):
             messagebox.showinfo("Roster preview","Choose a local model for this slot, or select a folder containing the costume packages.",parent=win);return
         model_preview(win,str(p))
+    disc_resources=[None]
+    disc_label=tk.StringVar(value='No game disc mounted')
+    def mount_native_disc():
+        p=filedialog.askopenfilename(parent=win,title='Mount local game disc',filetypes=[('BIN/CUE/ISO','*.bin *.cue *.iso')])
+        if not p:return
+        try:
+            disc=PSXDisc(p)
+            disc_resources[0]=RosterResources(disc,lambda d:big_entries(d,occurrences=True),lambda d:decode_refpack(d)[0])
+            disc_label.set('Mounted: '+Path(p).name)
+        except (ValueError,OSError) as exc:messagebox.showerror('Disc mount',str(exc),parent=win)
+    def inspect_native():
+        assets=disc_resources[0]
+        if assets is None:
+            messagebox.showinfo('Native resources','Mount a local BIN/CUE/ISO first.',parent=win);return
+        try:
+            i,j=slot_key()
+            textures,preset=assets.costume(i,j)
+            geometry=assets.geometry()
+        except (ValueError,OSError) as exc:
+            messagebox.showerror('Native resources',str(exc),parent=win);return
+        dlg=managed_window(win);dlg.title(f'Native resource inspection — {entries[names.current()][1]} / Costume {j+1}')
+        configure_preview_window(dlg)
+        tk.Label(dlg,text='Selected costume textures; shared geometry library (model association unverified).').pack(fill='x')
+        tk.Label(dlg,text=f'40 raw selectors: {preset[:40].hex(" ")}',wraplength=700).pack(fill='x')
+        tabs=ttk.Notebook(dlg);tabs.pack(fill='both',expand=True)
+        for title,records,kind in [('Costume PUP textures',textures,'pup'),('Shared V3O geometry',geometry,'v3o')]:
+            page=ttk.Frame(tabs);tabs.add(page,text=title)
+            listbox=tk.Listbox(page,exportselection=False);listbox.pack(side='left',fill='both',expand=True)
+            scroll=ttk.Scrollbar(page,orient='vertical',command=listbox.yview);scroll.pack(side='left',fill='y')
+            listbox.configure(yscrollcommand=scroll.set)
+            for record in records:listbox.insert('end',record.path)
+            def preview(lb=listbox,rs=records,k=kind):
+                selection=lb.curselection()
+                if not selection:return
+                record=rs[selection[0]]
+                try:
+                    raw=assets.decoded(record.data)
+                    if k=='v3o':
+                        import tempfile
+                        with tempfile.TemporaryDirectory() as directory:
+                            target=Path(directory)/'body.obj'
+                            export_native_v3o_candidate(raw,target)
+                            model_preview(dlg,str(target))
+                    else:
+                        image,meta=decode_asset_image(raw)
+                        child=managed_window(dlg);child.title(record.path);configure_preview_window(child)
+                        tk.Label(child,text=f'{image.width} × {image.height} | Original PUP palette').pack()
+                        viewer=ImagePreview(child);viewer.pack(fill='both',expand=True);viewer.panes[0].set_image(image)
+                except (ValueError,OSError,IndexError) as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
+                except Exception as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
+            ttk.Button(page,text='Preview selected resource',command=preview).pack(side='right',anchor='n')
+            listbox.bind('<Double-Button-1>',lambda event,fn=preview:fn())
+    tk.Button(win,text='Mount original BIN / CUE / ISO',command=mount_native_disc).pack(pady=4)
+    tk.Label(win,textvariable=disc_label,wraplength=550).pack()
+    tk.Button(win,text='Inspect selected costume native resources',command=inspect_native).pack(pady=4)
     names.bind("<<ComboboxSelected>>",refresh);costume.bind("<<ComboboxSelected>>",refresh)
     directory.trace_add("write",refresh)
     tk.Label(win,textvariable=status,wraplength=550).pack(pady=8)
