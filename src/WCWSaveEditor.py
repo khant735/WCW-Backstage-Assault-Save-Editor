@@ -6,6 +6,7 @@ from disc_index import DiscIndex, export_raw, safe_component, export_game_struct
 from image_preview import ImagePreview, configure_preview_window
 from model_export import roster_model_path, export_preview_package
 from roster_resources import RosterResources
+from material_binding import MaterialAtlas
 from psh_catalogue import find_psh, catalogue_groups, load_arena_map, arena_description, psh_image_names, unwrap_psh, export_psh_pngs
 import csv, functools, operator, zlib, base64, sys, os, json
 RESOURCE_DIR = (Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent.parent) / 'resources'
@@ -3633,6 +3634,51 @@ def roster_preview(parent):
         configure_preview_window(dlg)
         tk.Label(dlg,text='Selected costume textures; shared geometry library (model association unverified).').pack(fill='x')
         tk.Label(dlg,text=f'40 raw selectors: {preset[:40].hex(" ")}',wraplength=700).pack(fill='x')
+        def bind_materials():
+            binding=managed_window(dlg);binding.title('Manual V3O / PUP atlas binding')
+            configure_preview_window(binding)
+            atlas=MaterialAtlas()
+            tk.Label(binding,text='Diagnostic only: choose geometry, then place texture images at explicit UV atlas coordinates.').pack(fill='x')
+            controls=ttk.Frame(binding);controls.pack(fill='x')
+            geo=ttk.Combobox(controls,state='readonly',values=[r.path for r in geometry],width=55)
+            geo.pack(fill='x');geo.current(0) if geometry else None
+            tex=ttk.Combobox(controls,state='readonly',values=[r.path for r in textures],width=55)
+            tex.pack(fill='x');tex.current(0)
+            position=ttk.Frame(controls);position.pack(fill='x')
+            x=tk.IntVar(value=0);y=tk.IntVar(value=0)
+            for label,var in [('Atlas X',x),('Atlas Y',y)]:
+                ttk.Label(position,text=label).pack(side='left')
+                ttk.Spinbox(position,from_=0,to=255,textvariable=var,width=5).pack(side='left')
+            info=tk.StringVar(value='256 × 256 atlas; no textures placed')
+            ttk.Label(binding,textvariable=info).pack(fill='x')
+            viewer=ImagePreview(binding);viewer.pack(fill='both',expand=True)
+            viewer.panes[0].set_image(atlas.image)
+            def add():
+                try:
+                    record=textures[tex.current()]
+                    image,_=decode_asset_image(assets.decoded(record.data))
+                    atlas.place(image,x.get(),y.get(),record.path)
+                    viewer.panes[0].set_image(atlas.image)
+                    info.set(f'{len(atlas.regions)} texture regions | last: {image.width} × {image.height} at {x.get()}, {y.get()}')
+                except Exception as exc:messagebox.showerror('Atlas placement',str(exc),parent=binding)
+            def clear():
+                atlas.clear();viewer.panes[0].set_image(atlas.image);info.set('Atlas cleared')
+            def preview_bound():
+                if geo.current()<0 or not atlas.regions:
+                    messagebox.showinfo('Material binding','Choose geometry and place at least one texture.',parent=binding);return
+                try:
+                    import tempfile
+                    with tempfile.TemporaryDirectory() as folder:
+                        target=Path(folder)/'body.obj'
+                        atlas.image.save(Path(folder)/'atlas.png')
+                        (Path(folder)/'body.mtl').write_text('newmtl reference_atlas\nmap_Kd atlas.png\n',encoding='ascii')
+                        export_native_v3o_candidate(assets.decoded(geometry[geo.current()].data),target,atlas=True)
+                        model_preview(binding,str(target))
+                except Exception as exc:messagebox.showerror('Bound preview',str(exc),parent=binding)
+            ttk.Button(position,text='Place texture',command=add).pack(side='left')
+            ttk.Button(position,text='Clear atlas',command=clear).pack(side='left')
+            ttk.Button(position,text='Preview bound geometry',command=preview_bound).pack(side='left')
+        ttk.Button(dlg,text='Bind textures to V3O (manual atlas)',command=bind_materials).pack(fill='x')
         tabs=ttk.Notebook(dlg);tabs.pack(fill='both',expand=True)
         for title,records,kind in [('Costume PUP textures',textures,'pup'),('Shared V3O geometry',geometry,'v3o')]:
             page=ttk.Frame(tabs);tabs.add(page,text=title)

@@ -60,6 +60,12 @@ the disc. The inspection window lists original PUP textures (including
 duplicate occurrences), raw selectors, and the shared V3O geometry library.
 Individual PUP images and supported V3O local-space candidates can be previewed;
 the geometry list is not a verified automatic body/hair association.
+**Bind textures to V3O (manual atlas)** lets you select one geometry resource
+and place local costume texture images at explicit X/Y coordinates on the
+256 × 256 diagnostic atlas, then open the textured geometry in the existing
+3D viewer. Placement is checked for overlap and bounds. This uses the
+existing candidate UV decoder; it does not infer the original placement,
+skin recolour parameters or skeletal pose.
 
 ### Mouse and keyboard controls
 
