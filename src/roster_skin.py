@@ -214,6 +214,7 @@ class RosterSkin:
         self.base_by_path = {r.path: im for r, im in zip(layers, self.base_images)}
         self.region_images = {}
         self.layer_regions = {}
+        self.preview_regions = {}
         self.layer_colour_specs = {}
         self.recoloured_layers = set()
 
@@ -223,6 +224,28 @@ class RosterSkin:
         if record.path in self.layer_regions:
             return self.layer_regions[record.path].copy()
         return self.layer_image(record)
+
+    def preview_mirrored(self, record):
+        """Use reading orientation for the reported mirrored rear-leg lettering.
+
+        Only the standalone human-facing preview is reoriented. Keep native
+        pixels for the manual atlas and its UVs, and allow a raw view in the UI.
+        """
+        region = self.preview_regions.get(record.path)
+        if region is not None:
+            return region == 'Legs back'
+        if record.path == self.layers[6].path:
+            return True
+        # Fallback for a failed region partition: these families belong only
+        # to the rear-leg region, even without the occurrence association.
+        family = member_name(record.path)[:6]
+        return family in SKIN_PARTS[6].split()
+
+    def preview_image(self, record, individual=False, mirrored=None):
+        image = self.layer_image(record) if individual else self.image(record)
+        if mirrored is None:
+            mirrored = self.preview_mirrored(record)
+        return image.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if mirrored else image
 
     def overlay_image(self, record, preset=None):
         raw = self.decoded(record.data)

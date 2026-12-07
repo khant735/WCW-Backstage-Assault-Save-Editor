@@ -199,3 +199,40 @@ The original COSTUMES.BIG and CAW_PSX.BIG texture payloads are unavailable
 in the current test workspace, so final rendered colours have not been
 compared pixel-for-pixel against gameplay. Newly recoloured region bindings
 include a new version marker and must be re-saved if previously stored.
+
+## Rear-leg lettering orientation (standalone preview)
+
+Reported examples in the original disc index:
+
+| Wrestler | Slots (1-based) | PUP | Ordered region |
+| --- | --- | --- | --- |
+| Scott Hall (51) | 1, 2 | pants107.pup | Legs back |
+| The Franchise (53) | 1, 2 | pants144.pup | Legs back |
+| Hulk Hogan (29) | 2 (Hollywood) | belts102.pup | Legs back |
+
+All five indexed occurrences match the selected pants/belt selectors and
+belong to native descriptor region 10. The source descriptor records for
+pants1 (0x8010F727) and belts1 (0x8010F808) have operation byte 3 equal to
+zero: they do not request native per-layer horizontal mirroring. The native
+0x80 operation bit is interpreted at 0x800EBC44 and 0x800EBDBC; the functions
+0x800E9A78 and 0x800EB1F4 reverse rows for the respective mirror operations.
+That operation is distinct from presenting a finished rear-facing texture
+as a readable 2D image. In the supplied Jarrett nWo VRAM capture, the front
+torso logo reads normally; there is no evidence for a global texture flip.
+
+The reported backwards lettering motivates horizontally mirroring the entire
+rear-leg region for standalone viewing, after composition, rather than
+flipping individual layers before their compositing. Individual rear-leg
+PUPs and the corresponding skin base receive the same view transform.
+There is a user-controlled Mirror horizontal checkbox on every roster
+texture preview; disabling it reveals the native atlas orientation.
+The native atlas compositor, saved binding hashes, exported assets and UV
+coordinates remain unmodified. This does not implement the separate native
+0x80 layer operations, change the 3D mesh, or claim an exact GPU reconstruction.
+
+Regression coverage checks the original inventory for the five reported
+occurrences, asymmetric synthetic PUP rows, front versus rear, reversible
+view transform, and unchanged atlas pixels. The reported costumes' actual
+PUP pixel payloads are not present in the current test workspace. The
+rear-leg reading orientation is based on the user's reported visual evidence
+and should be confirmed on the mounted original disc.

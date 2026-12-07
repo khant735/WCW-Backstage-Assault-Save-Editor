@@ -72,7 +72,9 @@ the costume-specific colour tuples and source palette limits for clothing and
 accessory layers, including Hogan's fourth shirt and pants and Sting's fourth
 pants.
 The separate **Individual costume and skin PUPs** tab retains the previous
-layer-by-layer diagnostic. All 256 stock costume archive orders were matched
+layer-by-layer diagnostic. Both standalone previews default to reading orientation
+for rear-leg textures and offer a **Mirror horizontal** checkbox to compare
+against native atlas orientation. Atlas bindings and extracted bytes are unchanged. All 256 stock costume archive orders were matched
 to the native region descriptors. This is still a preview, not an exact final
 GPU CLUT reconstruction; shared palette interactions and special cutout
 operations remain incomplete.

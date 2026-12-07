@@ -101,6 +101,7 @@ class RosterResources:
         regions = []
         images = {}
         associations = {}
+        preview_regions = {}
         original = next((r for r in textures if not r.path.startswith('CAW_PSX.BIG/')), textures[0])
         root = original.path.rsplit('/', 1)[0]
         for name, base, members, image in composite_regions(skin, textures, preset):
@@ -118,10 +119,13 @@ class RosterResources:
             path = f'{root}/Composited region - {name}'
             regions.append(Resource(path, digest.digest()))
             images[path] = image
+            preview_regions[path] = name
             for source in members:
                 associations[source.path] = image
+                preview_regions[source.path] = name
         skin.region_images = images
         skin.layer_regions = associations
+        skin.preview_regions = preview_regions
         return regions
 
     def geometry(self):

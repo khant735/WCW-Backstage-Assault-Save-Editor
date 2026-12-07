@@ -3752,10 +3752,15 @@ def roster_preview(parent):
                             export_native_v3o_candidate(raw,target)
                             model_preview(dlg,str(target))
                     else:
-                        image=skin.image(record) if k=='region' else skin.layer_image(record)
+                        image=skin.preview_image(record,individual=k!='region')
                         child=managed_window(dlg);child.title(record.path);configure_preview_window(child)
                         tk.Label(child,text=f'{image.width} × {image.height} | {palette_name} | '+('Ordered layer composite' if k=='region' else 'Individual layer diagnostic')).pack()
-                        viewer=ImagePreview(child);viewer.pack(fill='both',expand=True);viewer.panes[0].set_image(image)
+                        mirrored=tk.BooleanVar(master=child,value=skin.preview_mirrored(record))
+                        viewer=ImagePreview(child)
+                        def refresh_orientation():
+                            viewer.panes[0].set_image(skin.preview_image(record,individual=k!='region',mirrored=mirrored.get()))
+                        scaled_checkbox(child,text='Mirror horizontal (preview only; off = native atlas orientation)',variable=mirrored,command=refresh_orientation).pack(anchor='w')
+                        viewer.pack(fill='both',expand=True);viewer.panes[0].set_image(image)
                 except (ValueError,OSError,IndexError) as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
                 except Exception as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
             ttk.Button(page,text='Preview selected resource',command=preview).pack(side='right',anchor='n')

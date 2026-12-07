@@ -300,6 +300,45 @@ class RosterSkinTests(unittest.TestCase):
         self.assertEqual(region_colour_specs('Torso back',['lgoch001.pup'],p),[None])
         self.assertEqual(region_colour_specs('Arm 2',['tatar001.pup'],p),[(27,5)])
 
+    def test_rear_leg_preview_orientation_separate_from_atlas(self):
+        from PIL import Image
+        dark=palette(0x0842)
+        # Asymmetric source colour and skin pixels expose horizontal mirroring
+        # and verify that whole composed rows (not only lettering) are flipped.
+        base=pup(3,2,bytes(6),dark)
+        layers=[Resource(f'base/{i}',base) for i in range(8)]
+        raw=pup(3,2,bytes([0,1,2,2,0,1]),palette(0x03e0,0x001f,0x7c00))
+        presets=(Path(__file__).resolve().parents[1]/'resources/costume_presets.bin').read_bytes()
+        assets=RosterResources(None,None,None)
+        for wrestler,slot,front,back in ((51,0,'pants007.pup','pants107.pup'),
+                                          (53,0,'pants044.pup','pants144.pup'),
+                                          (29,1,'belts002.pup','belts102.pup')):
+            start=wrestler*984+slot*246
+            preset=presets[start:start+246]
+            records=[Resource('costume/[0] abs__0ff.pup',base),
+                     Resource('costume/[1] '+front,raw),
+                     Resource('costume/[2] '+back,raw)]
+            skin=RosterSkin(dark,layers,lambda x:x,preset)
+            regions=assets.costume_regions(records,preset,skin)
+            by_name={r.path.rsplit(' - ',1)[1]:r for r in regions}
+            rear=by_name['Legs back']
+            for record in (rear,records[2],layers[6]):
+                self.assertTrue(skin.preview_mirrored(record))
+                for individual in (False,True) if record!=rear else (False,):
+                    native=skin.layer_image(record) if individual else skin.image(record)
+                    expected=native.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                    self.assertEqual(skin.preview_image(record,individual).tobytes(),expected.tobytes())
+                    self.assertEqual(skin.preview_image(record,individual,False).tobytes(),native.tobytes())
+            self.assertFalse(skin.preview_mirrored(records[1]))
+            self.assertFalse(skin.preview_mirrored(by_name['Torso back']))
+            self.assertEqual(skin.preview_image(records[1]).tobytes(),skin.image(records[1]).tobytes())
+            self.assertNotEqual(skin.preview_image(rear).tobytes(),skin.image(rear).tobytes())
+            self.assertEqual(records[2].data,raw)
+            # Atlas bindings continue to use the native, unmirrored pixels.
+            atlas=MaterialAtlas()
+            atlas.place(skin.image(rear),0,0,rear.path)
+            self.assertEqual(atlas.image.crop((0,0,3,2)).tobytes(),skin.image(rear).tobytes())
+
     def test_actual_archive_inventory_order(self):
         import csv
         from collections import defaultdict
@@ -330,6 +369,7 @@ class RosterSkinTests(unittest.TestCase):
         assets=IndexedResources(None,None,None)
         from roster_skin import member_name
         count=painted=coloured=0
+        reported_rear=set()
         for name,rows in inventory.items():
             index=int(name[5:8]); wrestler,slot=divmod(index,10)
             preset=presets[wrestler*984+slot*246:wrestler*984+(slot+1)*246]
@@ -337,6 +377,11 @@ class RosterSkinTests(unittest.TestCase):
             spans=partition_costume_layers(paths,preset)
             self.assertEqual([i for start,end in spans for i in range(start,end)],list(range(len(paths))),name)
             count+=len(paths)
+            for (region,_,_), (first,end) in zip(REGION_LAYOUT,spans):
+                for path in paths[first:end]:
+                    if path.lower() in ('pants107.pup','pants144.pup','belts102.pup'):
+                        self.assertEqual(region,'Legs back')
+                        reported_rear.add((name,path.lower()))
             for (region,_,_), (first,end) in zip(REGION_LAYOUT,spans):
                 for path,spec in zip(paths[first:end],region_colour_specs(region,paths[first:end],preset)):
                     if spec is None:
@@ -362,6 +407,9 @@ class RosterSkinTests(unittest.TestCase):
                 self.assertEqual(updated,records)
         self.assertEqual(painted,24)
         self.assertEqual(count,4241)
+        self.assertEqual(reported_rear,{('costu510.big','pants107.pup'),('costu511.big','pants107.pup'),
+                                        ('costu530.big','pants144.pup'),('costu531.big','pants144.pup'),
+                                        ('costu291.big','belts102.pup')})
         self.assertGreater(coloured,0)
         with self.assertRaisesRegex(ValueError,'ambiguous'):
             partition_costume_layers(['other000.pup'],bytes(246))
