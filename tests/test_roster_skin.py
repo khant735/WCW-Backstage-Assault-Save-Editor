@@ -120,6 +120,45 @@ class RosterSkinTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'changed resource'):
             restore_profile(profile,[model],new_regions,lambda _:None,decode_resource=skin.image)
 
+    def test_shared_face_paint_lookup_and_head_order(self):
+        base = pup(2,2,b'\x00'*4,palette(0x0842))
+        face = pup(2,2,b'\x01\x00\x00\x00',palette(0x03e0,0x001f))
+        paint = pup(2,2,b'\x01\x01\x00\x01',palette(0x03e0,0x7fff))
+        red = pup(2,2,b'\x01\x01\x00\x01',palette(0x03e0,0x001f))
+        hair = pup(2,2,b'\x00\x00\x00\x01',palette(0x83e0,0x0421))
+        def preset(mask):
+            return bytes([4,6,0,0,0,mask])+bytes(240)
+        costume = big([(b'heads002.pup',face),(b'hair_101.pup',hair),
+                       (b'abs__001.pup',face)])
+        original = {
+            'COSTUMES.BIG':big([(f'costu58{i}.big'.encode(),costume) for i in range(4)]),
+            'CAW_DATA.BIG':big([(b'cawbin.big',big([(b'cawcobin.big',
+                            big([(b'cawco058.bin',b''.join(preset(i) for i in (1,2,0,3)))]))]))]),
+            'CAW_PSX.BIG':big([(b'masks002.pup',red),(b'masks001.pup',paint)]),
+        }
+        class Disc:
+            entries=original
+            def read(self, name):return original[name]
+        assets = RosterResources(Disc(),lambda d:e.big_entries(d,occurrences=True),lambda d:e.decode_refpack(d)[0])
+        from roster_skin import member_name
+        records, selected = assets.costume(58,0)
+        self.assertEqual([member_name(r.path) for r in records],
+                         ['heads002.pup','masks001.pup','hair_101.pup','abs__001.pup'])
+        self.assertTrue(records[1].path.startswith('CAW_PSX.BIG/'))
+        self.assertEqual(records[1].data,paint)
+        self.assertEqual(assets.face_paint(records,selected),records)
+        ctx = RosterSkin(palette(0x0842),[Resource(f'base/{i}',base) for i in range(8)],lambda d:d)
+        regions = assets.costume_regions(records, selected, ctx)
+        self.assertEqual(list(ctx.image(regions[0]).getdata()),
+                         [(255,255,255,255),(255,255,255,255),(16,16,16,255),(8,8,8,255)])
+        self.assertEqual(ctx.image(records[1]).tobytes(),ctx.image(regions[0]).tobytes())
+        second,_=assets.costume(58,1)
+        self.assertEqual(second[1].data,red)
+        unpainted,_=assets.costume(58,2)
+        self.assertEqual(len(unpainted),3)
+        with self.assertRaisesRegex(ValueError,'Missing or ambiguous member: masks003.pup'):
+            assets.costume(58,3)
+
     def test_actual_archive_inventory_order(self):
         import csv
         from collections import defaultdict
@@ -134,7 +173,22 @@ class RosterSkinTests(unittest.TestCase):
                     if len(parts)==3:
                         inventory[parts[1]].append((int(row['ordinal_path'].split('/')[1]),parts[2]))
         self.assertEqual(len(inventory),256)
-        count=0
+        shared=set()
+        for path in sorted((root/'docs/research/disc-index').glob('CAW_PSX.BIG.part*.csv')):
+            with path.open(newline='',encoding='utf-8') as f:
+                for row in csv.DictReader(f):
+                    shared.add(row['path'].rsplit('/',1)[-1].lower())
+        class IndexedResources(RosterResources):
+            def archive(self,name):
+                self.assert_name = name
+                return b''
+            def member(self,data,path,name):
+                if name.lower() not in shared:
+                    raise ValueError(name)
+                return Resource(f'{path}/[0] {name}',b'')
+        assets=IndexedResources(None,None,None)
+        from roster_skin import member_name
+        count=painted=0
         for name,rows in inventory.items():
             index=int(name[5:8]); wrestler,slot=divmod(index,10)
             preset=presets[wrestler*984+slot*246:wrestler*984+(slot+1)*246]
@@ -142,6 +196,20 @@ class RosterSkinTests(unittest.TestCase):
             spans=partition_costume_layers(paths,preset)
             self.assertEqual([i for start,end in spans for i in range(start,end)],list(range(len(paths))),name)
             count+=len(paths)
+            records=[Resource(f'{name}/[{i}] {path}',b'') for i,path in enumerate(paths)]
+            updated=assets.face_paint(records,preset)
+            if preset[5]:
+                painted+=1
+                mask_name=f'masks{preset[5]:03x}.pup'
+                self.assertNotIn(mask_name,[member_name(r.path) for r in records])
+                self.assertEqual(len(updated),len(records)+1)
+                resulting_spans=partition_costume_layers([r.path for r in updated],preset)
+                first,end=resulting_spans[0]
+                self.assertIn(mask_name,[member_name(r.path) for r in updated[first:end]],name)
+                self.assertEqual([r for r in updated if not r.path.startswith('CAW_PSX.BIG/')],records)
+            else:
+                self.assertEqual(updated,records)
+        self.assertEqual(painted,24)
         self.assertEqual(count,4241)
         with self.assertRaisesRegex(ValueError,'ambiguous'):
             partition_costume_layers(['other000.pup'],bytes(246))

@@ -1,6 +1,7 @@
 """Read-only costume resource lookup against locally supplied disc archives."""
 from dataclasses import dataclass
-from roster_skin import RosterSkin, skin_selection, composite_regions
+from roster_skin import (RosterSkin, skin_selection, composite_regions,
+                         partition_costume_layers, REGION_LAYOUT, member_name)
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,29 @@ class RosterResources:
         preset = self.decoded(resource.data)
         if len(preset) != 984:
             raise ValueError('Invalid costume preset size')
-        return textures, preset[slot*246:(slot+1)*246]
+        preset = preset[slot*246:(slot+1)*246]
+        return self.face_paint(textures, preset), preset
+
+    def face_paint(self, textures, preset):
+        """Resolve the shared group-5 mask omitted from stock costume BIGs."""
+        selector = preset[5]
+        if selector in (0, 0xff):
+            return textures
+        if selector > 38:
+            raise ValueError(f'Invalid face paint selector {selector:02X}')
+        name = f'masks{selector:03X}.pup'
+        first, end = partition_costume_layers([r.path for r in textures], preset)[0]
+        order = REGION_LAYOUT[0][2].split()
+        rank = order.index('masks0')
+        existing = [r for r in textures[first:end] if member_name(r.path).startswith('masks0')]
+        if existing:
+            if len(existing) != 1 or member_name(existing[0].path) != name.lower():
+                raise ValueError('Costume face paint does not match preset')
+            return textures
+        at = next((i for i in range(first, end)
+                   if order.index(member_name(textures[i].path)[:6]) > rank), end)
+        mask = self.member(self.archive('CAW_PSX.BIG'), 'CAW_PSX.BIG', name)
+        return textures[:at] + [mask] + textures[at:]
 
     def skin(self, preset):
         bank, palette_name = skin_selection(preset)
@@ -78,7 +101,8 @@ class RosterResources:
         regions = []
         images = {}
         associations = {}
-        root = textures[0].path.rsplit('/', 1)[0]
+        original = next((r for r in textures if not r.path.startswith('CAW_PSX.BIG/')), textures[0])
+        root = original.path.rsplit('/', 1)[0]
         for name, base, members, image in composite_regions(skin, textures, preset):
             digest = sha256(b'roster-region-v1' + preset + skin.palette)
             dependencies = ([] if base is None else [skin.layers[base]]) + list(members)

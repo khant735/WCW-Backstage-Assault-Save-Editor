@@ -79,3 +79,32 @@ not yet apply those recolours. The native mask code at 800EC58C and
 800ECC5C and brightness helpers 800EC658–800EC820 must be verified against
 actual original costume PUPs plus matching runtime CLUTs. No visual
 pixel-for-pixel result for either wrestler is claimed.
+
+## Shared face paint and masks
+
+Preset byte 5 (group 5, MASKS / PAINT) selects `masks0%02X.pup`.
+The 24 painted/masked stock costume slots all omit the selected PUP from
+their COSTUMES.BIG member lists. Every selected file exists in the shared
+CAW_PSX.BIG index. The lookup inserts the original shared member after
+the preceding head layers and before any subsequent pants, hair, blood,
+headband, glasses or bangs layers, following the masks0 native descriptor.
+Selector zero leaves the costume inventory unchanged.
+
+Examples (costumes numbered from 1):
+
+| Wrestler | Costume | Shared PUP |
+| --- | --- | --- |
+| Sting | 1 / 2 / 3–4 | masks001 / masks002 / masks003 |
+| Vampiro | 1–4 | masks004 |
+| La Parka | 1, 3 / 2, 4 | masks006 / masks023 |
+| Rey Mysterio | 3–4 | masks005 |
+| Booker T | 1–2 | masks022 |
+
+The indexed test exercises every stock preset, checks each shared name,
+and confirms a unique native head partition after insertion. A synthetic
+PUP test checks selector switching, transparent paint pixels, layering
+before hair, missing-member reporting, and unaffected unpainted costumes.
+The shared archive's actual pixels are not available in the current test
+environment; special mask recolour/cutout operations remain unverified.
+Pre-fix saved composite head bindings for affected costumes need to be
+re-saved because their dependency hash now includes an additional source.
