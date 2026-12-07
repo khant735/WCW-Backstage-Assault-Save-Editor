@@ -133,8 +133,9 @@ adjusted source luminance divided by 255; 800EC748 / 800EC6C8 / 800EC6F0
 apply the fourth tuple byte's non-linear brightness function. Output is
 quantised to BGR555. Zero tuples restore the original source colours
 under their masks (800EAFD0). Unmasked colours and transparency are
-preserved; later masks override earlier ones. This is restricted to
-face paint and masks, not the generic PUP decoder or clothing.
+preserved; later masks override earlier ones. This was initially restricted to
+face paint; the roster-only clothing extension is described below. The generic
+PUP decoder remains unchanged.
 
 Verification: the reconstructed forward and inverse 256-byte brightness
 tables exactly match the Big Sexy RAM capture (80113658 and *8010FE44).
@@ -148,3 +149,53 @@ current workspace, so Booker T's final rendered pixel colours are not
 independently verified against gameplay. The derived binding hash for
 heads using non-default face paint now includes a recolour version;
 such previously saved bindings must be re-saved once.
+
+## Native costume clothing colour parameters
+
+The stock preset table stores independent colour tuples for clothing and
+accessory groups. The native group-to-descriptor table at 8010FAF0 contains
+42 entries; the descriptor pointer table is at 8010FAC0. The serialized
+group mapping in resources/group_mapping.csv supplies the colour tuple
+offsets and counts. The source palette count is descriptor byte 2, not
+the full 256-entry PUP palette.
+
+| Layer family | Preset group | Tuple offset | Tuple count | Source count |
+| --- | --- | --- | --- | --- |
+| Shirt front/back/sleeves | 13 | 0x74 | 2 | 32 |
+| Shirt leg sections | 13 | 0x74 | 2 | 25 |
+| Pants | 28 | 0xC0 | 3 | 25 |
+| Jacket front/back/sleeves | 14 | 0x7C | 3 | 32 |
+| Jacket leg sections | 14 | 0x7C | 3 | 25 |
+| Boots | 38 | 0xEC | 2 | 25 |
+
+The same mapping covers the other recolourable native families, including
+hair, head accessories, tattoos, gloves, armbands, belts and kneepads.
+Shared left/right tattoo and kneepad occurrences are resolved using native
+region order and preset selectors; a single ambiguous occurrence is not
+assigned conflicting colour tuples. Only the front chest logo has a
+corresponding colour tuple.
+
+Original preset examples (costumes numbered from 1):
+
+| Wrestler / slot | Texture members | Non-default tuples (hex RGB + brightness) |
+| --- | --- | --- |
+| Hulk Hogan 4 | tshir009 / tshir109 | FF E7 00 99 |
+| Hulk Hogan 4 | pants022 / pants122 | FF E7 00 99 |
+| Sting 4 | pants038 / pants138 | 00 E7 39 80; CE 00 00 2F; 00 EF 29 6A |
+| Sting 3 | pants038 / pants138 | FF C6 00 B1 (mask 2); 21 63 DE 95 (mask 3) |
+
+The per-layer roster preview now uses these tuples in the native mask
+arithmetic, preserving green transparency, default masks and original
+source bytes. The included inventory tests check selected group/family
+mappings across all 256 stock presets and all 4241 indexed costume members.
+Synthetic indexed-PUP tests use the actual Hogan and Sting preset tuples,
+check the 32 versus 25 source-entry bounds, front/back region composition,
+individual layer diagnostic colours, and isolation between costume slots.
+
+This is a per-layer reconstruction, not an exact shared GPU CLUT
+simulation. The original game can share palette ranges between layers;
+special cutouts and cross-layer CLUT interactions are not yet reproduced.
+The original COSTUMES.BIG and CAW_PSX.BIG texture payloads are unavailable
+in the current test workspace, so final rendered colours have not been
+compared pixel-for-pixel against gameplay. Newly recoloured region bindings
+include a new version marker and must be re-saved if previously stored.

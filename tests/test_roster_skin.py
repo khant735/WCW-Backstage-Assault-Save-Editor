@@ -213,10 +213,97 @@ class RosterSkinTests(unittest.TestCase):
         overlap=face_paint_palette(raw,booker[0])
         self.assertEqual(struct.unpack('<256H',overlap)[:4],(0x03e0,0x4210,0x010a,0x7c00))
 
+    def test_hogan_and_sting_fourth_costume_palette(self):
+        from roster_skin import colour_parameters, masked_palette
+        presets=(Path(__file__).resolve().parents[1]/'resources/costume_presets.bin').read_bytes()
+        def preset(wrestler, slot):
+            start=wrestler*984+slot*246
+            return presets[start:start+246]
+        hogan, sting = preset(29,3), preset(58,3)
+        self.assertEqual((hogan[13],hogan[28],sting[28]),(9,34,56))
+        self.assertEqual(colour_parameters(hogan,13),(bytes.fromhex('ffe70099'),bytes(4)))
+        self.assertEqual(colour_parameters(hogan,28),(bytes.fromhex('ffe70099'),bytes(4),bytes(4)))
+        self.assertEqual(colour_parameters(sting,28),tuple(bytes.fromhex(p) for p in
+                         ('00e73980','ce00002f','00ef296a')))
+        raw=bytearray(pup(4,2,bytes([0,1,2,3,4,5,26,30]),
+                         palette(0x03e0,0x4210,0x6318,0x4210,0x4210,0x7c00,*([0x4210]*25))))
+        raw[0]=3
+        for mask, indices in enumerate(([0,1,2,26,30],[3],[4])):
+            for i in indices:
+                raw[0x10+256*mask+i]=255
+        raw=bytes(raw)
+        # These are synthetic source palettes, with the real costume tuples.
+        # Shirt source entries 26/30 participate; pants entries 26/30 do not.
+        indices=(0,1,2,3,4,5,26,30)
+        expected={
+            (29,3,13):(0x03e0,0x0dae,0x0e75,0x4210,0x4210,0x7c00,0x0dae,0x0dae),
+            (29,3,28):(0x03e0,0x0d6c,0x0e33,0x4210,0x4210,0x7c00,0x4210,0x4210),
+            (58,3,28):(0x03e0,0x0900,0x0e00,0x0006,0x09a0,0x7c00,0x4210,0x4210),
+            (58,2,28):(0x03e0,0x4210,0x6318,0x2234,0x3d05,0x7c00,0x4210,0x4210),
+        }
+        for (w,slot,group),words in expected.items():
+            adjusted=masked_palette(raw,colour_parameters(preset(w,slot),group),
+                                    32 if group==13 else 25)
+            self.assertEqual(tuple(struct.unpack_from('<H',adjusted,i*2)[0] for i in indices),words)
+        self.assertIsNone(masked_palette(raw,colour_parameters(preset(29,2),13),32))
+
+        dark=palette(0x0842)
+        base=pup(4,2,bytes(8),dark)
+        layers=[Resource(f'base/{i}',base) for i in range(8)]
+        assets=RosterResources(None,None,None)
+        for w,slot in ((29,3),(58,3),(58,2),(29,2)):
+            p=preset(w,slot)
+            names=([('Torso front',f'tshir0{p[13]:02x}.pup',13),
+                    ('Torso back',f'tshir1{p[13]:02x}.pup',13)] if w==29 else [])
+            names += [('Legs front',f'pants0{p[28]:02x}.pup',28),
+                      ('Legs back',f'pants1{p[28]:02x}.pup',28)]
+            records=[Resource(f'costu{w:02d}{slot}.big/[{i}] {name}',raw)
+                     for i,(_,name,_) in enumerate(names)]
+            # pants0 can also be a head overlay, so provide torso markers
+            # before the legs if no shirt is selected.
+            if w==58:
+                records.insert(0,Resource('costume/[torso] abs__0ff.pup',
+                                        pup(4,2,bytes(8),palette(0x03e0))))
+            skin=RosterSkin(dark,layers,lambda d:d,p)
+            regions=assets.costume_regions(records,p,skin)
+            by_name={r.path.rsplit(' - ',1)[1]:r for r in regions}
+            for (region,name,group),record in zip(names,records[-len(names):]):
+                spec=skin.layer_colour_specs[record.path]
+                self.assertEqual(spec,(group,32 if group==13 else 25))
+                image=skin.image(by_name[region])
+                self.assertEqual(image.getpixel((0,0)),(16,16,16,255))
+                self.assertEqual(image.getpixel((1,1)),(0,0,255,255))
+                words=expected.get((w,slot,group))
+                if words:
+                    pixel=words[1]
+                    rgba=tuple(((pixel>>shift)&31)*255//31 for shift in (0,5,10))+(255,)
+                    self.assertEqual(image.getpixel((1,0)),rgba)
+                    self.assertEqual(skin.layer_image(record).getpixel((1,0)),rgba)
+                self.assertEqual(record.data,raw)
+
+    def test_colour_group_mapping(self):
+        import csv
+        from roster_skin import COLOUR_GROUPS, region_colour_specs
+        root=Path(__file__).resolve().parents[1]
+        with (root/'resources/group_mapping.csv').open(newline='') as f:
+            rows=csv.DictReader(f)
+            self.assertEqual(COLOUR_GROUPS,{int(r['group']):(int(r['parameter_source_offset'],16),
+                             int(r['parameter_count'])) for r in rows
+                             if int(r['group'])!=1 and int(r['parameter_count'])})
+        p=bytearray(246)
+        p[34:38]=bytes([1,2,3,4])
+        self.assertEqual(region_colour_specs('Legs front',
+            ['tatle001.pup','tatle002.pup','kneep003.pup','kneep004.pup'],p),
+            [(34,3),(35,3),(36,7),(37,7)])
+        self.assertEqual(region_colour_specs('Feet',['kneep204.pup'],p),[(37,7)])
+        self.assertEqual(region_colour_specs('Torso front',['lgoch001.pup'],p),[(18,16)])
+        self.assertEqual(region_colour_specs('Torso back',['lgoch001.pup'],p),[None])
+        self.assertEqual(region_colour_specs('Arm 2',['tatar001.pup'],p),[(27,5)])
+
     def test_actual_archive_inventory_order(self):
         import csv
         from collections import defaultdict
-        from roster_skin import partition_costume_layers
+        from roster_skin import partition_costume_layers, region_colour_specs, REGION_LAYOUT, colour_parameters
         root=Path(__file__).resolve().parents[1]
         presets=(root/'resources/costume_presets.bin').read_bytes()
         inventory=defaultdict(list)
@@ -242,7 +329,7 @@ class RosterSkinTests(unittest.TestCase):
                 return Resource(f'{path}/[0] {name}',b'')
         assets=IndexedResources(None,None,None)
         from roster_skin import member_name
-        count=painted=0
+        count=painted=coloured=0
         for name,rows in inventory.items():
             index=int(name[5:8]); wrestler,slot=divmod(index,10)
             preset=presets[wrestler*984+slot*246:wrestler*984+(slot+1)*246]
@@ -250,6 +337,16 @@ class RosterSkinTests(unittest.TestCase):
             spans=partition_costume_layers(paths,preset)
             self.assertEqual([i for start,end in spans for i in range(start,end)],list(range(len(paths))),name)
             count+=len(paths)
+            for (region,_,_), (first,end) in zip(REGION_LAYOUT,spans):
+                for path,spec in zip(paths[first:end],region_colour_specs(region,paths[first:end],preset)):
+                    if spec is None:
+                        continue
+                    group,source_count=spec
+                    self.assertIn(source_count,(2,3,5,7,8,10,12,15,16,20,22,25,32))
+                    if not path.lower().startswith('hair_1'):
+                        self.assertEqual(int(path[6:8],16),preset[group],(name,path,group))
+                    if any(any(p) for p in colour_parameters(preset,group)):
+                        coloured+=1
             records=[Resource(f'{name}/[{i}] {path}',b'') for i,path in enumerate(paths)]
             updated=assets.face_paint(records,preset)
             if preset[5]:
@@ -265,5 +362,6 @@ class RosterSkinTests(unittest.TestCase):
                 self.assertEqual(updated,records)
         self.assertEqual(painted,24)
         self.assertEqual(count,4241)
+        self.assertGreater(coloured,0)
         with self.assertRaisesRegex(ValueError,'ambiguous'):
             partition_costume_layers(['other000.pup'],bytes(246))

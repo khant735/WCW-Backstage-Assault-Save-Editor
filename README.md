@@ -66,14 +66,16 @@ It preserves repeated arm/kneepad occurrences and includes skin-only regions.
 Preset group 5 also loads the original shared face paint/mask PUP from
 `CAW_PSX.BIG` into the head stack (including Sting, Vampiro and La Parka).
 The individual PUP tab lists this shared source as well. Face paint now applies
-the preset's three palette masks using the original integer recolouring
-algorithm (including Booker T's custom camouflage colour). Other clothing
-recolouring remains incomplete.
+the preset's palette masks using the original integer recolouring algorithm
+(including Booker T's custom camouflage colour). The same algorithm now uses
+the costume-specific colour tuples and source palette limits for clothing and
+accessory layers, including Hogan's fourth shirt and pants and Sting's fourth
+pants.
 The separate **Individual costume and skin PUPs** tab retains the previous
 layer-by-layer diagnostic. All 256 stock costume archive orders were matched
 to the native region descriptors. This is still a preview, not an exact final
-GPU CLUT reconstruction; costume-specific recolour masks and special cutout
-operations are not fully applied.
+GPU CLUT reconstruction; shared palette interactions and special cutout
+operations remain incomplete.
 Individual PUP images and supported V3O local-space candidates can be previewed;
 the geometry list is not a verified automatic body/hair association.
 **Bind textures to V3O (manual atlas)** lets you select one geometry resource
@@ -81,15 +83,14 @@ and place local costume texture images at explicit X/Y coordinates on the
 256 × 256 diagnostic atlas, then open the textured geometry in the existing
 3D viewer. Placement is checked for overlap and bounds. This uses the
 existing candidate UV decoder; it does not infer the original placement,
-complete costume mask recolour parameters, multi-layer native ordering, or skeletal pose. **Save binding** remembers the selected
+shared GPU palette interactions, special cutout operations, or skeletal pose. **Save binding** remembers the selected
 geometry and atlas coordinates for that costume. After mounting the same
 local disc, **Preview saved texture binding** restores the profile directly
 from the roster window. Exact resource paths, stored-byte hashes and decoded
 dimensions are checked; profiles contain no asset bytes. Existing native profiles referencing costume layers now use their full
 composited body region at the stored coordinates. New region bindings hash
-all contributing source layers, palette and preset. Head region bindings saved
-before the face paint fix must be re-saved for affected costumes because the
-source dependency hash has changed. Existing external OBJ/PNG
+all contributing source layers, palette and preset. Region bindings saved before face paint or clothing recolouring must be
+re-saved for affected costumes because the source dependency hash has changed. Existing external OBJ/PNG
 packages are not recoloured automatically. A profile must first
 be configured for each costume; the editor does not infer placement.
 

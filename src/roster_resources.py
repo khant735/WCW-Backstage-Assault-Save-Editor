@@ -108,6 +108,9 @@ class RosterResources:
             if (name == 'Head' and any(any(p) for p in face_paint_parameters(preset))
                     and any(member_name(r.path).startswith('masks0') for r in members)):
                 digest.update(b'native-face-paint-recolour-v1')
+            if any(r.path in skin.recoloured_layers and not member_name(r.path).startswith('masks0')
+                   for r in members):
+                digest.update(b'native-costume-recolour-v1')
             dependencies = ([] if base is None else [skin.layers[base]]) + list(members)
             for source in dependencies:
                 digest.update(source.path.encode('utf-8') + b'\0')
