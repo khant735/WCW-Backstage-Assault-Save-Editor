@@ -39,3 +39,43 @@ unknown/ambiguous families, costume switching, body bank selection,
 saved profile restoration and unchanged generic PUP decoding.
 Full rendered Booker T / Norman Smiley comparison requires their original
 costume archive and a matching native geometry/atlas binding.
+
+## Ordered layer composition follow-up
+
+The original fix composited each costume PUP independently over the skin base.
+That could show the correct skin tone yet lose facial hair, eyes, shirt logos,
+or other layers that were applied to the same body texture in-game.
+
+The native layer-table pointers at 8010FAC0 identify 12 descriptor groups:
+two head variants, one separate hair texture, torso front/back, four arm
+regions, two leg regions and the feet. The stock costume archive sequence
+contains the head group once and omits inactive entries. The new matcher
+consumes archive occurrences in native descriptor order (rather than
+deduplicating filenames) and uses the preset's left/right arm tattoo selectors
+for the otherwise ambiguous repeated tattoo groups.
+
+All 256 costume directory sequences (4,241 PUP occurrences) in the original
+disc index yield one unique partition; the four ambiguous cases are resolved
+by matching tattoo suffixes to preset bytes 26/27. The test reads all split
+index files and sorts by the actual archive ordinal. This verifies ordering
+against the disc inventory, not final texture pixels.
+
+The native resource inspector now opens on **Composited body regions**.
+Each region starts with its selected skin PUP, then composites its ordered
+costume layers with green sentinel pixels revealing the preceding layer.
+Bare limbs are included; separate hair has no skin background. Individual
+PUP diagnostics remain available. Existing native placement profiles resolve
+their old costume-layer references to their complete region without changing
+stored coordinates; new region profiles validate a hash covering the
+contributing original assets, palette and preset. If the region cannot
+be uniquely resolved or the layer dimensions conflict, report the problem
+rather than inventing a full composite.
+
+Limitations: special cutout/mirror operations and masked recolours still
+need exact reconstruction. For example, Booker T's preset 1 contains
+non-default pants parameter tuples E7 FF 00 5B and FF F7 00 4D, while
+Norman Smiley's preset 1 contains CE 00 00 A8. The ordered preview does
+not yet apply those recolours. The native mask code at 800EC58C and
+800ECC5C and brightness helpers 800EC658–800EC820 must be verified against
+actual original costume PUPs plus matching runtime CLUTs. No visual
+pixel-for-pixel result for either wrestler is claimed.

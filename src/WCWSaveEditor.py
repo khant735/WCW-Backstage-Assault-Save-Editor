@@ -3635,7 +3635,8 @@ def roster_preview(parent):
             if path.stat().st_size>1024*1024:raise ValueError('Binding profile too large')
             textures,preset=assets.costume(i,j)
             skin,_=assets.skin(preset)
-            textures=textures+skin.layers
+            regions=assets.costume_regions(textures,preset,skin)
+            textures=regions+textures+skin.layers
             record,atlas=restore_profile(json.loads(path.read_text(encoding='utf-8')),assets.geometry(),textures,
                                          lambda data:decode_asset_image(assets.decoded(data))[0], decode_resource=skin.image)
             import tempfile
@@ -3654,20 +3655,27 @@ def roster_preview(parent):
             i,j=slot_key()
             textures,preset=assets.costume(i,j)
             skin,palette_name=assets.skin(preset)
-            textures=textures+skin.layers
+            composition_note='Ordered costume layers over native skin; mask recolouring and special cutouts not fully verified.'
+            try:
+                regions=assets.costume_regions(textures,preset,skin)
+            except ValueError as exc:
+                regions=[]
+                composition_note=f'Composite unavailable: {exc}. Showing individual PUP diagnostics only.'
+            individual=textures+skin.layers
+            textures=regions+individual
             geometry=assets.geometry()
         except (ValueError,OSError) as exc:
             messagebox.showerror('Native resources',str(exc),parent=win);return
         dlg=managed_window(win);dlg.title(f'Native resource inspection — {entries[names.current()][1]} / Costume {j+1}')
         configure_preview_window(dlg)
-        tk.Label(dlg,text='Selected costume textures; shared geometry library (model association unverified).').pack(fill='x')
+        tk.Label(dlg,text=composition_note,wraplength=700).pack(fill='x')
         tk.Label(dlg,text=f'Native skin palette: {palette_name} | body selector {preset[0]}').pack(fill='x')
         tk.Label(dlg,text=f'40 raw selectors: {preset[:40].hex(" ")}',wraplength=700).pack(fill='x')
         def bind_materials():
             binding=managed_window(dlg);binding.title('Manual V3O / PUP atlas binding')
             configure_preview_window(binding)
             atlas=MaterialAtlas()
-            tk.Label(binding,text='Diagnostic only: choose geometry, then place texture images at explicit UV atlas coordinates.').pack(fill='x')
+            tk.Label(binding,text='Diagnostic only: place composed body regions at explicit UV atlas coordinates; geometry association unverified.').pack(fill='x')
             controls=ttk.Frame(binding);controls.pack(fill='x')
             geo=ttk.Combobox(controls,state='readonly',values=[r.path for r in geometry],width=55)
             geo.pack(fill='x');geo.current(0) if geometry else None
@@ -3725,7 +3733,7 @@ def roster_preview(parent):
             ttk.Button(position,text='Preview bound geometry',command=preview_bound).pack(side='left')
         ttk.Button(dlg,text='Bind textures to V3O (manual atlas)',command=bind_materials).pack(fill='x')
         tabs=ttk.Notebook(dlg);tabs.pack(fill='both',expand=True)
-        for title,records,kind in [('Costume and skin PUP textures',textures,'pup'),('Shared V3O geometry',geometry,'v3o')]:
+        for title,records,kind in ([('Composited body regions',regions,'region')] if regions else [])+[('Individual costume and skin PUPs',individual,'pup'),('Shared V3O geometry',geometry,'v3o')]:
             page=ttk.Frame(tabs);tabs.add(page,text=title)
             listbox=tk.Listbox(page,exportselection=False);listbox.pack(side='left',fill='both',expand=True)
             scroll=ttk.Scrollbar(page,orient='vertical',command=listbox.yview);scroll.pack(side='left',fill='y')
@@ -3736,17 +3744,17 @@ def roster_preview(parent):
                 if not selection:return
                 record=rs[selection[0]]
                 try:
-                    raw=assets.decoded(record.data)
                     if k=='v3o':
+                        raw=assets.decoded(record.data)
                         import tempfile
                         with tempfile.TemporaryDirectory() as directory:
                             target=Path(directory)/'body.obj'
                             export_native_v3o_candidate(raw,target)
                             model_preview(dlg,str(target))
                     else:
-                        image=skin.image(record)
+                        image=skin.image(record) if k=='region' else skin.layer_image(record)
                         child=managed_window(dlg);child.title(record.path);configure_preview_window(child)
-                        tk.Label(child,text=f'{image.width} × {image.height} | Roster skin context: {palette_name}').pack()
+                        tk.Label(child,text=f'{image.width} × {image.height} | {palette_name} | '+('Ordered layer composite' if k=='region' else 'Individual layer diagnostic')).pack()
                         viewer=ImagePreview(child);viewer.pack(fill='both',expand=True);viewer.panes[0].set_image(image)
                 except (ValueError,OSError,IndexError) as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
                 except Exception as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)

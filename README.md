@@ -60,9 +60,14 @@ the disc. The inspection window lists original PUP textures (including
 duplicate occurrences), raw selectors, and the shared V3O geometry library.
 The roster preview resolves the selected preset's native skin tone from
 `CAW_DATA.BIG/skinpals.big` by hexadecimal selector (not archive order), and
-loads the eight matching body-bank skin PUPs. Supported costume PUPs with a
-unique native body-region association and matching dimensions are composited
+loads the eight matching body-bank skin PUPs. The **Composited body regions** tab now stacks the costume's ordered layers
 over that skin base, treating the game's green palette sentinel as transparent.
+It preserves repeated arm/kneepad occurrences and includes skin-only regions.
+The separate **Individual costume and skin PUPs** tab retains the previous
+layer-by-layer diagnostic. All 256 stock costume archive orders were matched
+to the native region descriptors. This is still a preview, not an exact final
+GPU CLUT reconstruction; costume-specific recolour masks and special cutout
+operations are not fully applied.
 Individual PUP images and supported V3O local-space candidates can be previewed;
 the geometry list is not a verified automatic body/hair association.
 **Bind textures to V3O (manual atlas)** lets you select one geometry resource
@@ -74,8 +79,9 @@ complete costume mask recolour parameters, multi-layer native ordering, or skele
 geometry and atlas coordinates for that costume. After mounting the same
 local disc, **Preview saved texture binding** restores the profile directly
 from the roster window. Exact resource paths, stored-byte hashes and decoded
-dimensions are checked; profiles contain no asset bytes. Existing native profiles
-are decoded with the newly resolved skin palette; externally exported OBJ/PNG
+dimensions are checked; profiles contain no asset bytes. Existing native profiles referencing costume layers now use their full
+composited body region at the stored coordinates. New region bindings hash
+all contributing source layers, palette and preset. Existing external OBJ/PNG
 packages are not recoloured automatically. A profile must first
 be configured for each costume; the editor does not infer placement.
 

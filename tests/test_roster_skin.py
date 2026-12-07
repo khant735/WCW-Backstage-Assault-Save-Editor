@@ -78,3 +78,70 @@ class RosterSkinTests(unittest.TestCase):
         self.assertEqual(restored.image.crop((0,0,2,2)).tobytes(),a.tobytes())
         self.assertEqual(r.data,overlay)
         self.assertEqual(e.pup_palette_image(overlay,None).getpixel((0,0)),(0,255,0,255))
+
+    def test_ordered_multi_layer_regions_and_legacy_binding(self):
+        dark = palette(0x0842,0x1084)
+        base = pup(2,2,b'\x00\x01\x00\x01',dark)
+        # Each layer reveals the layer below it at transparent sentinel pixels.
+        head = pup(2,2,b'\x00\x01\x00\x00',palette(0x03e0,0x001f))
+        beard = pup(2,2,b'\x00\x00\x01\x00',palette(0x83e0,0x7c00))
+        arm = pup(2,2,b'\x01\x00\x00\x00',palette(0x83e0,0x7fff))
+        elbow = pup(2,2,b'\x00\x00\x00\x01',palette(0x83e0,0x03ff))
+        sources = [Resource(f'base/{i}',base) for i in range(8)]
+        records = [Resource(f'costume/[{i}] {name}',raw) for i,(name,raw) in enumerate([
+            ('heads002.pup',head),('faceh001.pup',beard),
+            ('armmi008.pup',arm),('elbwp004.pup',elbow),
+            ('armmi108.pup',arm),('elbwp004.pup',elbow)])]
+        preset = bytes([4,6])+bytes(244)
+        skin = RosterSkin(dark,sources,lambda raw:raw)
+        resources = RosterResources(None,None,None)
+        regions = resources.costume_regions(records,preset,skin)
+        by_name = {r.path.rsplit(' - ',1)[1]:r for r in regions}
+        self.assertEqual(len(regions),10) # no separate hair layer in this costume
+        expected = [(16,16,16,255),(255,0,0,255),(0,0,255,255),(32,32,32,255)]
+        self.assertEqual(list(skin.image(by_name['Head']).getdata()),expected)
+        self.assertEqual(list(skin.image(records[0]).getdata()),expected)
+        self.assertEqual(list(skin.image(records[1]).getdata()),expected)
+        self.assertNotEqual(skin.layer_image(records[1]).tobytes(),skin.image(records[1]).tobytes())
+        self.assertEqual(skin.image(by_name['Arm 1']).getpixel((1,1)),(255,255,0,255))
+        self.assertEqual(skin.image(by_name['Arm 2']).getpixel((1,1)),(255,255,0,255))
+        self.assertEqual(skin.image(by_name['Arm 3']).getpixel((1,1)),(32,32,32,255))
+        self.assertNotEqual(by_name['Arm 1'].data,by_name['Arm 2'].data)
+        model=Resource('model.v3o',b'model')
+        atlas=MaterialAtlas()
+        atlas.place(skin.image(by_name['Head']),0,0,by_name['Head'].path)
+        profile=binding_profile(model,regions,atlas)
+        _,restored=restore_profile(profile,[model],regions,lambda _:None,decode_resource=skin.image)
+        self.assertEqual(atlas.image.tobytes(),restored.image.tobytes())
+        # A derived binding must invalidate if any constituent layer changes.
+        changed=records.copy()
+        changed[1]=Resource(records[1].path,head)
+        new_regions=resources.costume_regions(changed,preset,skin)
+        with self.assertRaisesRegex(ValueError,'changed resource'):
+            restore_profile(profile,[model],new_regions,lambda _:None,decode_resource=skin.image)
+
+    def test_actual_archive_inventory_order(self):
+        import csv
+        from collections import defaultdict
+        from roster_skin import partition_costume_layers
+        root=Path(__file__).resolve().parents[1]
+        presets=(root/'resources/costume_presets.bin').read_bytes()
+        inventory=defaultdict(list)
+        for path in sorted((root/'docs/research/disc-index').glob('COSTUMES.BIG.part*.csv')):
+            with path.open(newline='',encoding='utf-8') as f:
+                for row in csv.DictReader(f):
+                    parts=row['path'].split('/')
+                    if len(parts)==3:
+                        inventory[parts[1]].append((int(row['ordinal_path'].split('/')[1]),parts[2]))
+        self.assertEqual(len(inventory),256)
+        count=0
+        for name,rows in inventory.items():
+            index=int(name[5:8]); wrestler,slot=divmod(index,10)
+            preset=presets[wrestler*984+slot*246:wrestler*984+(slot+1)*246]
+            paths=[path for _,path in sorted(rows)]
+            spans=partition_costume_layers(paths,preset)
+            self.assertEqual([i for start,end in spans for i in range(start,end)],list(range(len(paths))),name)
+            count+=len(paths)
+        self.assertEqual(count,4241)
+        with self.assertRaisesRegex(ValueError,'ambiguous'):
+            partition_costume_layers(['other000.pup'],bytes(246))

@@ -1,6 +1,6 @@
 """Read-only costume resource lookup against locally supplied disc archives."""
 from dataclasses import dataclass
-from roster_skin import RosterSkin, skin_selection
+from roster_skin import RosterSkin, skin_selection, composite_regions
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,28 @@ class RosterResources:
         layers = [self.member(skin_archive.data, skin_archive.path, f'skint{i}{bank:02d}.pup')
                   for i in range(8)]
         return RosterSkin(palette, layers, self.decoded), palette_name
+
+    def costume_regions(self, textures, preset, skin):
+        """Build read-only derived regions; profile hashes cover all dependencies."""
+        from hashlib import sha256
+        regions = []
+        images = {}
+        associations = {}
+        root = textures[0].path.rsplit('/', 1)[0]
+        for name, base, members, image in composite_regions(skin, textures, preset):
+            digest = sha256(b'roster-region-v1' + preset + skin.palette)
+            dependencies = ([] if base is None else [skin.layers[base]]) + list(members)
+            for source in dependencies:
+                digest.update(source.path.encode('utf-8') + b'\0')
+                digest.update(sha256(source.data).digest())
+            path = f'{root}/Composited region - {name}'
+            regions.append(Resource(path, digest.digest()))
+            images[path] = image
+            for source in members:
+                associations[source.path] = image
+        skin.region_images = images
+        skin.layer_regions = associations
+        return regions
 
     def geometry(self):
         return [r for r,n in self.members(self.archive('MOD3D.BIG'), 'MOD3D.BIG')

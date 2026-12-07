@@ -70,8 +70,17 @@ class RosterSkin:
         self.decoded = decoded
         self.base_images = [render_pup(decoded(r.data), palette) for r in layers]
         self.base_by_path = {r.path: im for r, im in zip(layers, self.base_images)}
+        self.region_images = {}
+        self.layer_regions = {}
 
     def image(self, record):
+        if record.path in self.region_images:
+            return self.region_images[record.path].copy()
+        if record.path in self.layer_regions:
+            return self.layer_regions[record.path].copy()
+        return self.layer_image(record)
+
+    def layer_image(self, record):
         if record.path in self.base_by_path:
             return self.base_by_path[record.path].copy()
         raw = self.decoded(record.data)
@@ -87,3 +96,93 @@ class RosterSkin:
         # Native green sentinel is transparent; clothing and facial overlay
         # colours retain their original palette, not the skin palette.
         return Image.alpha_composite(candidates[0], render_pup(raw, overlay=True))
+
+
+# The native layer descriptor table has two head variants (same archive
+# layer order); the stock costume archive stores one. Arms have distinct
+# entries even when the texture filenames happen to be identical.
+REGION_LAYOUT = (
+    ('Head', 0, 'heads0 face_1 tatne0 faceh0 earri0 neckl2 masks0 pants0 ripma0 hair_1 blood0 headb0 glass0 bangs0'),
+    ('Hair', None, 'hair_0'),
+    ('Torso front', 1, SKIN_PARTS[1]),
+    ('Torso back', 2, SKIN_PARTS[2]),
+    ('Arm 1', 3, 'tatar0 armmi0 tshir2 ripsh2 armba0 elbwp0 glove0 jacke2'),
+    ('Arm 2', 3, 'tatar0 armmi1 tshir2 ripsh2 armba0 elbwp0 glove0 jacke2'),
+    ('Arm 3', 4, 'tatar1 armmi2 tshir3 ripsh3 armba1 elbwp1 glove1 jacke3'),
+    ('Arm 4', 4, 'tatar1 armmi3 tshir3 ripsh3 armba1 elbwp1 glove1 jacke3'),
+    ('Legs front', 5, 'tatle0 tatle0 pants0 pantp0 rippa0 rippa1 boots1 kneep0 kneep0 belts0 tshir4 jacke4'),
+    ('Legs back', 6, 'tatle1 tatle1 pants1 pantp1 lgobu0 boots2 kneep1 kneep1 belts1 tshir5 jacke5'),
+    ('Feet', 7, 'boots0 pants2 kneep2 kneep2'),
+)
+
+
+def member_name(path):
+    return path.rsplit('/', 1)[-1].split('] ', 1)[-1].lower()
+
+
+def partition_costume_layers(paths, preset):
+    """Resolve ordered archive occurrences against native region descriptors.
+
+    The archive omits inactive layers. Match an ordered subsequence per region,
+    not a dictionary of filenames (left/right overlays can repeat). In the
+    four ambiguous stock archives, the left/right arm tattoo selectors
+    resolve the boundary. Never silently select an ambiguous partition.
+    """
+    from functools import lru_cache
+    if len(preset) != 246 or len(paths) > 256:
+        raise ValueError('Invalid costume layer inventory')
+    names = [member_name(path) for path in paths]
+    if any(not re.fullmatch(r'[a-z_]{5}[0-9][0-9a-f]{2}\.pup', n) for n in names):
+        raise ValueError('Unexpected costume PUP name')
+
+    @lru_cache(None)
+    def solve(region, first):
+        if region == len(REGION_LAYOUT):
+            return [()] if first == len(names) else []
+        order = REGION_LAYOUT[region][2].split()
+        options = []
+        cursor = 0
+        for end in range(first, len(names)+1):
+            if end > first:
+                name = names[end-1]
+                family = name[:6]
+                if family.startswith('tatar') and region in (4,5,6,7):
+                    if int(name[6:8],16) != preset[26+region%2]:
+                        break
+                try:
+                    cursor = order.index(family, cursor)+1
+                except ValueError:
+                    break
+            for tail in solve(region+1,end):
+                options.append(((first,end),)+tail)
+                if len(options) == 2:
+                    return options
+        return options
+
+    matches = solve(0,0)
+    if len(matches) != 1:
+        raise ValueError('Costume layer order is missing or ambiguous; use individual PUP diagnostics')
+    return matches[0]
+
+
+def composite_regions(skin, textures, preset):
+    """Compose normal layers over the correct native skin base in archive order.
+
+    This reconstructs the visible layer stack, not the full GPU CLUT allocation,
+    special cutout operations or costume-specific masked recolouring.
+    """
+    spans = partition_costume_layers([r.path for r in textures], preset)
+    for (name, base, _), (first,end) in zip(REGION_LAYOUT, spans):
+        members = textures[first:end]
+        if base is None and not members:
+            continue
+        image = skin.base_images[base].copy() if base is not None else None
+        for record in members:
+            overlay = render_pup(skin.decoded(record.data), overlay=True)
+            if image is None:
+                image = overlay
+            elif image.size != overlay.size:
+                raise ValueError(f'Layer dimensions do not match {name}: {record.path}')
+            else:
+                image = Image.alpha_composite(image, overlay)
+        yield name, base, members, image
