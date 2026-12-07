@@ -1,5 +1,6 @@
 """Read-only costume resource lookup against locally supplied disc archives."""
 from dataclasses import dataclass
+from roster_skin import RosterSkin, skin_selection
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,17 @@ class RosterResources:
         if len(preset) != 984:
             raise ValueError('Invalid costume preset size')
         return textures, preset[slot*246:(slot+1)*246]
+
+    def skin(self, preset):
+        bank, palette_name = skin_selection(preset)
+        root = 'CAW_DATA.BIG'
+        data = self.archive(root)
+        palette_archive = self.member(data, root, 'skinpals.big')
+        palette = self.decoded(self.member(palette_archive.data, palette_archive.path, palette_name).data)
+        skin_archive = self.member(data, root, f'skint_{bank:02d}.big')
+        layers = [self.member(skin_archive.data, skin_archive.path, f'skint{i}{bank:02d}.pup')
+                  for i in range(8)]
+        return RosterSkin(palette, layers, self.decoded), palette_name
 
     def geometry(self):
         return [r for r,n in self.members(self.archive('MOD3D.BIG'), 'MOD3D.BIG')

@@ -3633,9 +3633,11 @@ def roster_preview(parent):
             if not path.is_file():
                 messagebox.showinfo('Saved binding','No saved binding for this costume. Configure and save one in the native resource inspector.',parent=win);return
             if path.stat().st_size>1024*1024:raise ValueError('Binding profile too large')
-            textures,_=assets.costume(i,j)
+            textures,preset=assets.costume(i,j)
+            skin,_=assets.skin(preset)
+            textures=textures+skin.layers
             record,atlas=restore_profile(json.loads(path.read_text(encoding='utf-8')),assets.geometry(),textures,
-                                         lambda data:decode_asset_image(assets.decoded(data))[0])
+                                         lambda data:decode_asset_image(assets.decoded(data))[0], decode_resource=skin.image)
             import tempfile
             with tempfile.TemporaryDirectory() as folder:
                 target=Path(folder)/'body.obj'
@@ -3651,12 +3653,15 @@ def roster_preview(parent):
         try:
             i,j=slot_key()
             textures,preset=assets.costume(i,j)
+            skin,palette_name=assets.skin(preset)
+            textures=textures+skin.layers
             geometry=assets.geometry()
         except (ValueError,OSError) as exc:
             messagebox.showerror('Native resources',str(exc),parent=win);return
         dlg=managed_window(win);dlg.title(f'Native resource inspection — {entries[names.current()][1]} / Costume {j+1}')
         configure_preview_window(dlg)
         tk.Label(dlg,text='Selected costume textures; shared geometry library (model association unverified).').pack(fill='x')
+        tk.Label(dlg,text=f'Native skin palette: {palette_name} | body selector {preset[0]}').pack(fill='x')
         tk.Label(dlg,text=f'40 raw selectors: {preset[:40].hex(" ")}',wraplength=700).pack(fill='x')
         def bind_materials():
             binding=managed_window(dlg);binding.title('Manual V3O / PUP atlas binding')
@@ -3680,7 +3685,7 @@ def roster_preview(parent):
             def add():
                 try:
                     record=textures[tex.current()]
-                    image,_=decode_asset_image(assets.decoded(record.data))
+                    image=skin.image(record)
                     atlas.place(image,x.get(),y.get(),record.path)
                     viewer.panes[0].set_image(atlas.image)
                     info.set(f'{len(atlas.regions)} texture regions | last: {image.width} × {image.height} at {x.get()}, {y.get()}')
@@ -3720,7 +3725,7 @@ def roster_preview(parent):
             ttk.Button(position,text='Preview bound geometry',command=preview_bound).pack(side='left')
         ttk.Button(dlg,text='Bind textures to V3O (manual atlas)',command=bind_materials).pack(fill='x')
         tabs=ttk.Notebook(dlg);tabs.pack(fill='both',expand=True)
-        for title,records,kind in [('Costume PUP textures',textures,'pup'),('Shared V3O geometry',geometry,'v3o')]:
+        for title,records,kind in [('Costume and skin PUP textures',textures,'pup'),('Shared V3O geometry',geometry,'v3o')]:
             page=ttk.Frame(tabs);tabs.add(page,text=title)
             listbox=tk.Listbox(page,exportselection=False);listbox.pack(side='left',fill='both',expand=True)
             scroll=ttk.Scrollbar(page,orient='vertical',command=listbox.yview);scroll.pack(side='left',fill='y')
@@ -3739,9 +3744,9 @@ def roster_preview(parent):
                             export_native_v3o_candidate(raw,target)
                             model_preview(dlg,str(target))
                     else:
-                        image,meta=decode_asset_image(raw)
+                        image=skin.image(record)
                         child=managed_window(dlg);child.title(record.path);configure_preview_window(child)
-                        tk.Label(child,text=f'{image.width} × {image.height} | Original PUP palette').pack()
+                        tk.Label(child,text=f'{image.width} × {image.height} | Roster skin context: {palette_name}').pack()
                         viewer=ImagePreview(child);viewer.pack(fill='both',expand=True);viewer.panes[0].set_image(image)
                 except (ValueError,OSError,IndexError) as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)
                 except Exception as exc:messagebox.showerror('Resource preview',str(exc),parent=dlg)

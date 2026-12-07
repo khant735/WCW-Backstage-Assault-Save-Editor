@@ -58,6 +58,11 @@ the roster window and **Inspect selected costume native resources** to resolve
 the selected costume's nested BIG archive and 246-byte preset directly from
 the disc. The inspection window lists original PUP textures (including
 duplicate occurrences), raw selectors, and the shared V3O geometry library.
+The roster preview resolves the selected preset's native skin tone from
+`CAW_DATA.BIG/skinpals.big` by hexadecimal selector (not archive order), and
+loads the eight matching body-bank skin PUPs. Supported costume PUPs with a
+unique native body-region association and matching dimensions are composited
+over that skin base, treating the game's green palette sentinel as transparent.
 Individual PUP images and supported V3O local-space candidates can be previewed;
 the geometry list is not a verified automatic body/hair association.
 **Bind textures to V3O (manual atlas)** lets you select one geometry resource
@@ -65,11 +70,13 @@ and place local costume texture images at explicit X/Y coordinates on the
 256 × 256 diagnostic atlas, then open the textured geometry in the existing
 3D viewer. Placement is checked for overlap and bounds. This uses the
 existing candidate UV decoder; it does not infer the original placement,
-skin recolour parameters or skeletal pose. **Save binding** remembers the selected
+complete costume mask recolour parameters, multi-layer native ordering, or skeletal pose. **Save binding** remembers the selected
 geometry and atlas coordinates for that costume. After mounting the same
 local disc, **Preview saved texture binding** restores the profile directly
 from the roster window. Exact resource paths, stored-byte hashes and decoded
-dimensions are checked; profiles contain no asset bytes. A profile must first
+dimensions are checked; profiles contain no asset bytes. Existing native profiles
+are decoded with the newly resolved skin palette; externally exported OBJ/PNG
+packages are not recoloured automatically. A profile must first
 be configured for each costume; the editor does not infer placement.
 
 ### Mouse and keyboard controls

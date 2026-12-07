@@ -35,7 +35,7 @@ def binding_profile(geometry, textures, atlas):
                           for x,y,w,h,label in atlas.regions]}
 
 
-def restore_profile(profile, geometry, textures, decode):
+def restore_profile(profile, geometry, textures, decode, *, decode_resource=None):
     """Resolve exact local records and validate all placements before returning."""
     from hashlib import sha256
     if not isinstance(profile,dict) or profile.get('version') != 1:
@@ -54,7 +54,7 @@ def restore_profile(profile, geometry, textures, decode):
         if not isinstance(p,dict) or any(type(p.get(k)) is not int for k in ('x','y','width','height')):
             raise ValueError('Invalid placement coordinates')
         r=resolve(textures,p.get('path'),p.get('sha256'))
-        im=decode(r.data)
+        im=decode_resource(r) if decode_resource is not None else decode(r.data)
         if im.size!=(p['width'],p['height']):
             raise ValueError('Texture dimensions changed')
         atlas.place(im,p['x'],p['y'],r.path)
