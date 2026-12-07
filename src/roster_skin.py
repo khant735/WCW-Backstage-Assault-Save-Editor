@@ -40,7 +40,101 @@ def pup_pixels(raw):
     return (w,h), raw[0x340:end], raw[end+16:]
 
 
-def render_pup(raw, palette=None, overlay=False):
+# Preset import uses these serialized default markers to request the original
+# palette (zero native colour tuple). Mask/paint group 5 has three parameters.
+DEFAULT_COLOUR_MARKERS = (b'\x94\x10\x10\x00', b'\x29\x52\xd6\x80', b'\x05\x17\x04\x00')
+
+
+def face_paint_parameters(preset):
+    if preset is None:
+        return (bytes(4),) * 3
+    if len(preset) != 246:
+        raise ValueError('Invalid costume preset size')
+    return tuple(bytes(4) if p in DEFAULT_COLOUR_MARKERS else p
+                 for p in (preset[i:i+4] for i in range(0x40, 0x4c, 4)))
+
+
+def native_brightness(channel, setting):
+    """FLUFF 800EC6C8 / 800EC6F0: integer contrast/brightness curve."""
+    if setting < 128:
+        return (channel * (setting + (setting * (128-setting) >> 8))) >> 7
+    if setting == 128:
+        return channel
+    delta = setting - 128
+    setting -= (delta * (128-delta)) >> 8
+    return min(255, (channel * (255-setting) + (setting-128)*255) >> 7)
+
+
+def inverse_brightness():
+    """Recreate the 256-entry inverse curve built at 800ECFEC–800ED1DC."""
+    curve = [native_brightness(128, i) for i in range(256)]
+    result = []
+    for value in range(256):
+        if value == 128:
+            result.append(128)
+            continue
+        lo, hi = (0, 128) if value < 128 else (128, 256)
+        j = next((j for j in range(lo, hi) if curve[j] > value), hi)
+        if j == hi:
+            selected = 128 if value < 128 else 255
+        elif value < 128:
+            selected = j-1 if value-curve[j-1] < curve[j]-value else j
+        else:
+            selected = j if curve[j]-value < value-curve[j-1] else j-1
+        result.append(selected)
+    return bytes(result)
+
+
+INVERSE_BRIGHTNESS = inverse_brightness()
+
+
+def native_luminance(word):
+    r, g, b = (((word >> shift) & 31) << 3 for shift in (0, 5, 10))
+    return (29*r + 60*g + 11*b) // 100
+
+
+def face_paint_palette(raw, preset):
+    """Apply native mask-group palette operations to a shared masks0 PUP.
+
+    Both head descriptors specify 25 source colours. 800EC100 remaps
+    palette indices and their masks before 800ECC5C, excluding green
+    transparency and promoting near-black. Work in the original index
+    space, but reproduce the same per-mask source average and output.
+    """
+    _, _, embedded = pup_pixels(raw)
+    parameters = face_paint_parameters(preset)
+    if not any(any(param) for param in parameters[:raw[0]]):
+        return None
+    words = list(struct.unpack('<256H', embedded))
+    for i, word in enumerate(words):
+        if (word & 0x7fff) in (0, 1, 32, 33, 1024, 1025, 1056, 1057):
+            words[i] = 0x0421
+    source = words.copy()
+    for slot, param in enumerate(parameters[:raw[0]]):
+        mask = raw[0x10+slot*256:0x110+slot*256]
+        selected = [i for i in range(25) if mask[i] and source[i] not in (0x03e0, 0x83e0)]
+        if not selected:
+            continue
+        if not any(param):
+            for i in selected:
+                words[i] = source[i]
+            continue
+        average = sum(native_luminance(source[i]) for i in selected)//len(selected)
+        delta = 128 - INVERSE_BRIGHTNESS[average]
+        for i in selected:
+            # 800ECB00 offsets the source luminance by the signed delta,
+            # scales the requested RGB by that luminance, then 800EC748
+            # applies the fourth byte before quantising to BGR555.
+            luminance = native_luminance(source[i]) + delta
+            if not 0 <= luminance <= 255:  # unsigned native clamp
+                luminance = 255
+            channels = [native_brightness(c*luminance//255, param[3]) for c in param[:3]]
+            word = sum((channel >> 3) << shift for channel, shift in zip(channels, (0, 5, 10)))
+            words[i] = word or 0x0421
+    return struct.pack('<256H', *words)
+
+
+def render_pup(raw, palette=None, overlay=False, recoloured=False):
     size, indices, embedded = pup_pixels(raw)
     external_palette = palette is not None
     if palette is None:
@@ -50,11 +144,12 @@ def render_pup(raw, palette=None, overlay=False):
     if not overlay and external_palette and max(indices) >= 32:
         raise ValueError('Skin indices outside native 32-colour range')
     colors = []
-    for (word,) in struct.iter_unpack('<H', palette):
-        transparent = word in (0x03e0, 0x83e0) if overlay else word == 0
+    for i, (word,) in enumerate(struct.iter_unpack('<H', palette)):
+        alpha_word = struct.unpack_from('<H', embedded, i*2)[0] if recoloured else word
+        transparent = alpha_word in (0x03e0, 0x83e0) if overlay else word == 0
         # The native preparation promotes near-black colours to 0x0421;
         # index zero is reserved for the green sentinel, not black clothing.
-        if (overlay or external_palette) and (word & 0x7fff) in (0,1,32,33,1024,1025,1056,1057):
+        if not recoloured and (overlay or external_palette) and (word & 0x7fff) in (0,1,32,33,1024,1025,1056,1057):
             word = 0x0421
             transparent = False
         rgb = tuple(((word >> s) & 31)*255//31 for s in (0,5,10))
@@ -64,10 +159,11 @@ def render_pup(raw, palette=None, overlay=False):
 
 class RosterSkin:
     """One costume-scoped palette context; no cache shared across costumes."""
-    def __init__(self, palette, layers, decoded):
+    def __init__(self, palette, layers, decoded, preset=None):
         self.palette = palette
         self.layers = layers
         self.decoded = decoded
+        self.preset = preset
         self.base_images = [render_pup(decoded(r.data), palette) for r in layers]
         self.base_by_path = {r.path: im for r, im in zip(layers, self.base_images)}
         self.region_images = {}
@@ -79,6 +175,14 @@ class RosterSkin:
         if record.path in self.layer_regions:
             return self.layer_regions[record.path].copy()
         return self.layer_image(record)
+
+    def overlay_image(self, record, preset=None):
+        raw = self.decoded(record.data)
+        if member_name(record.path).startswith('masks0'):
+            adjusted = face_paint_palette(raw, self.preset if preset is None else preset)
+            if adjusted is not None:
+                return render_pup(raw, adjusted, overlay=True, recoloured=True)
+        return render_pup(raw, overlay=True)
 
     def layer_image(self, record):
         if record.path in self.base_by_path:
@@ -93,9 +197,9 @@ class RosterSkin:
                       if family in SKIN_PARTS[i].split() and im.size == size]
         if len(candidates) != 1:
             return render_pup(raw)
-        # Native green sentinel is transparent; clothing and facial overlay
-        # colours retain their original palette, not the skin palette.
-        return Image.alpha_composite(candidates[0], render_pup(raw, overlay=True))
+        # Native green sentinel is transparent; face paint uses the preset
+        # mask palette, while other overlays retain their embedded palette.
+        return Image.alpha_composite(candidates[0], self.overlay_image(record))
 
 
 # The native layer descriptor table has two head variants (same archive
@@ -178,7 +282,7 @@ def composite_regions(skin, textures, preset):
             continue
         image = skin.base_images[base].copy() if base is not None else None
         for record in members:
-            overlay = render_pup(skin.decoded(record.data), overlay=True)
+            overlay = skin.overlay_image(record, preset)
             if image is None:
                 image = overlay
             elif image.size != overlay.size:

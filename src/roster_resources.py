@@ -1,7 +1,7 @@
 """Read-only costume resource lookup against locally supplied disc archives."""
 from dataclasses import dataclass
 from roster_skin import (RosterSkin, skin_selection, composite_regions,
-                         partition_costume_layers, REGION_LAYOUT, member_name)
+                         partition_costume_layers, REGION_LAYOUT, member_name, face_paint_parameters)
 
 
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ class RosterResources:
         skin_archive = self.member(data, root, f'skint_{bank:02d}.big')
         layers = [self.member(skin_archive.data, skin_archive.path, f'skint{i}{bank:02d}.pup')
                   for i in range(8)]
-        return RosterSkin(palette, layers, self.decoded), palette_name
+        return RosterSkin(palette, layers, self.decoded, preset), palette_name
 
     def costume_regions(self, textures, preset, skin):
         """Build read-only derived regions; profile hashes cover all dependencies."""
@@ -105,6 +105,9 @@ class RosterResources:
         root = original.path.rsplit('/', 1)[0]
         for name, base, members, image in composite_regions(skin, textures, preset):
             digest = sha256(b'roster-region-v1' + preset + skin.palette)
+            if (name == 'Head' and any(any(p) for p in face_paint_parameters(preset))
+                    and any(member_name(r.path).startswith('masks0') for r in members)):
+                digest.update(b'native-face-paint-recolour-v1')
             dependencies = ([] if base is None else [skin.layers[base]]) + list(members)
             for source in dependencies:
                 digest.update(source.path.encode('utf-8') + b'\0')

@@ -65,7 +65,10 @@ over that skin base, treating the game's green palette sentinel as transparent.
 It preserves repeated arm/kneepad occurrences and includes skin-only regions.
 Preset group 5 also loads the original shared face paint/mask PUP from
 `CAW_PSX.BIG` into the head stack (including Sting, Vampiro and La Parka).
-The individual PUP tab lists this shared source as well.
+The individual PUP tab lists this shared source as well. Face paint now applies
+the preset's three palette masks using the original integer recolouring
+algorithm (including Booker T's custom camouflage colour). Other clothing
+recolouring remains incomplete.
 The separate **Individual costume and skin PUPs** tab retains the previous
 layer-by-layer diagnostic. All 256 stock costume archive orders were matched
 to the native region descriptors. This is still a preview, not an exact final

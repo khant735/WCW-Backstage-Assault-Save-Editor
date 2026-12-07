@@ -159,6 +159,60 @@ class RosterSkinTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Missing or ambiguous member: masks003.pup'):
             assets.costume(58,3)
 
+    def test_booker_t_native_face_paint_recolour(self):
+        from hashlib import sha256
+        from roster_skin import (face_paint_parameters, face_paint_palette,
+                                 INVERSE_BRIGHTNESS, native_brightness)
+        # Original Big Sexy RAM capture: inverse curve at *8010FE44,
+        # and forward curve at 80113658. Both reproduce all 256 bytes.
+        self.assertEqual(sha256(INVERSE_BRIGHTNESS).hexdigest(),
+                         '3cea15b1f509f810898f67f75f8a97d6e9abb7bbc41363d1d97d55f965a7031c')
+        self.assertEqual(sha256(bytes(native_brightness(128,i) for i in range(256))).hexdigest(),
+                         'b8b2199c2deb53463d15db11b076b4aeec31a0a5cdb93ca6f4da128100326658')
+        presets=(Path(__file__).resolve().parents[1]/'resources/costume_presets.bin').read_bytes()
+        booker=[presets[4*984+i*246:4*984+(i+1)*246] for i in range(4)]
+        for p in booker[:2]:
+            self.assertEqual(p[5],34)
+            self.assertEqual(face_paint_parameters(p),(bytes.fromhex('ffde0039'),bytes(4),bytes(4)))
+        sting=presets[58*984:58*984+246]
+        self.assertEqual(face_paint_parameters(sting),(bytes(4),)*3)
+        # The original MIPS routine yields 0085, 010A on the synthetic
+        # grey entries; transparent and unmasked colours must not change.
+        raw=bytearray(pup(2,2,b'\x00\x01\x02\x03',palette(0x03e0,0x4210,0x6318,0x7c00)))
+        raw[0]=1
+        raw[0x10:0x13]=b'\xff'*3
+        raw[0x10+25]=255  # outside the native 25-colour descriptor
+        adjusted=face_paint_palette(raw,booker[0])
+        self.assertEqual(struct.unpack('<256H',adjusted)[:4],(0x03e0,0x0085,0x010a,0x7c00))
+        self.assertEqual(struct.unpack_from('<H',adjusted,50)[0],0x7c00)
+        self.assertEqual(face_paint_palette(raw,booker[1]),adjusted)
+        self.assertIsNone(face_paint_palette(raw,sting))
+        self.assertIsNone(face_paint_palette(raw,booker[2]))
+
+        base=pup(2,2,b'\x00'*4,palette(0x0842))
+        layers=[Resource(f'base/{i}',base) for i in range(8)]
+        mask=Resource('CAW_PSX.BIG/[990] masks022.pup',bytes(raw))
+        head=Resource('COSTUMES.BIG/costu040.big/[0] heads002.pup',
+                      pup(2,2,b'\x00'*4,palette(0x03e0)))
+        records=[head,mask]
+        dark=palette(0x0842)
+        skin=RosterSkin(dark,layers,lambda d:d,booker[0])
+        assets=RosterResources(None,None,None)
+        regions=assets.costume_regions(records,booker[0],skin)
+        expected=[(16,16,16,255),(41,32,0,255),(82,65,0,255),(0,0,255,255)]
+        self.assertEqual(list(skin.image(regions[0]).getdata()),expected)
+        self.assertEqual(list(skin.layer_image(mask).getdata()),expected)
+        # Default colour parameters are a no-op. The unmodified generic PUP
+        # reader is still available for diagnostic source inspection.
+        unchanged=RosterSkin(dark,layers,lambda d:d,sting)
+        self.assertEqual(unchanged.layer_image(mask).getpixel((1,0)),(131,131,131,255))
+        # A later default mask restores the original palette for overlapping
+        # source indices, as in 800EAFD0.
+        raw[0]=2
+        raw[0x110+1]=255
+        overlap=face_paint_palette(raw,booker[0])
+        self.assertEqual(struct.unpack('<256H',overlap)[:4],(0x03e0,0x4210,0x010a,0x7c00))
+
     def test_actual_archive_inventory_order(self):
         import csv
         from collections import defaultdict

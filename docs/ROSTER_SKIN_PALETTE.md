@@ -108,3 +108,43 @@ The shared archive's actual pixels are not available in the current test
 environment; special mask recolour/cutout operations remain unverified.
 Pre-fix saved composite head bindings for affected costumes need to be
 re-saved because their dependency hash now includes an additional source.
+
+## Native face-paint colour parameters
+
+The shared face paint texture is not necessarily the final colour. Group 5
+uses three four-byte colour tuples at preset offsets 0x40, 0x44 and 0x48.
+Booker T costumes 1 and 2 select masks022.pup and have the first tuple
+FF DE 00 39; the remaining two contain the serialized default marker
+94 10 10 00 (converted to zero by the existing preset importer). Sting's
+four slots and Vampiro's four slots use default tuples.
+
+The two head descriptors at 8010ED07 / 8010EE7F reserve 25 source palette
+entries at offset 0x6E. The face paint preview now interprets PUP mask mode
+and the three 256-byte mask tables. The native palette preparation at
+800EC100 remaps the palette and masks, skips the green sentinel, and
+promotes near-black. The reconstruction performs equivalent operations
+in original source-index space, keeping original transparency.
+
+800ECC5C computes mean luminance of a selected mask using 29R+60G+11B
+divided by 100, with 5-bit channels expanded by shifting left three.
+It uses the inverse brightness curve at *8010FE44 to calculate the
+signed luminance offset. 800ECB00 scales the requested RGB by the
+adjusted source luminance divided by 255; 800EC748 / 800EC6C8 / 800EC6F0
+apply the fourth tuple byte's non-linear brightness function. Output is
+quantised to BGR555. Zero tuples restore the original source colours
+under their masks (800EAFD0). Unmasked colours and transparency are
+preserved; later masks override earlier ones. This is restricted to
+face paint and masks, not the generic PUP decoder or clothing.
+
+Verification: the reconstructed forward and inverse 256-byte brightness
+tables exactly match the Big Sexy RAM capture (80113658 and *8010FE44).
+100 deterministic synthetic 25-entry masked palettes matched the result
+of executing the original arithmetic routine at 800ECC5C and its
+helpers, including 50 with Booker T's actual tuple. Regression tests
+check original preset selection, these table hashes, synthetic MIPS
+output, default masks, transparency, unmasked colours and head
+composition. The original CAW_PSX.BIG payload is unavailable in the
+current workspace, so Booker T's final rendered pixel colours are not
+independently verified against gameplay. The derived binding hash for
+heads using non-default face paint now includes a recolour version;
+such previously saved bindings must be re-saved once.
