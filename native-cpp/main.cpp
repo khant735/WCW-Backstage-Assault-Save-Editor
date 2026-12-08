@@ -6,7 +6,7 @@
 #include "roster_names.hpp"
 namespace {
 std::optional<wcw::Save> loaded;
-HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{};
+HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
 bool dirty=false;
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
@@ -50,7 +50,10 @@ void edit(HWND window,int id) {
             if(i<0 || i>=static_cast<int>(wcw::costume_groups.size())) throw std::invalid_argument("Invalid group");
             wcw::set_costume_locked(*loaded,wcw::costume_groups[i],id==131);
         } else if(id==140) wcw::unlock_arena(*loaded,selection(arena));
-        else return;
+        else if(id==150) wcw::set_bonus(*loaded,selection(bonus),selection(bonus_value));
+        else if(id==160) {
+            for(int i=0;i<2;++i) wcw::set_option(*loaded,i,SendMessageW(options[i],BM_GETCHECK,0,0)==BST_CHECKED);
+        } else return;
         dirty=true;
         SetWindowTextW(status,L"Edited in memory. Export a new save to retain changes.");
     } catch(const std::exception&) { MessageBoxW(window,L"Invalid selection.",L"Edit failed",MB_OK|MB_ICONERROR); }
@@ -67,6 +70,8 @@ void open_save(HWND window) {
     try {
         auto data=wcw::load_save(path);
         loaded=data; dirty=false;
+        for(int i=0;i<2;++i) SendMessageW(options[i],BM_SETCHECK,(data[0x20C]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);
+        { int i=selection(bonus); if(i>=0 && i<63) SendMessageW(bonus_value,CB_SETCURSEL,data[0x439+i],0); }
         for(int i=0;i<4;++i) SendMessageW(volumes[i],CB_SETCURSEL,data[0x208+i]<=16?data[0x208+i]:-1,0);
         SetWindowTextW(status,wcw::checksums_valid(data)?L"16 KB save loaded. Checksums valid.":L"16 KB save loaded. Checksum mismatch.");
     } catch(const std::exception&) {
@@ -115,12 +120,33 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             control(window,L"BUTTON",L"Unlock",WS_TABSTOP,400,320,100,30,130);
             control(window,L"BUTTON",L"Lock",WS_TABSTOP,510,320,100,30,131);
             control(window,L"BUTTON",L"Unlock",WS_TABSTOP,380,360,100,30,140);
+            control(window,L"STATIC",L"Bonus attributes",0,20,400,150,25);
+            bonus=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,400,200,250,151);
+            bonus_value=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,400,400,80,250);
+            if(!bonus||!bonus_value) return -1;
+            for(int i=0;i<63;++i) SendMessageW(bonus,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wcw::roster_names[i]));
+            SendMessageW(bonus,CB_SETCURSEL,0,0);
+            populate(bonus_value,wcw::bonus_caps[0]+1);
+            control(window,L"BUTTON",L"Apply bonus",WS_TABSTOP,500,400,120,30,150);
+            options[0]=control(window,L"BUTTON",L"Option bit 0",BS_AUTOCHECKBOX|WS_TABSTOP,20,450,150,25);
+            options[1]=control(window,L"BUTTON",L"Option bit 1",BS_AUTOCHECKBOX|WS_TABSTOP,180,450,150,25);
+            if(!options[0]||!options[1]) return -1;
+            control(window,L"BUTTON",L"Apply options",WS_TABSTOP,350,450,150,30,160);
         }
         return 0;
     case WM_CLOSE:
         if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
         DestroyWindow(window); return 0;
     case WM_COMMAND:
+        if(LOWORD(w)==151 && HIWORD(w)==CBN_SELCHANGE) {
+            int i=selection(bonus);
+            if(i>=0 && i<63) {
+                SendMessageW(bonus_value,CB_RESETCONTENT,0,0);
+                populate(bonus_value,wcw::bonus_caps[i]+1);
+                if(loaded) SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+i],0);
+            }
+            return 0;
+        }
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
