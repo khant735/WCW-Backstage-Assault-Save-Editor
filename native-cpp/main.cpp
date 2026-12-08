@@ -3,6 +3,7 @@
 #include <optional>
 #include "save_io.hpp"
 #include "roster_core.hpp"
+#include "roster_names.hpp"
 namespace {
 std::optional<wcw::Save> loaded;
 HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{};
@@ -93,25 +94,26 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             control(window,L"BUTTON",L"Apply volumes",WS_TABSTOP,300,120,150,30,110);
             control(window,L"STATIC",L"Wrestler ID",0,20,280,150,25);
-            wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,280,100,250);
+            wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,280,200,250);
             control(window,L"STATIC",L"Costume group ID",0,20,320,150,25);
-            costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,320,100,250);
+            costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,320,200,250);
             control(window,L"STATIC",L"Arena",0,20,360,150,25);
             arena=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,360,180,250);
             if(!wrestler||!costume||!arena) return -1;
-            populate(wrestler,64);
+            for(auto name:wcw::roster_names) SendMessageW(wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+            SendMessageW(wrestler,CB_SETCURSEL,0,0);
             for(int i:wcw::costume_groups) {
-                auto label=std::to_wstring(i);
+                auto label=std::wstring(wcw::roster_names[i]);
                 SendMessageW(costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
             }
             SendMessageW(costume,CB_SETCURSEL,0,0);
             for(auto name:{L"Truck Arena",L"Bathrooms",L"Block",L"Media Center",L"Locker Rooms",L"Loading Bay",L"Parking Garage"})
                 SendMessageW(arena,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
             SendMessageW(arena,CB_SETCURSEL,0,0);
-            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,300,280,100,30,120);
-            control(window,L"BUTTON",L"Lock",WS_TABSTOP,410,280,100,30,121);
-            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,300,320,100,30,130);
-            control(window,L"BUTTON",L"Lock",WS_TABSTOP,410,320,100,30,131);
+            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,400,280,100,30,120);
+            control(window,L"BUTTON",L"Lock",WS_TABSTOP,510,280,100,30,121);
+            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,400,320,100,30,130);
+            control(window,L"BUTTON",L"Lock",WS_TABSTOP,510,320,100,30,131);
             control(window,L"BUTTON",L"Unlock",WS_TABSTOP,380,360,100,30,140);
         }
         return 0;
