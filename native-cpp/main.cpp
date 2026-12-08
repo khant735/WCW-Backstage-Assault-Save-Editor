@@ -34,8 +34,8 @@ void show_metadata(HWND w){
     MessageBoxW(w,message.c_str(),L"Save metadata",MB_OK);
 }
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
-    return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
-        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
+    auto h=CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(h)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);return h;
 }
 int selection(HWND h) { return static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0)); }
 void populate(HWND h,int count) {
@@ -541,6 +541,37 @@ void open_hex(HWND owner){
     WNDCLASSW c{};c.lpfnWndProc=hex_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeHex";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&c);
     CreateWindowExW(0,c.lpszClassName,L"Hex editor - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,850,700,owner,nullptr,c.hInstance,nullptr);
 }
+HWND dashboard{},editor{},embedded_hex{},dashboard_meta{},dashboard_status{},dashboard_icon{};
+WNDPROC dashboard_icon_original{};
+LRESULT CALLBACK dashboard_icon_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);RECT rect{};GetClientRect(w,&rect);FillRect(dc,&rect,GetSysColorBrush(COLOR_WINDOW));if(loaded){auto frames=wcw::save_icons(*loaded);if(!frames.empty()){auto& im=frames[icon_frame%frames.size()];std::vector<unsigned> p;for(auto v:im.pixels)p.push_back(v[3]?(unsigned(v[0])<<16)|(unsigned(v[1])<<8)|v[2]:0xffffff);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=16;bi.bmiHeader.biHeight=-16;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(dc,HALFTONE);StretchDIBits(dc,0,0,rect.right,rect.bottom,0,0,16,16,p.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}}EndPaint(w,&ps);return 0;}return CallWindowProcW(dashboard_icon_original,w,msg,wp,lp);
+}
+void show_editor_section(int section){
+    for(HWND h=GetWindow(editor,GW_CHILD);h;h=GetWindow(h,GW_HWNDNEXT)){RECT r{};GetWindowRect(h,&r);POINT p{r.left,r.top};ScreenToClient(editor,&p);int id=GetDlgCtrlID(h);bool visible=false;
+        switch(section){case 2:visible=p.x<630&&p.y>=120&&p.y<260;break;case 3:visible=p.x<630&&p.y>=450&&p.y<490&&id!=206;break;case 4:visible=p.x<630&&p.y>=280&&p.y<320;break;case 5:visible=p.x<630&&p.y>=320&&p.y<360;break;case 6:visible=p.x<630&&p.y>=360&&p.y<400;break;case 7:visible=p.x<630&&p.y>=400&&p.y<450;break;case 8:visible=(p.x>=650&&p.y>=120)||(p.x<630&&p.y>=495&&id!=207);break;default:visible=true;}
+        ShowWindow(h,visible?SW_SHOW:SW_HIDE);}
+    SetWindowTextW(editor,L"WCW Save Editor — editing controls");ShowWindow(editor,SW_SHOW);SetForegroundWindow(editor);
+}
+LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_CREATE){
+        const wchar_t* actions[]={L"Display scale",L"Open",L"Audio settings",L"Options",L"Wrestlers",L"Costumes",L"Arenas",L"CAW bonuses",L"CAW Editor",L"Resource map",L"Game Assets",L"3D Preview",L"Roster Preview",L"Edit byte",L"Toggle bit",L"Reset",L"Diagnostics",L"Export 16 KiB",L"Compare / CSV"};
+        for(int i=0;i<19;++i)control(w,L"BUTTON",actions[i],WS_TABSTOP,8+(i%10)*124,8+(i/10)*30,120,27,500+i);
+        control(w,L"BUTTON",L"Save icon",BS_GROUPBOX,8,72,150,158);
+        dashboard_icon=control(w,L"STATIC",L"",0,19,92,128,128);dashboard_icon_original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(dashboard_icon,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(dashboard_icon_proc)));
+        control(w,L"BUTTON",L"Save information",BS_GROUPBOX,168,72,1090,158);
+        dashboard_meta=control(w,L"STATIC",L"Open a WCW save or memory card",0,182,92,1050,130);
+        dashboard_status=control(w,L"STATIC",L"Open a WCW save or memory card",0,8,234,1240,24);
+        WNDCLASSW h{};h.lpfnWndProc=hex_proc;h.hInstance=GetModuleHandleW(nullptr);h.lpszClassName=L"WCWEmbeddedHex";h.hCursor=LoadCursorW(nullptr,IDC_ARROW);h.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&h);
+        embedded_hex=CreateWindowExW(0,h.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,260,1260,430,w,nullptr,h.hInstance,nullptr);
+        SetTimer(w,1,250,nullptr);return 0;
+    }
+    if(msg==WM_SIZE&&embedded_hex){MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
+    if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));SetWindowTextW(dashboard_meta,m.c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
+    if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i>=2&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
+    if(msg==WM_CLOSE){if(dirty&&MessageBoxW(w,L"Discard unsaved changes?",L"Close",MB_YESNO)!=IDYES)return 0;DestroyWindow(w);return 0;}
+    if(msg==WM_DESTROY){KillTimer(w,1);if(IsWindow(editor))DestroyWindow(editor);PostQuitMessage(0);return 0;}
+    return DefWindowProcW(w,msg,wp,lp);
+}
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
@@ -664,6 +695,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_CLOSE:
+        if(dashboard&&IsWindow(dashboard)){ShowWindow(window,SW_HIDE);return 0;}
         if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
         DestroyWindow(window); return 0;
     case WM_COMMAND:
@@ -737,7 +769,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1220, 720,
         nullptr, nullptr, instance, nullptr);
     if (!window) return 2;
-    ShowWindow(window, show);
+    editor=window;
+    WNDCLASSW dc{};dc.lpfnWndProc=dashboard_proc;dc.hInstance=instance;dc.lpszClassName=L"WCWNativeDashboard";dc.hCursor=LoadCursorW(nullptr,IDC_ARROW);dc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&dc);
+    dashboard=CreateWindowExW(0,dc.lpszClassName,L"WCW Save Research Editor v26 — Native",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,nullptr,nullptr,instance,nullptr);if(!dashboard)return 2;ShowWindow(dashboard,show);
     MSG msg{};
     BOOL result;
     while ((result = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
