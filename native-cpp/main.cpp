@@ -8,6 +8,8 @@
 #include "moveset_core.hpp"
 #include "psx_disc.hpp"
 #include "resource_export.hpp"
+#include "roster_composite.hpp"
+#include <memory>
 #include <vector>
 namespace {
 std::optional<wcw::Save> loaded;
@@ -245,6 +247,70 @@ void extract_disc(HWND window) {
         MessageBoxW(window,msg.c_str(),L"Extract All",MB_OK);
     }catch(const std::exception&){MessageBoxW(window,L"Disc extraction failed. Check image and destination.",L"Game Assets",MB_OK|MB_ICONERROR);}
 }
+struct PreviewState {
+    std::unique_ptr<wcw::PSXDisc> disc;
+    std::vector<wcw::CompositedRegion> regions;
+    HWND wrestler{},costume{},region{},mirror{},info{};
+};
+LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    auto s=reinterpret_cast<PreviewState*>(GetWindowLongPtrW(w,GWLP_USERDATA));
+    if(msg==WM_CREATE){
+        s=new PreviewState;SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
+        control(w,L"BUTTON",L"Open disc...",WS_TABSTOP,12,12,110,28,1);
+        s->wrestler=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,132,12,210,300);
+        for(auto n:wcw::roster_names)SendMessageW(s->wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
+        SendMessageW(s->wrestler,CB_SETCURSEL,0,0);
+        s->costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,352,12,80,150);
+        populate(s->costume,4);
+        control(w,L"BUTTON",L"Load costume",WS_TABSTOP,442,12,120,28,2);
+        s->region=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,50,210,280,3);
+        s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
+        s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,85,650,30);
+        return 0;
+    }
+    if(msg==WM_COMMAND&&s){
+        try{
+            if(LOWORD(wp)==1&&HIWORD(wp)==BN_CLICKED){
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
+                d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
+                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,L"Disc loaded.");}
+            }else if(LOWORD(wp)==2&&HIWORD(wp)==BN_CLICKED){
+                if(!s->disc)throw std::runtime_error("Open disc first");
+                wcw::RosterResources resources(*s->disc);
+                auto c=resources.costume(selection(s->wrestler),selection(s->costume));
+                auto skin=resources.skin(c.preset);
+                s->regions=wcw::composite_costume(c,skin);
+                SendMessageW(s->region,CB_RESETCONTENT,0,0);
+                for(auto& r:s->regions){std::wstring n(r.name.begin(),r.name.end());SendMessageW(s->region,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
+                SendMessageW(s->region,CB_SETCURSEL,0,0);SendMessageW(s->mirror,BM_SETCHECK,BST_UNCHECKED,0);
+                std::wstring info(skin.palette_name.begin(),skin.palette_name.end());SetWindowTextW(s->info,info.c_str());
+            }else if(LOWORD(wp)==3&&HIWORD(wp)==CBN_SELCHANGE){
+                int i=selection(s->region);if(i>=0&&std::size_t(i)<s->regions.size())SendMessageW(s->mirror,BM_SETCHECK,s->regions[i].name=="Legs back"?BST_CHECKED:BST_UNCHECKED,0);
+            }
+        }catch(const std::exception& e){std::string m=e.what();std::wstring t(m.begin(),m.end());MessageBoxW(w,t.c_str(),L"Roster preview error",MB_OK|MB_ICONERROR);}
+        InvalidateRect(w,nullptr,TRUE);return 0;
+    }
+    if(msg==WM_PAINT){
+        PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);
+        if(s){int i=selection(s->region);if(i>=0&&std::size_t(i)<s->regions.size()){
+            auto im=wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED);
+            std::vector<std::uint32_t> pixels;pixels.reserve(im.pixels.size());
+            for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
+            BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-static_cast<LONG>(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((rect.right-24)/static_cast<int>(im.width),(rect.bottom-120)/static_cast<int>(im.height)));
+            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,120,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+        }}EndPaint(w,&ps);return 0;
+    }
+    if(msg==WM_SIZE){InvalidateRect(w,nullptr,TRUE);return 0;}
+    if(msg==WM_NCDESTROY){delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
+    return DefWindowProcW(w,msg,wp,lp);
+}
+void open_roster_preview(HWND owner){
+    WNDCLASSW c{};c.lpfnWndProc=preview_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeRosterPreview";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
+    RegisterClassW(&c);
+    auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
+    if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
+}
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
@@ -256,6 +322,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(!status) return -1;
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        control(window,L"BUTTON",L"Roster Previewer...",WS_TABSTOP,620,70,180,30,201);
         control(window,L"BUTTON",L"Extract All disc assets...",WS_TABSTOP,380,70,220,30,200);
         {
             constexpr const wchar_t* names[]={L"Speech Volume",L"Music Volume",L"Crowd Volume",L"Sound FX"};
@@ -375,6 +442,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==201 && HIWORD(w)==BN_CLICKED) { open_roster_preview(window); return 0; }
         if(LOWORD(w)==200 && HIWORD(w)==BN_CLICKED) { extract_disc(window); return 0; }
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
