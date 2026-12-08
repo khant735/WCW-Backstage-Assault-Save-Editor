@@ -4,11 +4,13 @@
 #include "save_io.hpp"
 #include "roster_core.hpp"
 #include "roster_names.hpp"
-#include "caw_core.hpp"
+#include "appearance_core.hpp"
+#include <vector>
 namespace {
 std::optional<wcw::Save> loaded;
 HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
 HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_apply{};
+HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_bytes[4]{}, preset_wrestler{}, preset_costume{};
 bool dirty=false;
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
@@ -21,6 +23,35 @@ void populate(HWND h,int count) {
         SendMessageW(h,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
     }
     SendMessageW(h,CB_SETCURSEL,0,0);
+}
+void refresh_appearance() {
+    if(!appearance_group) return;
+    int g=selection(appearance_group), slot=selection(caw_slot);
+    if(g<0 || g>=40) return;
+    auto r=wcw::group_at(g);
+    SendMessageW(appearance_value,CB_RESETCONTENT,0,0);
+    populate(appearance_value,r.count);
+    SendMessageW(appearance_param,CB_RESETCONTENT,0,0);
+    populate(appearance_param,r.n);
+    if(loaded && slot>=0 && slot<8) {
+        auto b=wcw::caw_base(slot);
+        SendMessageW(appearance_value,CB_SETCURSEL,(*loaded)[b+r.selector],0);
+        if(r.n) for(int i=0;i<4;++i) SendMessageW(appearance_bytes[i],CB_SETCURSEL,(*loaded)[b+r.param+i],0);
+    }
+}
+std::vector<std::uint8_t> read_database(HWND window,std::size_t size) {
+    wchar_t path[32768]{};
+    OPENFILENAMEW dlg{};
+    dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
+    dlg.lpstrFilter=L"Binary database (*.bin)\\0*.bin\\0";
+    dlg.lpstrFile=path; dlg.nMaxFile=32768;
+    dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetOpenFileNameW(&dlg)) return {};
+    std::ifstream in(std::filesystem::path(path),std::ios::binary);
+    std::vector<std::uint8_t> data(size);
+    if(!in.read(reinterpret_cast<char*>(data.data()),data.size()) || in.peek()!=std::char_traits<char>::eof() || in.bad())
+        throw std::runtime_error("Invalid database size");
+    return data;
 }
 void refresh_caw() {
     int slot=selection(caw_slot);
@@ -36,6 +67,7 @@ void refresh_caw() {
         for(int i=0;i<8;++i) SendMessageW(caw_attr[i],CB_SETCURSEL,v.attrs[i],0);
         SendMessageW(caw_points,CB_SETCURSEL,v.points,0);
     }
+    refresh_appearance();
     EnableWindow(caw_apply,editable);
     for(auto h:caw_name) EnableWindow(h,editable);
     for(auto h:caw_attr) EnableWindow(h,editable);
@@ -94,6 +126,31 @@ void edit(HWND window,int id) {
             wcw::set_caw(staged,slot,attrs,selection(caw_points));
             *loaded=staged;
             refresh_caw();
+        } else if(id>=180 && id<=183) {
+            int slot=selection(caw_slot), g=selection(appearance_group);
+            if(id==180) wcw::set_appearance_selector(*loaded,slot,g,selection(appearance_value));
+            if(id==181) {
+                std::array<std::uint8_t,4> bytes{};
+                for(int i=0;i<4;++i) {
+                    int v=selection(appearance_bytes[i]);
+                    if(v<0 || v>255) throw std::invalid_argument("Invalid colour byte");
+                    bytes[i]=static_cast<std::uint8_t>(v);
+                }
+                wcw::set_colour_parameter(*loaded,slot,g,selection(appearance_param),bytes);
+            }
+            if(id==182) {
+                std::size_t size=0;
+                for(auto r:wcw::groups) size+=r.count*r.n*4;
+                auto blob=read_database(window,size);
+                if(blob.empty()) return;
+                wcw::set_appearance_with_defaults(*loaded,slot,g,selection(appearance_value),blob);
+            }
+            if(id==183) {
+                auto blob=read_database(window,64*984);
+                if(blob.empty()) return;
+                wcw::import_costume_preset(*loaded,slot,selection(preset_wrestler),selection(preset_costume),blob);
+            }
+            refresh_appearance();
         } else return;
         dirty=true;
         SetWindowTextW(status,L"Edited in memory. Export a new save to retain changes.");
@@ -194,6 +251,27 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             populate(caw_points,71);
             caw_apply=control(window,L"BUTTON",L"Apply CAW",WS_TABSTOP,760,545,120,30,170);
             caw_status=control(window,L"STATIC",L"",0,650,585,250,40);
+            control(window,L"STATIC",L"CAW appearance group",0,920,120,220,25);
+            appearance_group=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920,145,200,250,184);
+            populate(appearance_group,40);
+            appearance_value=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920,180,100,250);
+            control(window,L"BUTTON",L"Apply selector",WS_TABSTOP,1030,180,140,30,180);
+            control(window,L"BUTTON",L"Apply with defaults...",WS_TABSTOP,920,220,250,30,182);
+            control(window,L"STATIC",L"Colour parameter index",0,920,260,220,25);
+            appearance_param=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,285,100,150,185);
+            for(int i=0;i<4;++i) {
+                appearance_bytes[i]=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920+i*65,325,60,250);
+                populate(appearance_bytes[i],256);
+            }
+            control(window,L"BUTTON",L"Apply colour bytes",WS_TABSTOP,920,365,250,30,181);
+            control(window,L"STATIC",L"Original costume preset",0,920,410,250,25);
+            preset_wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920,440,250,250);
+            for(auto name:wcw::roster_names) SendMessageW(preset_wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+            SendMessageW(preset_wrestler,CB_SETCURSEL,0,0);
+            preset_costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,475,100,150);
+            for(auto name:{L"Costume 1",L"Costume 2",L"Costume 3",L"Costume 4"}) SendMessageW(preset_costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+            SendMessageW(preset_costume,CB_SETCURSEL,0,0);
+            control(window,L"BUTTON",L"Import preset database...",WS_TABSTOP,920,515,250,30,183);
             refresh_caw();
         }
         return 0;
@@ -201,6 +279,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
         DestroyWindow(window); return 0;
     case WM_COMMAND:
+        if(LOWORD(w)==184 && HIWORD(w)==CBN_SELCHANGE) { refresh_appearance(); return 0; }
+        if(LOWORD(w)==185 && HIWORD(w)==CBN_SELCHANGE) {
+            if(loaded) { int slot=selection(caw_slot), g=selection(appearance_group), p=selection(appearance_param); if(slot>=0 && g>=0 && p>=0 && p<wcw::group_at(g).n) for(int i=0;i<4;++i) SendMessageW(appearance_bytes[i],CB_SETCURSEL,(*loaded)[wcw::caw_base(slot)+wcw::group_at(g).param+p*4+i],0); }
+            return 0;
+        }
         if(LOWORD(w)==171 && HIWORD(w)==CBN_SELCHANGE) { refresh_caw(); return 0; }
         if(LOWORD(w)==151 && HIWORD(w)==CBN_SELCHANGE) {
             int i=selection(bonus);
@@ -233,7 +316,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!RegisterClassW(&wc)) return 1;
     HWND window = CreateWindowExW(0, class_name,
         L"WCW Backstage Assault Save Editor - Native Prototype",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 960, 720,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1220, 720,
         nullptr, nullptr, instance, nullptr);
     if (!window) return 2;
     ShowWindow(window, show);
