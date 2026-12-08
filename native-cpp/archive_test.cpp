@@ -1,7 +1,7 @@
 #include "ea_decode.hpp"
 #include "resource_export.hpp"
 #include "psx_disc.hpp"
-#include "texture_core.hpp"
+#include "roster_composite.hpp"
 int main(){
     using wcw::Bytes;
     if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0xff,65,66,67}).bytes!=Bytes{65,66,67})return 1;
@@ -21,5 +21,16 @@ int main(){
     if(wcw::psx_color(31)!=wcw::Pixel{255,0,0,255}||wcw::psx_color(0)!=wcw::Pixel{0,0,0,0})return 10;
     auto im=wcw::raw_texture(Bytes{31,0,0,124},2,1,4,0,16);
     if(im.pixels[1]!=wcw::Pixel{0,0,255,255})return 11;
+    Bytes preset(246);preset[1]=6; preset[0]=7;
+    if(wcw::skin_selection(preset)!=std::pair<unsigned,std::string>{2,"SKINT106.pal"})return 12;
+    preset[0x40]=0x94;preset[0x41]=0x10;preset[0x42]=0x10;
+    if(wcw::colour_parameters(preset,5)[0]!=wcw::Pixel{})return 13;
+    auto spans=wcw::partition_costume_layers({"heads001.pup","pants101.pup"},preset);
+    if(spans.size()!=11||spans[0].second!=1||spans[9].second!=2)return 14;
+    wcw::Image base{2,1,{{255,0,0,255},{0,0,255,255}}};
+    wcw::Image overlay{2,1,{{0,255,0,0},{255,255,0,255}}};
+    wcw::composite_overlay(base,overlay);
+    if(base.pixels[0]!=wcw::Pixel{255,0,0,255}||base.pixels[1]!=wcw::Pixel{255,255,0,255})return 15;
+    if(wcw::preview_region({"Legs back",base,{}},true).pixels[0]!=base.pixels[1])return 16;
     return 0;
 }
