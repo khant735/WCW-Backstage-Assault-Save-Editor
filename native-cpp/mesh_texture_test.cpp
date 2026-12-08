@@ -1,7 +1,7 @@
 #include "mesh_atlas.hpp"
 #include "png_core.hpp"
 #ifdef _WIN32
-#include "wic_texture.hpp"
+#include "model_session.hpp"
 #endif
 int main(){
  std::istringstream in("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl skin\nf 1/1 2/2 3/3\n");
