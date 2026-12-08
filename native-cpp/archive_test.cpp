@@ -1,5 +1,6 @@
 #include "ea_decode.hpp"
-#include "resource_tree.hpp"
+#include "resource_export.hpp"
+#include "psx_disc.hpp"
 int main(){
     using wcw::Bytes;
     if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0xff,65,66,67}).bytes!=Bytes{65,66,67})return 1;
@@ -15,5 +16,6 @@ int main(){
     if(!tree.error.empty()||tree.children.size()!=1||tree.children[0].original!=Bytes{42})return 7;
     auto decoded=wcw::candidate_decode(Bytes{0x10,0xfb,0,0,1,0xfd,42});
     if(!decoded||decoded->bytes!=Bytes{42}||decoded->provisional)return 8;
+    if(wcw::safe_component("../a")!="%2E%2E%2Fa")return 9;
     return 0;
 }
