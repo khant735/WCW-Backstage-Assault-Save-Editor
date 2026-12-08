@@ -265,6 +265,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Load costume",WS_TABSTOP,442,12,120,28,2);
         s->region=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,50,210,280,3);
         s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
+        control(w,L"BUTTON",L"Export BMP...",WS_TABSTOP,420,50,140,28,5);
         s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,85,650,30);
         return 0;
     }
@@ -280,10 +281,23 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 auto c=resources.costume(selection(s->wrestler),selection(s->costume));
                 auto skin=resources.skin(c.preset);
                 s->regions=wcw::composite_costume(c,skin);
+                for(auto& r:skin.layers)s->regions.push_back({"Skin: "+r.name,wcw::render_pup(wcw::RosterResources::decoded(r.data),skin.palette),{r.path}});
+                for(auto& r:c.textures)s->regions.push_back({"PUP: "+r.name,wcw::render_pup(wcw::RosterResources::decoded(r.data)),{r.path}});
                 SendMessageW(s->region,CB_RESETCONTENT,0,0);
                 for(auto& r:s->regions){std::wstring n(r.name.begin(),r.name.end());SendMessageW(s->region,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
                 SendMessageW(s->region,CB_SETCURSEL,0,0);SendMessageW(s->mirror,BM_SETCHECK,BST_UNCHECKED,0);
                 std::wstring info(skin.palette_name.begin(),skin.palette_name.end());SetWindowTextW(s->info,info.c_str());
+            }else if(LOWORD(wp)==5&&HIWORD(wp)==BN_CLICKED){
+                int i=selection(s->region);if(i<0||std::size_t(i)>=s->regions.size())throw std::runtime_error("Select a texture");
+                auto im=wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED);
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"Bitmap (*.bmp)\0*.bmp\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"bmp";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+                if(GetSaveFileNameW(&d)){
+                    std::vector<std::uint8_t> bytes(54+im.pixels.size()*4);
+                    auto put=[&](unsigned at,unsigned v,unsigned n){for(unsigned k=0;k<n;++k)bytes[at+k]=static_cast<std::uint8_t>(v>>(8*k));};
+                    bytes[0]='B';bytes[1]='M';put(2,static_cast<unsigned>(bytes.size()),4);put(10,54,4);put(14,40,4);put(18,im.width,4);put(22,0u-im.height,4);put(26,1,2);put(28,32,2);put(34,static_cast<unsigned>(im.pixels.size()*4),4);
+                    for(std::size_t k=0;k<im.pixels.size();++k){auto p=im.pixels[k];bytes[54+4*k]=p[2];bytes[55+4*k]=p[1];bytes[56+4*k]=p[0];bytes[57+4*k]=p[3];}
+                    wcw::write_payload(path,bytes);
+                }
             }else if(LOWORD(wp)==3&&HIWORD(wp)==CBN_SELCHANGE){
                 int i=selection(s->region);if(i>=0&&std::size_t(i)<s->regions.size())SendMessageW(s->mirror,BM_SETCHECK,s->regions[i].name=="Legs back"?BST_CHECKED:BST_UNCHECKED,0);
             }
