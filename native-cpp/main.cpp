@@ -21,6 +21,12 @@ HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_a
 HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_bytes[4]{}, preset_wrestler{}, preset_costume{};
 HWND copy_source{}, copy_parameters{};
 bool dirty=false;
+std::wstring save_metadata;
+void show_metadata(HWND w){
+    if(!loaded)return;
+    auto message=save_metadata+L"\nCurrent CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"))+L"\nUnsaved edits: "+(dirty?L"Yes":L"No");
+    MessageBoxW(w,message.c_str(),L"Save metadata",MB_OK);
+}
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
@@ -206,12 +212,17 @@ void open_save(HWND window) {
     wchar_t path[32768]{};
     OPENFILENAMEW dlg{};
     dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
-    dlg.lpstrFilter=L"Save files (*.sav)\0*.sav\0All files\0*.*\0";
+    dlg.lpstrFilter=L"PS1 saves and cards\0*.sav;*.mcd;*.bin\0All files\0*.*\0";
     dlg.lpstrFile=path; dlg.nMaxFile=32768;
     dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(!GetOpenFileNameW(&dlg)) return;
     try {
         auto data=wcw::load_save(path);
+        std::size_t n=0;while(n<64&&data[4+n])++n;
+        std::wstring title;
+        if(n){auto src=reinterpret_cast<const char*>(data.data()+4);int count=MultiByteToWideChar(932,0,src,static_cast<int>(n),nullptr,0);if(count>0){title.resize(count);MultiByteToWideChar(932,0,src,static_cast<int>(n),title.data(),count);}}
+        auto size=std::filesystem::file_size(path);
+        save_metadata=L"Title: "+(title.empty()?std::wstring(L"Untitled"):title)+L"\nFile: "+std::filesystem::path(path).filename().wstring()+L"\nSource format: "+(size==131072?L"PS1 memory card":L"Raw save")+L"\nSource bytes: "+std::to_wstring(size)+L"\nSave bytes: 16384\nIcon frames: "+std::to_wstring(wcw::save_icons(data).size());
         loaded=data; dirty=false;
         refresh_caw();
         for(int i=0;i<2;++i) SendMessageW(options[i],BM_SETCHECK,(data[0x20C]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);
@@ -423,6 +434,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         SetTimer(window,250,250,nullptr);
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        control(window,L"BUTTON",L"Save metadata...",WS_TABSTOP,1000,70,160,30,205);
         control(window,L"BUTTON",L"Game Assets...",WS_TABSTOP,810,70,180,30,202);
         control(window,L"BUTTON",L"Roster Previewer...",WS_TABSTOP,620,70,180,30,201);
         control(window,L"BUTTON",L"Extract All disc assets...",WS_TABSTOP,380,70,220,30,200);
@@ -544,6 +556,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==205 && HIWORD(w)==BN_CLICKED) { show_metadata(window); return 0; }
         if(LOWORD(w)==202 && HIWORD(w)==BN_CLICKED) { open_assets(window); return 0; }
         if(LOWORD(w)==201 && HIWORD(w)==BN_CLICKED) { open_roster_preview(window); return 0; }
         if(LOWORD(w)==200 && HIWORD(w)==BN_CLICKED) { extract_disc(window); return 0; }
