@@ -30,6 +30,8 @@ HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_byte
 HWND copy_source{}, copy_parameters{};
 bool dirty=false;
 std::wstring save_metadata;
+std::wstring metadata_values[8];
+HWND metadata_labels[8]{},metadata_fields[8]{};
 void show_metadata(HWND w){
     if(!loaded)return;
     auto message=save_metadata+L"\nCurrent CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"))+L"\nUnsaved edits: "+(dirty?L"Yes":L"No");
@@ -231,6 +233,13 @@ void open_save(HWND window) {
         if(n){auto src=reinterpret_cast<const char*>(data.data()+4);int count=MultiByteToWideChar(932,0,src,static_cast<int>(n),nullptr,0);if(count>0){title.resize(count);MultiByteToWideChar(932,0,src,static_cast<int>(n),title.data(),count);}}
         auto size=std::filesystem::file_size(path);
         save_metadata=L"Title: "+(title.empty()?std::wstring(L"Untitled"):title)+L"\nFile: "+std::filesystem::path(path).filename().wstring()+L"\nSource format: "+(size==131072?L"PS1 memory card":L"Raw save")+L"\nSource bytes: "+std::to_wstring(size)+L"\nSave bytes: 16384\nIcon frames: "+std::to_wstring(wcw::save_icons(data).size());
+        metadata_values[0]=title.empty()?L"Untitled":title;
+        metadata_values[1]=std::filesystem::path(path).filename().wstring();
+        metadata_values[2]=size==131072?L"PS1 memory card (extracted)":L"PS1 RAW single save";
+        metadata_values[3]=size==131072?L"SLUS-01274 / WCWBSA":L"SLUS-01274 / WCWBSA (expected)";
+        metadata_values[4]=size==131072?L"North America":L"North America (expected)";
+        metadata_values[5]=L"16,384 bytes / "+std::to_wstring(data[3])+L" blocks (header)";
+        metadata_values[6]=std::to_wstring(wcw::save_icons(data).size());
         loaded=data; baseline=data; dirty=false;
         refresh_caw();
         for(int i=0;i<2;++i) SendMessageW(options[i],BM_SETCHECK,(data[0x20C]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);
@@ -435,7 +444,9 @@ void open_assets(HWND owner){
 }
 static unsigned icon_frame=0;
 static HWND icon_animate{},icon_filter{};
-struct HexState {HWND list{},offset{},value{},detail{},jump{},colour{},category{};std::optional<wcw::Save> snapshot;WNDPROC original{};std::size_t selected=0x204;};
+struct HexState {HWND list{},offset{},value{},detail{},jump{},colour{},category{},legend[13]{};std::optional<wcw::Save> snapshot;WNDPROC original{};std::size_t selected=0x204;};
+const wchar_t* hex_categories[]={L"Header",L"Icon",L"CRC",L"Settings",L"Unlocks",L"Scores",L"Progression?",L"Identity",L"Appearance",L"Moveset",L"Attributes",L"Unknown",L"Padding?"};
+constexpr unsigned hex_colours[]={0x475569,0x7e22ce,0xb91c1c,0x854d0e,0x15803d,0xc2410c,0x0f766e,0x1d4ed8,0xbe185d,0x4338ca,0x4d7c0f,0x737373,0x64748b};
 void hex_detail(HexState& s,std::size_t o){
     if(!loaded||o>=loaded->size())return;
     auto f=wcw::hex_field(o);std::wostringstream d;d<<std::uppercase<<std::hex<<L"0x"<<o<<L" | "<<f.category<<L": "<<f.name<<L" | 0x"<<f.start<<L"-0x"<<f.end-1<<L" | Original "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current "<<unsigned((*loaded)[o]);
@@ -485,7 +496,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Inspect",WS_TABSTOP,360,12,90,25,1);
         control(w,L"BUTTON",L"Apply byte",WS_TABSTOP,460,12,100,25,2);
         s->detail=control(w,L"STATIC",L"* = modified row. Header and CRC bytes protected.",0,12,45,760,28);
-        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,105,780,500,3);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,155,780,500,3);
         s->jump=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,570,12,210,300,4);
         for(auto n:{L"Header",L"Audio settings",L"Unlock flags",L"Progression mask",L"Hall of Champions",L"Progression table",L"Packed state"})SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         for(int i=1;i<=8;++i){auto n=L"CAW "+std::to_wstring(i);SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
@@ -494,6 +505,8 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->category=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,130,75,220,300,6);
         for(auto n:{L"All categories",L"Header",L"Icon",L"CRC",L"Settings",L"Unlocks",L"Scores",L"Progression?",L"Identity",L"Appearance",L"Moveset",L"Attributes",L"Unknown",L"Padding?"})SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         SendMessageW(s->category,CB_SETCURSEL,0,0);
+        ShowWindow(s->category,SW_HIDE);
+        for(int i=0;i<13;++i){s->legend[i]=control(w,L"BUTTON",hex_categories[i],BS_AUTOCHECKBOX|WS_TABSTOP,12+(i%7)*110,100+(i/7)*24,110,22,30+i);SendMessageW(s->legend[i],BM_SETCHECK,BST_CHECKED,0);}
         s->snapshot=loaded;SetTimer(w,1,300,nullptr);
         s->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(s->list,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(hex_list_proc)));
         SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(hex_font),TRUE);hex_refresh(*s);return 0;
@@ -506,7 +519,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             FillRect(dc,&d->rcItem,GetSysColorBrush(COLOR_WINDOW));
             TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);int cw=tm.tmAveCharWidth,x=d->rcItem.left+3,y=d->rcItem.top+2;
             unsigned o=d->itemID*16;wchar_t t[16];swprintf_s(t,L"%04X",o);SetTextColor(dc,RGB(80,80,80));TextOutW(dc,x,y,t,4);
-            for(unsigned j=0;j<16;++j){auto f=wcw::hex_field(o+j);auto rgb=f.rgb;if(s){wchar_t cat[64]{};GetWindowTextW(s->category,cat,64);if(SendMessageW(s->colour,BM_GETCHECK,0,0)!=BST_CHECKED||(selection(s->category)>0&&std::wstring(cat)!=f.category))rgb=0x333333;}auto v=(*loaded)[o+j];int bx=x+(6+3*j)*cw;
+            for(unsigned j=0;j<16;++j){auto f=wcw::hex_field(o+j);auto rgb=f.rgb;if(s){wchar_t cat[64]{};GetWindowTextW(s->category,cat,64);if(SendMessageW(s->colour,BM_GETCHECK,0,0)!=BST_CHECKED||(selection(s->category)>0&&std::wstring(cat)!=f.category))rgb=0x333333;}if(s)for(int k=0;k<13;++k)if(std::wstring(f.category)==hex_categories[k]&&SendMessageW(s->legend[k],BM_GETCHECK,0,0)!=BST_CHECKED)rgb=0x333333;auto v=(*loaded)[o+j];int bx=x+(6+3*j)*cw;
                 if(s){auto selected=wcw::hex_field(s->selected);if(o+j>=selected.start&&o+j<selected.end){RECT b{bx,y,bx+2*cw,y+tm.tmHeight};auto brush=CreateSolidBrush(RGB(205,230,255));FillRect(dc,&b,brush);DeleteObject(brush);}}
                 if(baseline&&(*baseline)[o+j]!=v){RECT b{bx,y,bx+2*cw,y+tm.tmHeight};auto brush=CreateSolidBrush(RGB(255,225,140));FillRect(dc,&b,brush);DeleteObject(brush);}
                 SetTextColor(dc,RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));swprintf_s(t,L"%02X",unsigned(v));TextOutW(dc,bx,y,t,2);
@@ -518,7 +531,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_COMMAND&&s&&loaded){
         try{
             auto id=LOWORD(wp);
-            if(id==5||id==6){InvalidateRect(s->list,nullptr,FALSE);return 0;}
+            if(id==5||id==6||(id>=30&&id<43)){InvalidateRect(s->list,nullptr,FALSE);return 0;}
             if(id==4&&HIWORD(wp)==CBN_SELCHANGE){int i=selection(s->jump);constexpr unsigned targets[]={0,0x200,0x280,0x298,0x2a0,0x3be,0x478};if(i>=0&&i<15){auto o=i<7?targets[i]:0x504+(i-7)*0x398;hex_select(*s,o);SendMessageW(s->list,LB_SETTOPINDEX,o/16,0);}return 0;}
             if(id==3&&HIWORD(wp)==LBN_SELCHANGE){auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);if(i!=LB_ERR){wchar_t t[16];swprintf_s(t,L"%04X",unsigned(i)*16);SetWindowTextW(s->offset,t);}}
             if(id==1||id==2||id==3){
@@ -534,7 +547,8 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }catch(const std::exception&){MessageBoxW(w,L"Invalid hexadecimal value or protected offset.",L"Hex editor",MB_OK|MB_ICONERROR);}return 0;
     }
     if(msg==WM_TIMER&&s&&wp==1){if(s->snapshot!=loaded){s->snapshot=loaded;hex_refresh(*s);hex_detail(*s,s->selected);}return 0;}
-    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,105,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-117),TRUE);return 0;}
+    if(msg==WM_CTLCOLORBTN&&s){int id=GetDlgCtrlID(reinterpret_cast<HWND>(lp));if(id>=30&&id<43){auto rgb=hex_colours[id-30];SetTextColor(reinterpret_cast<HDC>(wp),RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));SetBkMode(reinterpret_cast<HDC>(wp),TRANSPARENT);return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));}}
+    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,155,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-167),TRUE);return 0;}
     if(msg==WM_NCDESTROY){KillTimer(w,1);delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     return DefWindowProcW(w,msg,wp,lp);
 }
@@ -561,14 +575,15 @@ LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Save icon",BS_GROUPBOX,8,72,150,158);
         dashboard_icon=control(w,L"STATIC",L"",0,19,92,128,128);dashboard_icon_original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(dashboard_icon,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(dashboard_icon_proc)));
         control(w,L"BUTTON",L"Save information",BS_GROUPBOX,168,72,1090,158);
-        dashboard_meta=control(w,L"STATIC",L"Open a WCW save or memory card",0,182,92,1050,130);
+        const wchar_t* labels[]={L"Title:",L"File:",L"Format:",L"Product / identifier:",L"Region:",L"Save size / blocks:",L"Icon frames:",L"Game CRC16:"};
+        for(int i=0;i<8;++i){int x=182+(i/4)*520,y=96+(i%4)*30;metadata_labels[i]=control(w,L"STATIC",labels[i],0,x,y,150,25);metadata_fields[i]=control(w,L"STATIC",L"-",0,x+152,y,350,25);}
         dashboard_status=control(w,L"STATIC",L"Open a WCW save or memory card",0,8,234,1240,24);
         WNDCLASSW h{};h.lpfnWndProc=hex_proc;h.hInstance=GetModuleHandleW(nullptr);h.lpszClassName=L"WCWEmbeddedHex";h.hCursor=LoadCursorW(nullptr,IDC_ARROW);h.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&h);
         embedded_hex=CreateWindowExW(0,h.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,260,1260,430,w,nullptr,h.hInstance,nullptr);
         SetTimer(w,1,250,nullptr);return 0;
     }
-    if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
-    if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));SetWindowTextW(dashboard_meta,m.c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
+    if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);int col=std::max(200,(width-190)/2);for(int i=0;i<8;++i){int x=182+(i/4)*col,y=96+(i%4)*30;MoveWindow(metadata_labels[i],x,y,145,25,TRUE);MoveWindow(metadata_fields[i],x+145,y,std::max(50,col-150),25,TRUE);}for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
+    if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));metadata_values[7]=wcw::checksums_valid(*loaded)?L"Valid":L"Needs repair on export";for(int i=0;i<8;++i)SetWindowTextW(metadata_fields[i],metadata_values[i].c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
     if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i>=2&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
     if(msg==WM_CLOSE){if(dirty&&MessageBoxW(w,L"Discard unsaved changes?",L"Close",MB_YESNO)!=IDYES)return 0;DestroyWindow(w);return 0;}
     if(msg==WM_DESTROY){KillTimer(w,1);if(IsWindow(editor))DestroyWindow(editor);PostQuitMessage(0);return 0;}
