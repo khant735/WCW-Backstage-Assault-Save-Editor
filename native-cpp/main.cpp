@@ -11,6 +11,7 @@ std::optional<wcw::Save> loaded;
 HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
 HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_apply{};
 HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_bytes[4]{}, preset_wrestler{}, preset_costume{};
+HWND copy_source{}, copy_parameters{};
 bool dirty=false;
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
@@ -151,6 +152,10 @@ void edit(HWND window,int id) {
                 wcw::import_costume_preset(*loaded,slot,selection(preset_wrestler),selection(preset_costume),blob);
             }
             refresh_appearance();
+        } else if(id==186) {
+            std::array<int,1> groups{selection(appearance_group)};
+            wcw::copy_appearance_groups(*loaded,selection(caw_slot),*loaded,selection(copy_source),groups,SendMessageW(copy_parameters,BM_GETCHECK,0,0)==BST_CHECKED);
+            refresh_appearance();
         } else return;
         dirty=true;
         SetWindowTextW(status,L"Edited in memory. Export a new save to retain changes.");
@@ -272,6 +277,12 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             for(auto name:{L"Costume 1",L"Costume 2",L"Costume 3",L"Costume 4"}) SendMessageW(preset_costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
             SendMessageW(preset_costume,CB_SETCURSEL,0,0);
             control(window,L"BUTTON",L"Import preset database...",WS_TABSTOP,920,515,250,30,183);
+            control(window,L"STATIC",L"Copy selected group from slot",0,920,550,260,20);
+            copy_source=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,575,70,200);
+            populate(copy_source,8);
+            copy_parameters=control(window,L"BUTTON",L"Include colour bytes",BS_AUTOCHECKBOX|WS_TABSTOP,995,575,180,25);
+            SendMessageW(copy_parameters,BM_SETCHECK,BST_CHECKED,0);
+            control(window,L"BUTTON",L"Copy group",WS_TABSTOP,920,610,250,30,186);
             refresh_caw();
         }
         return 0;
