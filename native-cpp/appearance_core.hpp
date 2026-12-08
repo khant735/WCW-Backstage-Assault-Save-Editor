@@ -93,4 +93,31 @@ inline void import_costume_preset(Save& data,int slot,int wrestler,int costume,s
     if(cursor!=246) throw std::invalid_argument("Invalid trailing fields");
     data=staged;
 }
+inline void set_appearance_with_defaults(Save& data,int slot,int g,int value,std::span<const std::uint8_t> blob) {
+    auto v=caw_values(data,slot); require_editable(v);
+    auto r=group_at(g);
+    if(g==0 || r.flag || value<0 || value>=r.count) throw std::invalid_argument("Invalid or protected selector");
+    std::size_t total=0, offset=0;
+    for(int i=0;i<40;++i) {
+        if(i==g) offset=total;
+        total+=groups[i].count*groups[i].n*4;
+    }
+    if(blob.size()!=total) throw std::invalid_argument("Invalid default database");
+    auto params=blob.subspan(offset+value*r.n*4,r.n*4);
+    data[v.base+r.selector]=static_cast<std::uint8_t>(value);
+    std::copy(params.begin(),params.end(),data.begin()+v.base+r.param);
+}
+inline void copy_appearance_groups(Save& data,int slot,const Save& source,int source_slot,std::span<const int> selected,bool parameters=true) {
+    auto t=caw_values(data,slot), s=caw_values(source,source_slot);
+    require_editable(t); require_editable(s);
+    auto staged=data;
+    for(int g:selected) {
+        auto r=group_at(g);
+        auto value=source[s.base+r.selector];
+        if(g==0 || g==21 || g==31 || value>=r.count) throw std::invalid_argument("Protected or invalid source selector");
+        staged[t.base+r.selector]=value;
+        if(parameters) std::copy_n(source.begin()+s.base+r.param,r.n*4,staged.begin()+t.base+r.param);
+    }
+    data=staged;
+}
 }
