@@ -21,6 +21,8 @@
 #include <cmath>
 #include <vector>
 namespace {
+#pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+HFONT ui_font{},hex_font{};
 std::optional<wcw::Save> loaded,baseline;
 HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
 HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_apply{};
@@ -35,7 +37,7 @@ void show_metadata(HWND w){
 }
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     auto h=CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
-        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(h)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);return h;
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(h)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(ui_font),TRUE);return h;
 }
 int selection(HWND h) { return static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0)); }
 void populate(HWND h,int count) {
@@ -436,7 +438,7 @@ static HWND icon_animate{},icon_filter{};
 struct HexState {HWND list{},offset{},value{},detail{},jump{},colour{},category{};std::optional<wcw::Save> snapshot;WNDPROC original{};std::size_t selected=0x204;};
 void hex_detail(HexState& s,std::size_t o){
     if(!loaded||o>=loaded->size())return;
-    auto f=wcw::hex_field(o);std::wostringstream d;d<<std::uppercase<<std::hex<<L"0x"<<o<<L" | "<<f.category<<L": "<<f.name<<L" | 0x"<<f.start<<L"–0x"<<f.end-1<<L" | Original "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current "<<unsigned((*loaded)[o]);
+    auto f=wcw::hex_field(o);std::wostringstream d;d<<std::uppercase<<std::hex<<L"0x"<<o<<L" | "<<f.category<<L": "<<f.name<<L" | 0x"<<f.start<<L"-0x"<<f.end-1<<L" | Original "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current "<<unsigned((*loaded)[o]);
     SetWindowTextW(s.detail,d.str().c_str());
 }
 void hex_select(HexState& s,std::size_t o){
@@ -448,7 +450,7 @@ LRESULT CALLBACK hex_list_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_MOUSEMOVE||msg==WM_LBUTTONDOWN){
         auto hit=SendMessageW(w,LB_ITEMFROMPOINT,0,lp);
         if(!HIWORD(hit)&&LOWORD(hit)<1024){
-            auto dc=GetDC(w);auto old=SelectObject(dc,GetStockObject(ANSI_FIXED_FONT));TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);SelectObject(dc,old);ReleaseDC(w,dc);
+            auto dc=GetDC(w);auto old=SelectObject(dc,hex_font);TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);SelectObject(dc,old);ReleaseDC(w,dc);
             RECT rr{};SendMessageW(w,LB_GETITEMRECT,LOWORD(hit),reinterpret_cast<LPARAM>(&rr));
             int x=static_cast<short>(LOWORD(lp))-rr.left-3;
             if(tm.tmAveCharWidth>0&&x>=0){int col=x/tm.tmAveCharWidth,j=-1;if(col>=6&&col<54&&(col-6)%3<2)j=(col-6)/3;else if(col>=56&&col<72)j=col-56;
@@ -494,13 +496,13 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         SendMessageW(s->category,CB_SETCURSEL,0,0);
         s->snapshot=loaded;SetTimer(w,1,300,nullptr);
         s->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(s->list,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(hex_list_proc)));
-        SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(ANSI_FIXED_FONT)),TRUE);hex_refresh(*s);return 0;
+        SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(hex_font),TRUE);hex_refresh(*s);return 0;
     }
     if(msg==WM_MEASUREITEM){auto m=reinterpret_cast<MEASUREITEMSTRUCT*>(lp);if(m->CtlID==3){m->itemHeight=20;return TRUE;}}
     if(msg==WM_DRAWITEM&&loaded){
         auto d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);
         if(d->CtlID==3&&d->itemID!=UINT(-1)&&d->itemID<1024){
-            auto dc=d->hDC;auto old=SelectObject(dc,GetStockObject(ANSI_FIXED_FONT));SetBkMode(dc,TRANSPARENT);
+            auto dc=d->hDC;auto old=SelectObject(dc,hex_font);SetBkMode(dc,TRANSPARENT);
             FillRect(dc,&d->rcItem,GetSysColorBrush(COLOR_WINDOW));
             TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);int cw=tm.tmAveCharWidth,x=d->rcItem.left+3,y=d->rcItem.top+2;
             unsigned o=d->itemID*16;wchar_t t[16];swprintf_s(t,L"%04X",o);SetTextColor(dc,RGB(80,80,80));TextOutW(dc,x,y,t,4);
@@ -526,7 +528,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 wchar_t t[16];swprintf_s(t,L"%02X",unsigned((*loaded)[o]));SetWindowTextW(s->value,t);
                 std::wostringstream d;d<<L"Offset 0x"<<std::hex<<o<<L" | "<<(wcw::editable(o)?L"Editable":L"Protected")<<L" | Original: "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current: "<<unsigned((*loaded)[o]);
                 s->selected=o;InvalidateRect(s->list,nullptr,FALSE);
-                auto f=wcw::hex_field(o);d<<L" | "<<f.category<<L": "<<f.name<<L" [0x"<<f.start<<L"–0x"<<f.end-1<<L"]";
+                auto f=wcw::hex_field(o);d<<L" | "<<f.category<<L": "<<f.name<<L" [0x"<<f.start<<L"-0x"<<f.end-1<<L"]";
                 SetWindowTextW(s->detail,d.str().c_str());SendMessageW(s->list,LB_SETTOPINDEX,o/16,0);
             }
         }catch(const std::exception&){MessageBoxW(w,L"Invalid hexadecimal value or protected offset.",L"Hex editor",MB_OK|MB_ICONERROR);}return 0;
@@ -550,12 +552,12 @@ void show_editor_section(int section){
     for(HWND h=GetWindow(editor,GW_CHILD);h;h=GetWindow(h,GW_HWNDNEXT)){RECT r{};GetWindowRect(h,&r);POINT p{r.left,r.top};ScreenToClient(editor,&p);int id=GetDlgCtrlID(h);bool visible=false;
         switch(section){case 2:visible=p.x<630&&p.y>=120&&p.y<260;break;case 3:visible=p.x<630&&p.y>=450&&p.y<490&&id!=206;break;case 4:visible=p.x<630&&p.y>=280&&p.y<320;break;case 5:visible=p.x<630&&p.y>=320&&p.y<360;break;case 6:visible=p.x<630&&p.y>=360&&p.y<400;break;case 7:visible=p.x<630&&p.y>=400&&p.y<450;break;case 8:visible=(p.x>=650&&p.y>=120)||(p.x<630&&p.y>=495&&id!=207);break;default:visible=true;}
         ShowWindow(h,visible?SW_SHOW:SW_HIDE);}
-    SetWindowTextW(editor,L"WCW Save Editor — editing controls");ShowWindow(editor,SW_SHOW);SetForegroundWindow(editor);
+    SetWindowTextW(editor,L"WCW Save Editor - editing controls");ShowWindow(editor,SW_SHOW);SetForegroundWindow(editor);
 }
 LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_CREATE){
         const wchar_t* actions[]={L"Display scale",L"Open",L"Audio settings",L"Options",L"Wrestlers",L"Costumes",L"Arenas",L"CAW bonuses",L"CAW Editor",L"Resource map",L"Game Assets",L"3D Preview",L"Roster Preview",L"Edit byte",L"Toggle bit",L"Reset",L"Diagnostics",L"Export 16 KiB",L"Compare / CSV"};
-        for(int i=0;i<19;++i)control(w,L"BUTTON",actions[i],WS_TABSTOP,8+(i%10)*124,8+(i/10)*30,120,27,500+i);
+        for(int i=0;i<19;++i)control(w,L"BUTTON",actions[i],WS_TABSTOP,8+(i%10)*124,8+(i/10)*28,120,25,500+i);
         control(w,L"BUTTON",L"Save icon",BS_GROUPBOX,8,72,150,158);
         dashboard_icon=control(w,L"STATIC",L"",0,19,92,128,128);dashboard_icon_original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(dashboard_icon,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(dashboard_icon_proc)));
         control(w,L"BUTTON",L"Save information",BS_GROUPBOX,168,72,1090,158);
@@ -565,7 +567,7 @@ LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         embedded_hex=CreateWindowExW(0,h.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,260,1260,430,w,nullptr,h.hInstance,nullptr);
         SetTimer(w,1,250,nullptr);return 0;
     }
-    if(msg==WM_SIZE&&embedded_hex){MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
+    if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
     if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));SetWindowTextW(dashboard_meta,m.c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
     if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i>=2&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
     if(msg==WM_CLOSE){if(dirty&&MessageBoxW(w,L"Discard unsaved changes?",L"Close",MB_YESNO)!=IDYES)return 0;DestroyWindow(w);return 0;}
@@ -757,6 +759,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
 }
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    SetProcessDPIAware();
+    ui_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+    hex_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,FIXED_PITCH,L"Consolas");
     WNDCLASSW wc{};
     wc.lpfnWndProc = window_proc;
     wc.hInstance = instance;
@@ -771,12 +776,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!window) return 2;
     editor=window;
     WNDCLASSW dc{};dc.lpfnWndProc=dashboard_proc;dc.hInstance=instance;dc.lpszClassName=L"WCWNativeDashboard";dc.hCursor=LoadCursorW(nullptr,IDC_ARROW);dc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&dc);
-    dashboard=CreateWindowExW(0,dc.lpszClassName,L"WCW Save Research Editor v26 — Native",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,nullptr,nullptr,instance,nullptr);if(!dashboard)return 2;ShowWindow(dashboard,show);
+    dashboard=CreateWindowExW(0,dc.lpszClassName,L"WCW Save Research Editor v26 - Native",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,std::min(1280,GetSystemMetrics(SM_CXSCREEN)-24),std::min(720,GetSystemMetrics(SM_CYSCREEN)-80),nullptr,nullptr,instance,nullptr);if(!dashboard)return 2;ShowWindow(dashboard,show);
     MSG msg{};
     BOOL result;
     while ((result = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    DeleteObject(ui_font);DeleteObject(hex_font);
     return result == -1 ? 3 : static_cast<int>(msg.wParam);
 }
