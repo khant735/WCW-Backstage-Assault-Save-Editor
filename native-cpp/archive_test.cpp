@@ -1,5 +1,5 @@
 #include "ea_decode.hpp"
-#include "big_core.hpp"
+#include "resource_tree.hpp"
 int main(){
     using wcw::Bytes;
     if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0xff,65,66,67}).bytes!=Bytes{65,66,67})return 1;
@@ -10,5 +10,10 @@ int main(){
     auto entries=wcw::big_entries(big);
     if(entries.size()!=1||entries[0].name!="a"||entries[0].offset!=14||entries[0].size!=1)return 5;
     try{wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0,0,0xfc});return 6;}catch(const std::runtime_error&){}
+    wcw::TraversalBudget budget;
+    auto tree=wcw::resource_tree("test.big",big,budget);
+    if(!tree.error.empty()||tree.children.size()!=1||tree.children[0].original!=Bytes{42})return 7;
+    auto decoded=wcw::candidate_decode(Bytes{0x10,0xfb,0,0,1,0xfd,42});
+    if(!decoded||decoded->bytes!=Bytes{42}||decoded->provisional)return 8;
     return 0;
 }
