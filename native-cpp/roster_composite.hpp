@@ -1,0 +1,58 @@
+#pragma once
+#include "roster_resources.hpp"
+namespace wcw {
+using ColourSpec=std::pair<int,unsigned>;
+inline std::optional<ColourSpec> family_colour(const std::string& f){
+    static const std::map<std::string,ColourSpec> m={
+    {"face_1",{2,12}},{"hair_0",{3,20}},{"hair_1",{3,20}},{"headb0",{4,15}},{"masks0",{5,25}},{"tatne0",{6,2}},{"glass0",{7,10}},{"tatba0",{9,8}},{"tatch0",{10,8}},{"faceh0",{11,10}},{"earri0",{12,5}},{"neck20",{15,10}},{"neckt0",{16,10}},{"neckt1",{16,10}},{"glove0",{22,22}},{"glove1",{22,22}},{"elbwp0",{24,15}},{"elbwp1",{24,15}},{"armba0",{25,22}},{"armba1",{25,22}},{"belts0",{29,15}},{"belts1",{29,15}},{"pantp0",{30,25}},{"pantp1",{30,25}}};
+    if(m.contains(f))return m.at(f);
+    if(f.size()!=6)return {};
+    int i=f.back()-'0';
+    if(i>=0&&i<6&&f.starts_with("tshir"))return ColourSpec{13,i<4?32u:25u};
+    if(i>=0&&i<6&&f.starts_with("jacke"))return ColourSpec{14,i<4?32u:25u};
+    if(i>=0&&i<3&&f.starts_with("neckl"))return ColourSpec{15,10};
+    if(i>=0&&i<4&&f.starts_with("armmi"))return ColourSpec{23,22};
+    if(i>=0&&i<3&&f.starts_with("pants"))return ColourSpec{28,25};
+    if(i>=0&&i<3&&f.starts_with("boots"))return ColourSpec{38,25};
+    return {};
+}
+inline std::vector<std::optional<ColourSpec>> region_specs(unsigned region,const std::vector<std::string>& names,std::span<const std::uint8_t> preset){
+    std::vector<std::optional<ColourSpec>> specs;
+    for(auto& n:names){auto f=n.substr(0,6);auto s=family_colour(f);
+        if(f=="lgoch0"&&region==2)s=ColourSpec{18,16};
+        if(f.starts_with("tatar")&&region>=4&&region<=7)s=ColourSpec{26+int((region-4)%2),5};
+        specs.push_back(s);}
+    for(auto prefix:{"tatle","kneep"}){
+        int group=std::string(prefix)=="tatle"?34:36;unsigned count=group==34?3:7;
+        std::vector<std::size_t> positions;
+        for(std::size_t i=0;i<names.size();++i)if(names[i].starts_with(prefix))positions.push_back(i);
+        if(positions.size()==2){specs[positions[0]]=ColourSpec{group,count};specs[positions[1]]=ColourSpec{group+1,count};}
+        else if(positions.size()==1){auto i=positions[0];auto selector=std::stoul(names[i].substr(6,2),nullptr,16);
+            bool a=preset[group]==selector,b=preset[group+1]==selector;
+            if(a&&(!b||colour_parameters(preset,group)==colour_parameters(preset,group+1)))specs[i]=ColourSpec{group,count};
+            else if(b&&!a)specs[i]=ColourSpec{group+1,count};}
+    }return specs;
+}
+struct CompositedRegion {std::string name;Image image;std::vector<std::string> sources;};
+inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c,const SkinResources& skin){
+    if(skin.layers.size()!=8)throw std::runtime_error("Skin layer count");
+    std::vector<Image> bases;for(auto& r:skin.layers)bases.push_back(render_pup(RosterResources::decoded(r.data),skin.palette));
+    std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+    auto spans=partition_costume_layers(names,c.preset);std::vector<CompositedRegion> out;
+    for(unsigned region=0;region<spans.size();++region){
+        auto [first,end]=spans[region];auto layout=regions_layout[region];
+        if(layout.base<0&&first==end)continue;
+        std::optional<Image> image;std::vector<std::string> sources;
+        if(layout.base>=0){image=bases[layout.base];sources.push_back(skin.layers[layout.base].path);}
+        auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
+        for(auto i=first;i<end;++i){auto& r=c.textures[i];auto raw=RosterResources::decoded(r.data);std::vector<std::uint8_t> pal;
+            if(auto spec=specs[i-first])pal=masked_palette(raw,colour_parameters(c.preset,spec->first),spec->second);
+            auto layer=render_pup(raw,pal,true,!pal.empty());
+            if(image)composite_overlay(*image,layer);else image=std::move(layer);sources.push_back(r.path);}
+        out.push_back({layout.name,std::move(*image),std::move(sources)});
+    }return out;
+}
+inline Image preview_region(const CompositedRegion& region,bool mirror){
+    auto im=region.image;if(mirror)for(unsigned y=0;y<im.height;++y)std::reverse(im.pixels.begin()+y*im.width,im.pixels.begin()+(y+1)*im.width);return im;
+}
+}
