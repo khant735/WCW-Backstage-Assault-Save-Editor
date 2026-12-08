@@ -11,6 +11,7 @@
 #include "roster_composite.hpp"
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
+#include "png_core.hpp"
 #include "hex_core.hpp"
 #include "hex_fields.hpp"
 #include <iomanip>
@@ -265,6 +266,10 @@ void extract_disc(HWND window) {
         MessageBoxW(window,msg.c_str(),L"Extract All",MB_OK);
     }catch(const std::exception&){MessageBoxW(window,L"Disc extraction failed. Check image and destination.",L"Game Assets",MB_OK|MB_ICONERROR);}
 }
+void export_png_dialog(HWND w,const wcw::Image& im){
+    wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"PNG image (*.png)\0*.png\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"png";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(GetSaveFileNameW(&d))wcw::write_payload(path,wcw::encode_png(im));
+}
 struct PreviewState {
     std::unique_ptr<wcw::PSXDisc> disc;
     std::vector<wcw::CompositedRegion> regions;
@@ -284,6 +289,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->region=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,50,210,280,3);
         s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
         control(w,L"BUTTON",L"Export BMP...",WS_TABSTOP,420,50,140,28,5);
+        control(w,L"BUTTON",L"Export PNG...",WS_TABSTOP,568,50,140,28,6);
         s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,85,650,30);
         return 0;
     }
@@ -305,6 +311,9 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 for(auto& r:s->regions){std::wstring n(r.name.begin(),r.name.end());SendMessageW(s->region,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
                 SendMessageW(s->region,CB_SETCURSEL,0,0);SendMessageW(s->mirror,BM_SETCHECK,BST_UNCHECKED,0);
                 std::wstring info(skin.palette_name.begin(),skin.palette_name.end());SetWindowTextW(s->info,info.c_str());
+            }else if(LOWORD(wp)==6&&HIWORD(wp)==BN_CLICKED){
+                int i=selection(s->region);if(i<0||std::size_t(i)>=s->regions.size())throw std::runtime_error("Select a texture");
+                export_png_dialog(w,wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED));
             }else if(LOWORD(wp)==5&&HIWORD(wp)==BN_CLICKED){
                 int i=selection(s->region);if(i<0||std::size_t(i)>=s->regions.size())throw std::runtime_error("Select a texture");
                 auto im=wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED);
@@ -368,6 +377,7 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Up",WS_TABSTOP,258,12,60,28,3);
         control(w,L"BUTTON",L"Export resource",WS_TABSTOP,326,12,140,28,4);
         control(w,L"BUTTON",L"Preview current",WS_TABSTOP,474,12,140,28,5);
+        control(w,L"BUTTON",L"Export PNG...",WS_TABSTOP,200,78,140,28,8);
         control(w,L"BUTTON",L"Extract nested tree...",WS_TABSTOP,12,78,180,28,7);
         control(w,L"STATIC",L"Image",0,625,16,45,22);
         s->index=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,672,12,55,26);
@@ -392,6 +402,7 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             else if(id==5&&s->browser&&!s->listing){
                 wchar_t a[16]{},b[16]{};GetWindowTextW(s->index,a,16);GetWindowTextW(s->palette,b,16);
                 s->image=s->browser->preview(static_cast<unsigned>(std::stoul(a)),static_cast<unsigned>(std::stoul(b)));
+            }else if(id==8&&HIWORD(wp)==BN_CLICKED){if(!s->image)throw std::runtime_error("Preview an image first");export_png_dialog(w,*s->image);
             }else if(id==7&&s->browser&&!s->listing){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrTitle=L"Enter a new extraction folder name";d.lpstrFilter=L"All files\0*.*\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetSaveFileNameW(&d)){
