@@ -12,6 +12,7 @@ struct ModelWindow {
     std::unique_ptr<VulkanTransport> renderer;
     double yaw=.4,pitch=.15,zoom=1,roll=0,panx=0,pany=0;
     POINT last{};bool dragging=false;
+    bool wire=false,grid=false,axes=false,compass=false;
     bool direct=false,vsync=true,linear=false,fullscreen=false; unsigned width=512,height=512; WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)}; LONG_PTR old_style{};
     std::filesystem::path dll,mp,ap;
     using Clock=std::chrono::steady_clock;
@@ -29,6 +30,16 @@ struct ModelWindow {
     std::filesystem::path temp;
     std::vector<std::uint8_t> pixels;
     ~ModelWindow(){renderer.reset();if(!temp.empty()){std::error_code ec;std::filesystem::remove_all(temp,ec);}}
+    void overlay(HDC dc,RECT r){
+        auto m=camera_matrix(model.mesh.vertices,yaw,pitch,zoom,panx,pany,roll,false,width,height);
+        auto project=[&](std::array<double,3> v){double x=m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],y=m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13];return POINT{LONG((x+1)*r.right/2),LONG((y+1)*r.bottom/2)};};
+        auto line=[&](POINT a,POINT b){MoveToEx(dc,a.x,a.y,nullptr);LineTo(dc,b.x,b.y);};
+        auto pen=CreatePen(PS_SOLID,1,RGB(120,140,150));auto old=SelectObject(dc,pen);
+        if(grid)for(int i=-5;i<=5;++i){double t=i*.1;line(project({t,-.5,-.5}),project({t,-.5,.5}));line(project({-.5,-.5,t}),project({.5,-.5,t}));}
+        if(wire){for(auto& f:model.mesh.faces)for(size_t i=0;i<f.corners.size();++i)line(project(model.mesh.vertices.at(f.corners[i].vertex)),project(model.mesh.vertices.at(f.corners[(i+1)%f.corners.size()].vertex)));}
+        SelectObject(dc,old);DeleteObject(pen);
+        if(axes||compass){SetBkMode(dc,TRANSPARENT);for(int i=0;i<3;++i){auto color=i==0?RGB(255,70,70):i==1?RGB(70,230,90):RGB(80,150,255);auto p=CreatePen(PS_SOLID,4,color);old=SelectObject(dc,p);std::array<double,3> v{};v[i]=.65;auto a=project({0,0,0}),b=project(v);wchar_t label=L'X'+i;SetTextColor(dc,color);if(axes){line(a,b);TextOutW(dc,b.x,b.y,&label,1);}if(compass){POINT o{75,75},end{o.x+LONG(m[i*4]*width/std::min(width,height)*40/zoom),o.y+LONG(m[i*4+1]*height/std::min(width,height)*40/zoom)};line(o,end);TextOutW(dc,end.x,end.y,&label,1);}SelectObject(dc,old);DeleteObject(p);}}
+    }
     void render(HWND w){if(!renderer)return;auto start=std::chrono::steady_clock::now();pixels=renderer->render(camera_matrix(model.mesh.vertices,yaw,pitch,zoom,panx,pany,roll,false,width,height));for(size_t i=0;i<pixels.size();i+=4)std::swap(pixels[i],pixels[i+2]);if(!direct)InvalidateRect(w,nullptr,FALSE);double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();auto title=L"Native Vulkan | "+std::to_wstring(width)+L" x "+std::to_wstring(height)+L" | "+(direct?L"Direct":L"Off-screen")+L" | "+std::to_wstring(ms)+L" ms/frame";auto now=Clock::now();if(now-last_title>std::chrono::milliseconds(250)){SetWindowTextW(w,title.c_str());last_title=now;}}
 };
 inline std::filesystem::path model_pick(HWND owner,const wchar_t* filter){
@@ -48,8 +59,8 @@ inline LRESULT CALLBACK model_window_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         case WM_SIZE:if(s&&s->renderer&&wp!=SIZE_MINIMIZED){KillTimer(w,1);SetTimer(w,1,150,nullptr);}return 0;
         case WM_TIMER:if(s&&wp==1){KillTimer(w,1);s->rebuild(w);s->render(w);}return 0;
         case WM_COMMAND:if(s&&LOWORD(wp)==901){s->start_benchmark(w);return 0;}break;
-        case WM_KEYDOWN:if(s){switch(wp){case VK_F5:s->start_benchmark(w);return 0;case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case VK_F11:s->toggle_fullscreen(w);return 0;case VK_F2:s->direct=!s->direct;s->rebuild(w);break;case VK_F3:s->vsync=!s->vsync;s->rebuild(w);break;case VK_F4:s->linear=!s->linear;s->rebuild(w);break;case VK_LEFT:s->yaw-=.05;break;case VK_RIGHT:s->yaw+=.05;break;case VK_UP:s->pitch-=.05;break;case VK_DOWN:s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->pany-=5;break;case 'S':s->pany+=5;break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
-        case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);if(s&&s->direct){EndPaint(w,&ps);return 0;}RECT r{};GetClientRect(w,&r);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));if(s&&!s->pixels.empty()){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=s->width;bi.bmiHeader.biHeight=-static_cast<LONG>(s->height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;StretchDIBits(dc,0,0,r.right,r.bottom,0,0,s->width,s->height,s->pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}EndPaint(w,&ps);return 0;}
+        case WM_KEYDOWN:if(s){switch(wp){case VK_F5:s->start_benchmark(w);return 0;case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case VK_F11:s->toggle_fullscreen(w);return 0;case '1':s->wire=!s->wire;goto overlay_mode;case '2':s->grid=!s->grid;goto overlay_mode;case '3':s->axes=!s->axes;goto overlay_mode;case '4':s->compass=!s->compass;overlay_mode:if(s->direct){s->direct=false;s->rebuild(w);}break;case VK_F2:s->direct=!s->direct;if(s->direct)s->wire=s->grid=s->axes=s->compass=false;s->rebuild(w);break;case VK_F3:s->vsync=!s->vsync;s->rebuild(w);break;case VK_F4:s->linear=!s->linear;s->rebuild(w);break;case VK_LEFT:s->yaw-=.05;break;case VK_RIGHT:s->yaw+=.05;break;case VK_UP:s->pitch-=.05;break;case VK_DOWN:s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->pany-=5;break;case 'S':s->pany+=5;break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
+        case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);if(s&&s->direct){EndPaint(w,&ps);return 0;}RECT r{};GetClientRect(w,&r);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));if(s&&!s->pixels.empty()){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=s->width;bi.bmiHeader.biHeight=-static_cast<LONG>(s->height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;StretchDIBits(dc,0,0,r.right,r.bottom,0,0,s->width,s->height,s->pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);s->overlay(dc,r);}EndPaint(w,&ps);return 0;}
         case WM_NCDESTROY:SetWindowLongPtrW(w,GWLP_USERDATA,0);return DefWindowProcW(w,msg,wp,lp);
         }
     }catch(const std::exception& e){if(s)s->stop_benchmark(w,false);MessageBoxA(w,e.what(),"Model preview error",MB_ICONERROR);return 0;}
