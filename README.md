@@ -1,6 +1,33 @@
 # WCW Backstage Assault Save Editor
 
-Experimental Python/Tkinter editor for 16 KiB raw WCW Backstage Assault PS1 saves and compatible PC recompilation saves.
+Save editor for 16 KiB raw WCW Backstage Assault PS1 saves and compatible PC recompilation saves.
+
+## Development update — transition to native C++ (8 December 2026)
+
+Active development has shifted from Python/Tkinter to a full native C++20 port following a suspected false-positive Windows Defender detection in the final Python application build before the transition.
+
+The affected [Windows Save Editor build #435](https://github.com/khant735/WCW-Backstage-Assault-Save-Editor/actions/runs/47945844259) completed successfully on 7 December 2026, but the packaged executable was subsequently quarantined repeatedly on the developer's Windows system.
+
+### Reported Windows Defender detection
+
+| Field | Reported value |
+| --- | --- |
+| Detection | `Behavior:Win32/DefenseEvasion.A!ml` |
+| Threat ID | `2147738096` |
+| Severity | Severe |
+| Category | Suspicious behaviour |
+| Affected file | `WCWBackstageAssaultSaveEditor.exe` |
+| Action | Quarantined |
+| Date | 7 December 2026 |
+| Build | #435 — Python 3.12 / PyInstaller 6.12.0 |
+
+The project treats this as a suspected false positive, potentially associated with the self-extracting Python/PyInstaller packaging. Microsoft has not independently confirmed that classification, and the precise trigger has not been established. This is not a detection of Python itself. A successful build is not proof of malware absence.
+
+### Native development
+
+The [native-cpp branch](https://github.com/khant735/WCW-Backstage-Assault-Save-Editor/tree/native-cpp) is now the focus of development. The goal is full feature and interface parity with the original editor, using native Win32 controls, C++20, CMake/MSVC and the existing Vulkan rendering technology, without requiring Python, Tkinter or PyInstaller at runtime. The original Python implementation and research remain available for reference. Native compilation does not guarantee that antivirus false positives will never occur.
+
+The screenshots and feature descriptions below document the original Python implementation and serve as a reference for the ongoing native port.
 
 ## Screenshots
 
