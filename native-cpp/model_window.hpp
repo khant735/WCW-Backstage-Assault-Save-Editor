@@ -37,9 +37,17 @@ inline LRESULT CALLBACK model_window_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     }catch(const std::exception& e){MessageBoxA(w,e.what(),"Model preview error",MB_ICONERROR);return 0;}
     return DefWindowProcW(w,msg,wp,lp);
 }
+inline std::filesystem::path discover_model_renderer(){
+    wchar_t exe[32768]{};auto n=GetModuleFileNameW(nullptr,exe,32768);if(!n||n>=32768)return {};
+    auto root=std::filesystem::path(exe).parent_path();
+    for(auto dir:{root/L"vulkan",root/L"resources"/L"vulkan",root}){
+        auto dll=dir/L"WCWVulkanRenderer.dll";
+        if(std::filesystem::is_regular_file(dll)&&std::filesystem::is_regular_file(dir/L"shaders"/L"mesh.vert.spv")&&std::filesystem::is_regular_file(dir/L"shaders"/L"mesh.frag.spv"))return dll;
+    }return {};
+}
 inline void open_model_window(HWND owner){
     auto obj=model_pick(owner,L"Wavefront OBJ (*.obj)\0*.obj\0");if(obj.empty())return;
-    auto dll=model_pick(owner,L"Vulkan renderer DLL (*.dll)\0*.dll\0");if(dll.empty())return;
+    auto dll=discover_model_renderer();if(dll.empty())dll=model_pick(owner,L"Vulkan renderer DLL (*.dll)\0*.dll\0");if(dll.empty())return;
     auto s=std::make_unique<ModelWindow>();s->model=load_model_session(obj);
     std::array<double,3> lo=s->model.mesh.vertices.front(),hi=lo;
     for(auto v:s->model.mesh.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v[i]);hi[i]=std::max(hi[i],v[i]);}
