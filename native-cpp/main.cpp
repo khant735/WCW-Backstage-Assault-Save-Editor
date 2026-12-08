@@ -496,17 +496,17 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Inspect",WS_TABSTOP,360,12,90,25,1);
         control(w,L"BUTTON",L"Apply byte",WS_TABSTOP,460,12,100,25,2);
         s->detail=control(w,L"STATIC",L"* = modified row. Header and CRC bytes protected.",0,12,45,760,28);
-        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,155,780,500,3);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,168,780,500,3);
         s->jump=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,570,12,210,300,4);
         for(auto n:{L"Header",L"Audio settings",L"Unlock flags",L"Progression mask",L"Hall of Champions",L"Progression table",L"Packed state"})SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         for(int i=1;i<=8;++i){auto n=L"CAW "+std::to_wstring(i);SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
-        s->colour=control(w,L"BUTTON",L"Colour hex",BS_AUTOCHECKBOX|WS_TABSTOP,12,75,110,20,5);
+        s->colour=control(w,L"BUTTON",L"Colour hex",BS_AUTOCHECKBOX|WS_TABSTOP,12,75,140,28,5);
         SendMessageW(s->colour,BM_SETCHECK,BST_CHECKED,0);
         s->category=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,130,75,220,300,6);
         for(auto n:{L"All categories",L"Header",L"Icon",L"CRC",L"Settings",L"Unlocks",L"Scores",L"Progression?",L"Identity",L"Appearance",L"Moveset",L"Attributes",L"Unknown",L"Padding?"})SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         SendMessageW(s->category,CB_SETCURSEL,0,0);
         ShowWindow(s->category,SW_HIDE);
-        for(int i=0;i<13;++i){s->legend[i]=control(w,L"BUTTON",hex_categories[i],BS_AUTOCHECKBOX|WS_TABSTOP,12+(i%7)*110,100+(i/7)*24,110,22,30+i);SendMessageW(s->legend[i],BM_SETCHECK,BST_CHECKED,0);}
+        for(int i=0;i<13;++i){s->legend[i]=control(w,L"BUTTON",hex_categories[i],BS_AUTOCHECKBOX|WS_TABSTOP,12+(i%7)*150,104+(i/7)*30,146,28,30+i);SendMessageW(s->legend[i],BM_SETCHECK,BST_CHECKED,0);}
         s->snapshot=loaded;SetTimer(w,1,300,nullptr);
         s->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(s->list,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(hex_list_proc)));
         SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(hex_font),TRUE);hex_refresh(*s);return 0;
@@ -547,8 +547,9 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }catch(const std::exception&){MessageBoxW(w,L"Invalid hexadecimal value or protected offset.",L"Hex editor",MB_OK|MB_ICONERROR);}return 0;
     }
     if(msg==WM_TIMER&&s&&wp==1){if(s->snapshot!=loaded){s->snapshot=loaded;hex_refresh(*s);hex_detail(*s,s->selected);}return 0;}
+    if(msg==WM_CTLCOLORSTATIC){SetBkMode(reinterpret_cast<HDC>(wp),TRANSPARENT);return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));}
     if(msg==WM_CTLCOLORBTN&&s){int id=GetDlgCtrlID(reinterpret_cast<HWND>(lp));if(id>=30&&id<43){auto rgb=hex_colours[id-30];SetTextColor(reinterpret_cast<HDC>(wp),RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));SetBkMode(reinterpret_cast<HDC>(wp),TRANSPARENT);return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));}}
-    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,155,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-167),TRUE);return 0;}
+    if(msg==WM_SIZE&&s){int cell=std::max(110,(int(LOWORD(lp))-24)/7);for(int i=0;i<13;++i)MoveWindow(s->legend[i],12+(i%7)*cell,104+(i/7)*30,cell-2,28,TRUE);MoveWindow(s->list,12,168,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-180),TRUE);return 0;}
     if(msg==WM_NCDESTROY){KillTimer(w,1);delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     return DefWindowProcW(w,msg,wp,lp);
 }
@@ -569,6 +570,7 @@ void show_editor_section(int section){
     SetWindowTextW(editor,L"WCW Save Editor - editing controls");ShowWindow(editor,SW_SHOW);SetForegroundWindow(editor);
 }
 LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_CTLCOLORSTATIC){SetBkMode(reinterpret_cast<HDC>(wp),TRANSPARENT);return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));}
     if(msg==WM_CREATE){
         const wchar_t* actions[]={L"Display scale",L"Open",L"Audio settings",L"Options",L"Wrestlers",L"Costumes",L"Arenas",L"CAW bonuses",L"CAW Editor",L"Resource map",L"Game Assets",L"3D Preview",L"Roster Preview",L"Edit byte",L"Toggle bit",L"Reset",L"Diagnostics",L"Export 16 KiB",L"Compare / CSV"};
         for(int i=0;i<19;++i)control(w,L"BUTTON",actions[i],WS_TABSTOP,8+(i%10)*124,8+(i/10)*28,120,25,500+i);
@@ -774,7 +776,8 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
 }
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    SetProcessDPIAware();
+    // Keep logical 96-DPI coordinates and let Windows scale the complete interface consistently.
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
     ui_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
     hex_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,FIXED_PITCH,L"Consolas");
     WNDCLASSW wc{};
