@@ -5,6 +5,7 @@
 #include "roster_core.hpp"
 #include "roster_names.hpp"
 #include "appearance_core.hpp"
+#include "moveset_core.hpp"
 #include <vector>
 namespace {
 std::optional<wcw::Save> loaded;
@@ -53,6 +54,37 @@ std::vector<std::uint8_t> read_database(HWND window,std::size_t size) {
     if(!in.read(reinterpret_cast<char*>(data.data()),data.size()) || in.peek()!=std::char_traits<char>::eof() || in.bad())
         throw std::runtime_error("Invalid database size");
     return data;
+}
+void moveset_action(HWND window,int id) {
+    int slot=selection(caw_slot);
+    if(id==190) {
+        auto blob=read_database(window,64*310);
+        if(blob.empty()) return;
+        wcw::import_moveset(*loaded,slot,selection(preset_wrestler),blob);
+    } else if(id==191 || id==192) {
+        auto blob=read_database(window,id==191?308:310);
+        if(blob.empty()) return;
+        wcw::set_moveset(*loaded,slot,blob);
+    } else if(id==193) {
+        auto bytes=wcw::get_moveset(*loaded,slot);
+        wchar_t path[32768]{};
+        OPENFILENAMEW dlg{};
+        dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
+        dlg.lpstrFilter=L"Moveset (*.bin)\\0*.bin\\0";
+        dlg.lpstrFile=path; dlg.nMaxFile=32768; dlg.lpstrDefExt=L"bin";
+        dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+        if(!GetSaveFileNameW(&dlg)) return;
+        HANDLE file=CreateFileW(path,GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(file==INVALID_HANDLE_VALUE) throw std::runtime_error("Cannot create new moveset");
+        DWORD written=0;
+        BOOL ok=WriteFile(file,bytes.data(),static_cast<DWORD>(bytes.size()),&written,nullptr);
+        CloseHandle(file);
+        if(!ok || written!=bytes.size()) throw std::runtime_error("Incomplete moveset export");
+        SetWindowTextW(status,L"Moveset exported.");
+        return;
+    } else return;
+    dirty=true;
+    SetWindowTextW(status,L"Moveset imported in memory. Export edited save.");
 }
 void refresh_caw() {
     int slot=selection(caw_slot);
@@ -105,6 +137,7 @@ void edit(HWND window,int id) {
     if(!loaded) { MessageBoxW(window,L"Open a save first.",L"No save",MB_OK); return; }
     try {
         if(id==101) { export_current(window); return; }
+        if(id>=190 && id<=193) { moveset_action(window,id); return; }
         if(id==110) {
             auto staged=*loaded;
             for(int i=0;i<4;++i) wcw::set_setting(staged,i,selection(volumes[i]));
@@ -179,7 +212,7 @@ void open_save(HWND window) {
         for(int i=0;i<4;++i) SendMessageW(volumes[i],CB_SETCURSEL,data[0x208+i]<=16?data[0x208+i]:-1,0);
         SetWindowTextW(status,wcw::checksums_valid(data)?L"16 KB save loaded. Checksums valid.":L"16 KB save loaded. Checksum mismatch.");
     } catch(const std::exception&) {
-        MessageBoxW(window,L"Unable to load an exact 16 KB save.",L"Load failed",MB_OK|MB_ICONERROR);
+        MessageBoxW(window,L"Unable to load a valid WCW save or memory card.",L"Load failed",MB_OK|MB_ICONERROR);
     }
 }
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
@@ -283,6 +316,12 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             copy_parameters=control(window,L"BUTTON",L"Include colour bytes",BS_AUTOCHECKBOX|WS_TABSTOP,995,575,180,25);
             SendMessageW(copy_parameters,BM_SETCHECK,BST_CHECKED,0);
             control(window,L"BUTTON",L"Copy group",WS_TABSTOP,920,610,250,30,186);
+            control(window,L"STATIC",L"CAW moveset (selected slot)",0,20,495,300,25);
+            control(window,L"BUTTON",L"Import roster preset...",WS_TABSTOP,20,525,190,30,190);
+            control(window,L"BUTTON",L"Import 308 bytes...",WS_TABSTOP,220,525,180,30,191);
+            control(window,L"BUTTON",L"Import 310 bytes...",WS_TABSTOP,410,525,180,30,192);
+            control(window,L"BUTTON",L"Export moveset...",WS_TABSTOP,20,565,190,30,193);
+            control(window,L"STATIC",L"Roster preset uses the wrestler selected in the appearance panel.",0,20,605,600,30);
             refresh_caw();
         }
         return 0;
