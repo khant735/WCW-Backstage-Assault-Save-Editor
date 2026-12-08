@@ -3,6 +3,7 @@
 #include <array>
 #include <algorithm>
 namespace wcw {
+using Bytes=std::vector<std::uint8_t>;
 using Pixel=std::array<std::uint8_t,4>;
 struct Image { unsigned width,height; std::vector<Pixel> pixels; };
 inline unsigned tex_le(std::span<const std::uint8_t> b,std::size_t p,unsigned n){
