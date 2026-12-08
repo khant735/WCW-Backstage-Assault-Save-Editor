@@ -16,3 +16,29 @@ jobs:
       - run: cmake -S native-cpp -B build-native -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-native --config Release
       - run: ctest --test-dir build-native -C Release --output-on-failure
+      - name: Build Vulkan runtime package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install vulkan:x64-windows glslang:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw 'Vulkan dependency installation failed' }
+          cmake -S native/vulkan -B build-vulkan -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          if ($LASTEXITCODE -ne 0) { throw 'Vulkan configuration failed' }
+          cmake --build build-vulkan --config Release
+          if ($LASTEXITCODE -ne 0) { throw 'Vulkan build failed' }
+          ctest --test-dir build-vulkan -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'Vulkan tests failed' }
+          cmake --install build-vulkan --config Release --prefix native-package/vulkan
+          if ($LASTEXITCODE -ne 0) { throw 'Vulkan installation failed' }
+          Copy-Item build-native/Release/WCWSaveEditorNative.exe native-package/
+          $loader = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows/bin/vulkan-1.dll'
+          if (Test-Path $loader) { Copy-Item $loader native-package/vulkan/ }
+          foreach ($file in @('WCWSaveEditorNative.exe','vulkan/WCWVulkanRenderer.dll','vulkan/shaders/mesh.vert.spv','vulkan/shaders/mesh.frag.spv')) {
+            if (-not (Test-Path "native-package/$file")) { throw "Missing package file: $file" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: WCW-Save-Editor-Native-x64
+          path: native-package/
+          if-no-files-found: error
