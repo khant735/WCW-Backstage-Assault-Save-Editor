@@ -1,0 +1,14 @@
+#include "ea_decode.hpp"
+#include "big_core.hpp"
+int main(){
+    using wcw::Bytes;
+    if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0xff,65,66,67}).bytes!=Bytes{65,66,67})return 1;
+    if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,4,1,0,65,0xfc}).bytes!=Bytes{65,65,65,65})return 2;
+    if(wcw::decode_bpe(Bytes{0x46,0xfb,0,0,2,255,1,128,65,66,128,255,0})!=Bytes{65,66})return 3;
+    if(wcw::decode_rle(Bytes{0x4a,0x31,0,4,0x44,65})!=Bytes{65,65,65,65})return 4;
+    Bytes big{0xc0,0xfb,0,10,0,1,0,0,14,0,0,1,'a',0,42};
+    auto entries=wcw::big_entries(big);
+    if(entries.size()!=1||entries[0].name!="a"||entries[0].offset!=14||entries[0].size!=1)return 5;
+    try{wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0,0,0xfc});return 6;}catch(const std::runtime_error&){}
+    return 0;
+}
