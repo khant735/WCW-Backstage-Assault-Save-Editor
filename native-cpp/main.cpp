@@ -12,6 +12,7 @@
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
 #include "hex_core.hpp"
+#include "hex_fields.hpp"
 #include <iomanip>
 #include <sstream>
 #include <memory>
@@ -446,8 +447,24 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Inspect",WS_TABSTOP,360,12,90,25,1);
         control(w,L"BUTTON",L"Apply byte",WS_TABSTOP,460,12,100,25,2);
         s->detail=control(w,L"STATIC",L"* = modified row. Header and CRC bytes protected.",0,12,45,760,45);
-        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|WS_TABSTOP,12,95,780,500,3);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,95,780,500,3);
         SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(ANSI_FIXED_FONT)),TRUE);hex_refresh(*s);return 0;
+    }
+    if(msg==WM_MEASUREITEM){auto m=reinterpret_cast<MEASUREITEMSTRUCT*>(lp);if(m->CtlID==3){m->itemHeight=20;return TRUE;}}
+    if(msg==WM_DRAWITEM&&loaded){
+        auto d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+        if(d->CtlID==3&&d->itemID!=UINT(-1)&&d->itemID<1024){
+            auto dc=d->hDC;auto old=SelectObject(dc,GetStockObject(ANSI_FIXED_FONT));SetBkMode(dc,TRANSPARENT);
+            FillRect(dc,&d->rcItem,GetSysColorBrush(COLOR_WINDOW));
+            TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);int cw=tm.tmAveCharWidth,x=d->rcItem.left+3,y=d->rcItem.top+2;
+            unsigned o=d->itemID*16;wchar_t t[16];swprintf_s(t,L"%04X",o);SetTextColor(dc,RGB(80,80,80));TextOutW(dc,x,y,t,4);
+            for(unsigned j=0;j<16;++j){auto f=wcw::hex_field(o+j);auto rgb=f.rgb;auto v=(*loaded)[o+j];int bx=x+(6+3*j)*cw;
+                if(baseline&&(*baseline)[o+j]!=v){RECT b{bx,y,bx+2*cw,y+tm.tmHeight};auto brush=CreateSolidBrush(RGB(255,225,140));FillRect(dc,&b,brush);DeleteObject(brush);}
+                SetTextColor(dc,RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));swprintf_s(t,L"%02X",unsigned(v));TextOutW(dc,bx,y,t,2);
+                wchar_t ch=v>=32&&v<127?wchar_t(v):L'.';TextOutW(dc,x+(56+j)*cw,y,&ch,1);
+            }
+            if(d->itemState&ODS_SELECTED)DrawFocusRect(dc,&d->rcItem);SelectObject(dc,old);return TRUE;
+        }
     }
     if(msg==WM_COMMAND&&s&&loaded){
         try{
@@ -459,6 +476,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==2){auto v=parse(s->value);wcw::set_hex_byte(*loaded,o,v);dirty=true;hex_refresh(*s);SetWindowTextW(status,L"Hex edit in memory. Export to retain changes.");}
                 wchar_t t[16];swprintf_s(t,L"%02X",unsigned((*loaded)[o]));SetWindowTextW(s->value,t);
                 std::wostringstream d;d<<L"Offset 0x"<<std::hex<<o<<L" | "<<(wcw::editable(o)?L"Editable":L"Protected")<<L" | Original: "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current: "<<unsigned((*loaded)[o]);
+                auto f=wcw::hex_field(o);d<<L" | "<<f.category<<L": "<<f.name<<L" [0x"<<f.start<<L"–0x"<<f.end-1<<L"]";
                 SetWindowTextW(s->detail,d.str().c_str());SendMessageW(s->list,LB_SETTOPINDEX,o/16,0);
             }
         }catch(const std::exception&){MessageBoxW(w,L"Invalid hexadecimal value or protected offset.",L"Hex editor",MB_OK|MB_ICONERROR);}return 0;
