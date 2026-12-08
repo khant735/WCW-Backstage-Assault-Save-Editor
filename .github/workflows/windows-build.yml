@@ -84,6 +84,23 @@ jobs:
           $p = Start-Process -FilePath (Resolve-Path "$root/WCWBackstageAssaultSaveEditor.exe") -ArgumentList '--self-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Unpacked self-test timed out' }
           if ($p.ExitCode -ne 0) { throw "Unpacked self-test failed: $($p.ExitCode)" }
+      - name: Record build provenance
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/provenance | Out-Null
+          python -m pip freeze --all | Set-Content build/provenance/python-dependencies.txt
+          python -m pip inspect | Set-Content build/provenance/python-dependencies.json
+          python --version | Set-Content build/provenance/python-version.txt
+          git rev-parse HEAD | Set-Content build/provenance/source-commit.txt
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" list | Set-Content build/provenance/native-dependencies.txt
+          Get-ChildItem dist,dist-unpacked -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd' } | ForEach-Object {
+            [PSCustomObject]@{ Path = (Resolve-Path -Relative $_.FullName); SHA256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+          } | Export-Csv build/provenance/binary-sha256.csv -NoTypeInformation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WCW-Build-Provenance
+          path: build/provenance/
+          if-no-files-found: error
       - name: Smoke test executable
         shell: pwsh
         run: |
