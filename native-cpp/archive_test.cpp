@@ -1,6 +1,7 @@
 #include "ea_decode.hpp"
 #include "resource_export.hpp"
 #include "psx_disc.hpp"
+#include "texture_core.hpp"
 int main(){
     using wcw::Bytes;
     if(wcw::decode_refpack(Bytes{0x10,0xfb,0,0,3,0xff,65,66,67}).bytes!=Bytes{65,66,67})return 1;
@@ -17,5 +18,8 @@ int main(){
     auto decoded=wcw::candidate_decode(Bytes{0x10,0xfb,0,0,1,0xfd,42});
     if(!decoded||decoded->bytes!=Bytes{42}||decoded->provisional)return 8;
     if(wcw::safe_component("../a")!="%2E%2E%2Fa")return 9;
+    if(wcw::psx_color(31)!=wcw::Pixel{255,0,0,255}||wcw::psx_color(0)!=wcw::Pixel{0,0,0,0})return 10;
+    auto im=wcw::raw_texture(Bytes{31,0,0,124},2,1,4,0,16);
+    if(im.pixels[1]!=wcw::Pixel{0,0,255,255})return 11;
     return 0;
 }
