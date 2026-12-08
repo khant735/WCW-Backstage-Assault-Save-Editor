@@ -12,6 +12,7 @@
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
 #include "png_core.hpp"
+#include "model_window.hpp"
 #include "hex_core.hpp"
 #include "hex_fields.hpp"
 #include <iomanip>
@@ -557,6 +558,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         SetTimer(window,250,250,nullptr);
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        control(window,L"BUTTON",L"3D Model Viewer...",WS_TABSTOP,220,565,190,30,207);
         control(window,L"BUTTON",L"Hex editor...",WS_TABSTOP,480,450,140,30,206);
         control(window,L"BUTTON",L"Save metadata...",WS_TABSTOP,1000,70,160,30,205);
         control(window,L"BUTTON",L"Game Assets...",WS_TABSTOP,810,70,180,30,202);
@@ -680,6 +682,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==207 && HIWORD(w)==BN_CLICKED) { try{wcw::open_model_window(window);}catch(const std::exception& e){MessageBoxA(window,e.what(),"Model preview error",MB_ICONERROR);} return 0; }
         if(LOWORD(w)==206 && HIWORD(w)==BN_CLICKED) { open_hex(window); return 0; }
         if(LOWORD(w)==205 && HIWORD(w)==BN_CLICKED) { show_metadata(window); return 0; }
         if(LOWORD(w)==202 && HIWORD(w)==BN_CLICKED) { open_assets(window); return 0; }
