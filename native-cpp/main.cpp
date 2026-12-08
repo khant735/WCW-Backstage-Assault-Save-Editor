@@ -297,7 +297,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             std::vector<std::uint32_t> pixels;pixels.reserve(im.pixels.size());
             for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
             BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-static_cast<LONG>(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
-            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((rect.right-24)/static_cast<int>(im.width),(rect.bottom-120)/static_cast<int>(im.height)));
+            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((static_cast<int>(rect.right)-24)/static_cast<int>(im.width),(static_cast<int>(rect.bottom)-120)/static_cast<int>(im.height)));
             SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,120,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
         }}EndPaint(w,&ps);return 0;
     }
