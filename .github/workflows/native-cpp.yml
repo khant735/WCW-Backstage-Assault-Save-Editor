@@ -1,0 +1,18 @@
+name: Native C++ prototype
+on:
+  push:
+    branches: [native-cpp]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S native-cpp -B build-native -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-native --config Release
+      - run: ctest --test-dir build-native -C Release --output-on-failure
