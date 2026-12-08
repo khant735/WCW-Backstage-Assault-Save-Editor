@@ -4,9 +4,11 @@
 #include "save_io.hpp"
 #include "roster_core.hpp"
 #include "roster_names.hpp"
+#include "caw_core.hpp"
 namespace {
 std::optional<wcw::Save> loaded;
 HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
+HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_apply{};
 bool dirty=false;
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
     return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
@@ -19,6 +21,36 @@ void populate(HWND h,int count) {
         SendMessageW(h,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
     }
     SendMessageW(h,CB_SETCURSEL,0,0);
+}
+void refresh_caw() {
+    int slot=selection(caw_slot);
+    bool editable=false;
+    if(loaded && slot>=0 && slot<8) {
+        auto v=wcw::caw_values(*loaded,slot);
+        editable=v.ident<64 && v.other!=255;
+        auto names=wcw::caw_names(*loaded,slot);
+        for(int i=0;i<2;++i) {
+            std::wstring name(names[i].begin(),names[i].end());
+            SetWindowTextW(caw_name[i],name.c_str());
+        }
+        for(int i=0;i<8;++i) SendMessageW(caw_attr[i],CB_SETCURSEL,v.attrs[i],0);
+        SendMessageW(caw_points,CB_SETCURSEL,v.points,0);
+    }
+    EnableWindow(caw_apply,editable);
+    for(auto h:caw_name) EnableWindow(h,editable);
+    for(auto h:caw_attr) EnableWindow(h,editable);
+    EnableWindow(caw_points,editable);
+    SetWindowTextW(caw_status,editable?L"Standard limit: 70 combined points":L"No editable CAW selected");
+}
+std::string read_name(HWND h) {
+    wchar_t buf[23]{};
+    int n=GetWindowTextW(h,buf,23);
+    std::string out;
+    for(int i=0;i<n;++i) {
+        if(buf[i]<32 || buf[i]>126) throw std::invalid_argument("ASCII name required");
+        out.push_back(static_cast<char>(buf[i]));
+    }
+    return out;
 }
 void export_current(HWND window) {
     wchar_t path[32768]{};
@@ -53,6 +85,15 @@ void edit(HWND window,int id) {
         else if(id==150) wcw::set_bonus(*loaded,selection(bonus),selection(bonus_value));
         else if(id==160) {
             for(int i=0;i<2;++i) wcw::set_option(*loaded,i,SendMessageW(options[i],BM_GETCHECK,0,0)==BST_CHECKED);
+        } else if(id==170) {
+            auto staged=*loaded;
+            int slot=selection(caw_slot);
+            std::array<int,8> attrs{};
+            for(int i=0;i<8;++i) attrs[i]=selection(caw_attr[i]);
+            wcw::set_caw_names(staged,slot,read_name(caw_name[0]),read_name(caw_name[1]));
+            wcw::set_caw(staged,slot,attrs,selection(caw_points));
+            *loaded=staged;
+            refresh_caw();
         } else return;
         dirty=true;
         SetWindowTextW(status,L"Edited in memory. Export a new save to retain changes.");
@@ -70,6 +111,7 @@ void open_save(HWND window) {
     try {
         auto data=wcw::load_save(path);
         loaded=data; dirty=false;
+        refresh_caw();
         for(int i=0;i<2;++i) SendMessageW(options[i],BM_SETCHECK,(data[0x20C]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);
         { int i=selection(bonus); if(i>=0 && i<63) SendMessageW(bonus_value,CB_SETCURSEL,data[0x439+i],0); }
         for(int i=0;i<4;++i) SendMessageW(volumes[i],CB_SETCURSEL,data[0x208+i]<=16?data[0x208+i]:-1,0);
@@ -132,12 +174,34 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             options[1]=control(window,L"BUTTON",L"Option bit 1",BS_AUTOCHECKBOX|WS_TABSTOP,180,450,150,25);
             if(!options[0]||!options[1]) return -1;
             control(window,L"BUTTON",L"Apply options",WS_TABSTOP,350,450,150,30,160);
+            control(window,L"STATIC",L"CAW slot (0-7)",0,650,120,180,25);
+            caw_slot=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,650,145,180,250,171);
+            populate(caw_slot,8);
+            for(int i=0;i<2;++i) {
+                control(window,L"STATIC",i?L"Second name":L"First name",0,650,180+i*55,180,20);
+                caw_name[i]=control(window,L"EDIT",L"",WS_BORDER|ES_AUTOHSCROLL|WS_TABSTOP,650,200+i*55,230,25);
+                SendMessageW(caw_name[i],EM_SETLIMITTEXT,21,0);
+            }
+            for(int i=0;i<8;++i) {
+                auto label=L"Attribute "+std::to_wstring(i+1);
+                int x=650+(i%2)*120, y=300+(i/2)*55;
+                control(window,L"STATIC",label.c_str(),0,x,y,115,20);
+                caw_attr[i]=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,x,y+20,100,250);
+                populate(caw_attr[i],11);
+            }
+            control(window,L"STATIC",L"Unallocated points",0,650,525,200,20);
+            caw_points=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,650,545,100,250);
+            populate(caw_points,71);
+            caw_apply=control(window,L"BUTTON",L"Apply CAW",WS_TABSTOP,760,545,120,30,170);
+            caw_status=control(window,L"STATIC",L"",0,650,585,250,40);
+            refresh_caw();
         }
         return 0;
     case WM_CLOSE:
         if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
         DestroyWindow(window); return 0;
     case WM_COMMAND:
+        if(LOWORD(w)==171 && HIWORD(w)==CBN_SELCHANGE) { refresh_caw(); return 0; }
         if(LOWORD(w)==151 && HIWORD(w)==CBN_SELCHANGE) {
             int i=selection(bonus);
             if(i>=0 && i<63) {
