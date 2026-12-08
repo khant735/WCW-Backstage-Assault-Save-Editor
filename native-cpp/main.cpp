@@ -421,7 +421,7 @@ void open_assets(HWND owner){
 }
 static unsigned icon_frame=0;
 static HWND icon_animate{},icon_filter{};
-struct HexState {HWND list{},offset{},value{},detail{},jump{};WNDPROC original{};std::size_t selected=0x204;};
+struct HexState {HWND list{},offset{},value{},detail{},jump{},colour{},category{};std::optional<wcw::Save> snapshot;WNDPROC original{};std::size_t selected=0x204;};
 void hex_detail(HexState& s,std::size_t o){
     if(!loaded||o>=loaded->size())return;
     auto f=wcw::hex_field(o);std::wostringstream d;d<<std::uppercase<<std::hex<<L"0x"<<o<<L" | "<<f.category<<L": "<<f.name<<L" | 0x"<<f.start<<L"–0x"<<f.end-1<<L" | Original "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current "<<unsigned((*loaded)[o]);
@@ -470,11 +470,17 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->value=control(w,L"EDIT",L"00",WS_BORDER|WS_TABSTOP,285,12,65,25);
         control(w,L"BUTTON",L"Inspect",WS_TABSTOP,360,12,90,25,1);
         control(w,L"BUTTON",L"Apply byte",WS_TABSTOP,460,12,100,25,2);
-        s->detail=control(w,L"STATIC",L"* = modified row. Header and CRC bytes protected.",0,12,45,760,45);
-        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,95,780,500,3);
+        s->detail=control(w,L"STATIC",L"* = modified row. Header and CRC bytes protected.",0,12,45,760,28);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|WS_TABSTOP,12,105,780,500,3);
         s->jump=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,570,12,210,300,4);
         for(auto n:{L"Header",L"Audio settings",L"Unlock flags",L"Progression mask",L"Hall of Champions",L"Progression table",L"Packed state"})SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         for(int i=1;i<=8;++i){auto n=L"CAW "+std::to_wstring(i);SendMessageW(s->jump,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
+        s->colour=control(w,L"BUTTON",L"Colour hex",BS_AUTOCHECKBOX|WS_TABSTOP,12,75,110,20,5);
+        SendMessageW(s->colour,BM_SETCHECK,BST_CHECKED,0);
+        s->category=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,130,75,220,300,6);
+        for(auto n:{L"All categories",L"Header",L"Icon",L"CRC",L"Settings",L"Unlocks",L"Scores",L"Progression?",L"Identity",L"Appearance",L"Moveset",L"Attributes",L"Unknown",L"Padding?"})SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
+        SendMessageW(s->category,CB_SETCURSEL,0,0);
+        s->snapshot=loaded;SetTimer(w,1,300,nullptr);
         s->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(s->list,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(hex_list_proc)));
         SendMessageW(s->list,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(ANSI_FIXED_FONT)),TRUE);hex_refresh(*s);return 0;
     }
@@ -486,7 +492,7 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             FillRect(dc,&d->rcItem,GetSysColorBrush(COLOR_WINDOW));
             TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);int cw=tm.tmAveCharWidth,x=d->rcItem.left+3,y=d->rcItem.top+2;
             unsigned o=d->itemID*16;wchar_t t[16];swprintf_s(t,L"%04X",o);SetTextColor(dc,RGB(80,80,80));TextOutW(dc,x,y,t,4);
-            for(unsigned j=0;j<16;++j){auto f=wcw::hex_field(o+j);auto rgb=f.rgb;auto v=(*loaded)[o+j];int bx=x+(6+3*j)*cw;
+            for(unsigned j=0;j<16;++j){auto f=wcw::hex_field(o+j);auto rgb=f.rgb;if(s){wchar_t cat[64]{};GetWindowTextW(s->category,cat,64);if(SendMessageW(s->colour,BM_GETCHECK,0,0)!=BST_CHECKED||(selection(s->category)>0&&std::wstring(cat)!=f.category))rgb=0x333333;}auto v=(*loaded)[o+j];int bx=x+(6+3*j)*cw;
                 if(s){auto selected=wcw::hex_field(s->selected);if(o+j>=selected.start&&o+j<selected.end){RECT b{bx,y,bx+2*cw,y+tm.tmHeight};auto brush=CreateSolidBrush(RGB(205,230,255));FillRect(dc,&b,brush);DeleteObject(brush);}}
                 if(baseline&&(*baseline)[o+j]!=v){RECT b{bx,y,bx+2*cw,y+tm.tmHeight};auto brush=CreateSolidBrush(RGB(255,225,140));FillRect(dc,&b,brush);DeleteObject(brush);}
                 SetTextColor(dc,RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));swprintf_s(t,L"%02X",unsigned(v));TextOutW(dc,bx,y,t,2);
@@ -498,12 +504,13 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_COMMAND&&s&&loaded){
         try{
             auto id=LOWORD(wp);
+            if(id==5||id==6){InvalidateRect(s->list,nullptr,FALSE);return 0;}
             if(id==4&&HIWORD(wp)==CBN_SELCHANGE){int i=selection(s->jump);constexpr unsigned targets[]={0,0x200,0x280,0x298,0x2a0,0x3be,0x478};if(i>=0&&i<15){auto o=i<7?targets[i]:0x504+(i-7)*0x398;hex_select(*s,o);SendMessageW(s->list,LB_SETTOPINDEX,o/16,0);}return 0;}
             if(id==3&&HIWORD(wp)==LBN_SELCHANGE){auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);if(i!=LB_ERR){wchar_t t[16];swprintf_s(t,L"%04X",unsigned(i)*16);SetWindowTextW(s->offset,t);}}
             if(id==1||id==2||id==3){
                 auto parse=[](HWND h){wchar_t t[32]{};GetWindowTextW(h,t,32);std::size_t n=0;auto v=std::stoul(t,&n,16);if(n!=std::wstring(t).size())throw std::runtime_error("Invalid hex");return v;};
                 auto o=parse(s->offset);if(o>=loaded->size())throw std::runtime_error("Offset outside save");
-                if(id==2){auto v=parse(s->value);wcw::set_hex_byte(*loaded,o,v);dirty=true;hex_refresh(*s);SetWindowTextW(status,L"Hex edit in memory. Export to retain changes.");}
+                if(id==2){auto v=parse(s->value);wcw::set_hex_byte(*loaded,o,v);dirty=true;s->snapshot=loaded;hex_refresh(*s);refresh_caw();for(int i=0;i<4;++i)SendMessageW(volumes[i],CB_SETCURSEL,(*loaded)[0x208+i]<=16?(*loaded)[0x208+i]:-1,0);for(int i=0;i<2;++i)SendMessageW(options[i],BM_SETCHECK,((*loaded)[0x20c]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);int bi=selection(bonus);if(bi>=0&&bi<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+bi],0);SetWindowTextW(status,L"Hex edit in memory. Export to retain changes.");}
                 wchar_t t[16];swprintf_s(t,L"%02X",unsigned((*loaded)[o]));SetWindowTextW(s->value,t);
                 std::wostringstream d;d<<L"Offset 0x"<<std::hex<<o<<L" | "<<(wcw::editable(o)?L"Editable":L"Protected")<<L" | Original: "<<unsigned(baseline?(*baseline)[o]:(*loaded)[o])<<L" | Current: "<<unsigned((*loaded)[o]);
                 s->selected=o;InvalidateRect(s->list,nullptr,FALSE);
@@ -512,8 +519,9 @@ LRESULT CALLBACK hex_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             }
         }catch(const std::exception&){MessageBoxW(w,L"Invalid hexadecimal value or protected offset.",L"Hex editor",MB_OK|MB_ICONERROR);}return 0;
     }
-    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,95,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-107),TRUE);return 0;}
-    if(msg==WM_NCDESTROY){delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
+    if(msg==WM_TIMER&&s&&wp==1){if(s->snapshot!=loaded){s->snapshot=loaded;hex_refresh(*s);hex_detail(*s,s->selected);}return 0;}
+    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,105,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-117),TRUE);return 0;}
+    if(msg==WM_NCDESTROY){KillTimer(w,1);delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     return DefWindowProcW(w,msg,wp,lp);
 }
 void open_hex(HWND owner){
