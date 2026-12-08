@@ -351,11 +351,12 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Up",WS_TABSTOP,258,12,60,28,3);
         control(w,L"BUTTON",L"Export resource",WS_TABSTOP,326,12,140,28,4);
         control(w,L"BUTTON",L"Preview current",WS_TABSTOP,474,12,140,28,5);
+        control(w,L"BUTTON",L"Extract nested tree...",WS_TABSTOP,12,78,180,28,7);
         control(w,L"STATIC",L"Image",0,625,16,45,22);
         s->index=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,672,12,55,26);
         control(w,L"STATIC",L"Palette",0,735,16,55,22);
         s->palette=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,792,12,55,26);
-        s->info=control(w,L"STATIC",L"Open a disc image.",0,12,50,850,55);
+        s->info=control(w,L"STATIC",L"Open a disc image.",0,12,45,850,30);
         s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|WS_TABSTOP,12,110,340,500,6);
         return 0;
     }
@@ -374,6 +375,12 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             else if(id==5&&s->browser&&!s->listing){
                 wchar_t a[16]{},b[16]{};GetWindowTextW(s->index,a,16);GetWindowTextW(s->palette,b,16);
                 s->image=s->browser->preview(static_cast<unsigned>(std::stoul(a)),static_cast<unsigned>(std::stoul(b)));
+            }else if(id==7&&s->browser&&!s->listing){
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrTitle=L"Enter a new extraction folder name";d.lpstrFilter=L"All files\0*.*\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+                if(GetSaveFileNameW(&d)){
+                    wcw::export_resource_tree(s->browser->current(),std::filesystem::path(path));
+                    MessageBoxW(w,L"Resource tree exported. Check metadata for provisional decoders or errors.",L"Extraction complete",MB_OK);
+                }
             }else if(id==4&&s->browser&&!s->listing){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"All files\0*.*\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetSaveFileNameW(&d))wcw::write_payload(path,s->browser->current().original);
