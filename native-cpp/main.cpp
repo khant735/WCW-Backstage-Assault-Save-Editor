@@ -2,10 +2,60 @@
 #include <commdlg.h>
 #include <optional>
 #include "save_io.hpp"
+#include "roster_core.hpp"
 namespace {
 std::optional<wcw::Save> loaded;
-HWND status{};
+HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{};
+bool dirty=false;
+HWND control(HWND parent,const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int width,int height,int id=0) {
+    return CreateWindowExW(0,cls,label,WS_CHILD|WS_VISIBLE|style,x,y,width,height,parent,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
+}
+int selection(HWND h) { return static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0)); }
+void populate(HWND h,int count) {
+    for(int i=0;i<count;++i) {
+        auto label=std::to_wstring(i);
+        SendMessageW(h,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
+    }
+    SendMessageW(h,CB_SETCURSEL,0,0);
+}
+void export_current(HWND window) {
+    wchar_t path[32768]{};
+    OPENFILENAMEW dlg{};
+    dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
+    dlg.lpstrFilter=L"Save files (*.sav)\\0*.sav\\0";
+    dlg.lpstrFile=path; dlg.nMaxFile=32768; dlg.lpstrDefExt=L"sav";
+    dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetSaveFileNameW(&dlg)) return;
+    try {
+        wcw::export_save(path,*loaded);
+        dirty=false;
+        SetWindowTextW(status,L"Edited copy exported with repaired checksums.");
+    } catch(const std::exception&) {
+        MessageBoxW(window,L"Export failed. Choose a new destination filename.",L"Export failed",MB_OK|MB_ICONERROR);
+    }
+}
+void edit(HWND window,int id) {
+    if(!loaded) { MessageBoxW(window,L"Open a save first.",L"No save",MB_OK); return; }
+    try {
+        if(id==101) { export_current(window); return; }
+        if(id==110) {
+            auto staged=*loaded;
+            for(int i=0;i<4;++i) wcw::set_setting(staged,i,selection(volumes[i]));
+            *loaded=staged;
+        } else if(id==120 || id==121) wcw::set_wrestler_locked(*loaded,selection(wrestler),id==121);
+        else if(id==130 || id==131) {
+            int i=selection(costume);
+            if(i<0 || i>=static_cast<int>(wcw::costume_groups.size())) throw std::invalid_argument("Invalid group");
+            wcw::set_costume_locked(*loaded,wcw::costume_groups[i],id==131);
+        } else if(id==140) wcw::unlock_arena(*loaded,selection(arena));
+        else return;
+        dirty=true;
+        SetWindowTextW(status,L"Edited in memory. Export a new save to retain changes.");
+    } catch(const std::exception&) { MessageBoxW(window,L"Invalid selection.",L"Edit failed",MB_OK|MB_ICONERROR); }
+}
 void open_save(HWND window) {
+    if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Open save",MB_YESNO|MB_ICONWARNING)!=IDYES) return;
     wchar_t path[32768]{};
     OPENFILENAMEW dlg{};
     dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
@@ -15,7 +65,8 @@ void open_save(HWND window) {
     if(!GetOpenFileNameW(&dlg)) return;
     try {
         auto data=wcw::load_save(path);
-        loaded=data;
+        loaded=data; dirty=false;
+        for(int i=0;i<4;++i) SendMessageW(volumes[i],CB_SETCURSEL,data[0x208+i]<=16?data[0x208+i]:-1,0);
         SetWindowTextW(status,wcw::checksums_valid(data)?L"16 KB save loaded. Checksums valid.":L"16 KB save loaded. Checksum mismatch.");
     } catch(const std::exception&) {
         MessageBoxW(window,L"Unable to load an exact 16 KB save.",L"Load failed",MB_OK|MB_ICONERROR);
@@ -31,9 +82,45 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             GetModuleHandleW(nullptr), nullptr);
         if(!status) return -1;
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
+        control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        {
+            constexpr const wchar_t* names[]={L"Speech Volume",L"Music Volume",L"Crowd Volume",L"Sound FX"};
+            for(int i=0;i<4;++i) {
+                control(window,L"STATIC",names[i],0,20,120+i*35,150,25);
+                volumes[i]=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,120+i*35,100,250);
+                if(!volumes[i]) return -1;
+                populate(volumes[i],17);
+            }
+            control(window,L"BUTTON",L"Apply volumes",WS_TABSTOP,300,120,150,30,110);
+            control(window,L"STATIC",L"Wrestler ID",0,20,280,150,25);
+            wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,280,100,250);
+            control(window,L"STATIC",L"Costume group ID",0,20,320,150,25);
+            costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,320,100,250);
+            control(window,L"STATIC",L"Arena",0,20,360,150,25);
+            arena=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,360,180,250);
+            if(!wrestler||!costume||!arena) return -1;
+            populate(wrestler,64);
+            for(int i:wcw::costume_groups) {
+                auto label=std::to_wstring(i);
+                SendMessageW(costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
+            }
+            SendMessageW(costume,CB_SETCURSEL,0,0);
+            for(auto name:{L"Truck Arena",L"Bathrooms",L"Block",L"Media Center",L"Locker Rooms",L"Loading Bay",L"Parking Garage"})
+                SendMessageW(arena,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+            SendMessageW(arena,CB_SETCURSEL,0,0);
+            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,300,280,100,30,120);
+            control(window,L"BUTTON",L"Lock",WS_TABSTOP,410,280,100,30,121);
+            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,300,320,100,30,130);
+            control(window,L"BUTTON",L"Lock",WS_TABSTOP,410,320,100,30,131);
+            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,380,360,100,30,140);
+        }
         return 0;
+    case WM_CLOSE:
+        if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
+        DestroyWindow(window); return 0;
     case WM_COMMAND:
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
+        if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
     case WM_DESTROY:
         PostQuitMessage(0);
