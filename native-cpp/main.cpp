@@ -6,6 +6,8 @@
 #include "roster_names.hpp"
 #include "appearance_core.hpp"
 #include "moveset_core.hpp"
+#include "psx_disc.hpp"
+#include "resource_export.hpp"
 #include <vector>
 namespace {
 std::optional<wcw::Save> loaded;
@@ -45,7 +47,7 @@ std::vector<std::uint8_t> read_database(HWND window,std::size_t size) {
     wchar_t path[32768]{};
     OPENFILENAMEW dlg{};
     dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
-    dlg.lpstrFilter=L"Binary database (*.bin)\\0*.bin\\0";
+    dlg.lpstrFilter=L"Binary database (*.bin)\0*.bin\0";
     dlg.lpstrFile=path; dlg.nMaxFile=32768;
     dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(!GetOpenFileNameW(&dlg)) return {};
@@ -70,7 +72,7 @@ void moveset_action(HWND window,int id) {
         wchar_t path[32768]{};
         OPENFILENAMEW dlg{};
         dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
-        dlg.lpstrFilter=L"Moveset (*.bin)\\0*.bin\\0";
+        dlg.lpstrFilter=L"Moveset (*.bin)\0*.bin\0";
         dlg.lpstrFile=path; dlg.nMaxFile=32768; dlg.lpstrDefExt=L"bin";
         dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
         if(!GetSaveFileNameW(&dlg)) return;
@@ -121,7 +123,7 @@ void export_current(HWND window) {
     wchar_t path[32768]{};
     OPENFILENAMEW dlg{};
     dlg.lStructSize=sizeof(dlg); dlg.hwndOwner=window;
-    dlg.lpstrFilter=L"Save files (*.sav)\\0*.sav\\0";
+    dlg.lpstrFilter=L"Save files (*.sav)\0*.sav\0";
     dlg.lpstrFile=path; dlg.nMaxFile=32768; dlg.lpstrDefExt=L"sav";
     dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(!GetSaveFileNameW(&dlg)) return;
@@ -215,6 +217,34 @@ void open_save(HWND window) {
         MessageBoxW(window,L"Unable to load a valid WCW save or memory card.",L"Load failed",MB_OK|MB_ICONERROR);
     }
 }
+void extract_disc(HWND window) {
+    wchar_t path[32768]{};
+    OPENFILENAMEW dlg{};
+    dlg.lStructSize=sizeof(dlg);dlg.hwndOwner=window;
+    dlg.lpstrFilter=L"Disc images (*.bin;*.cue;*.iso)\0*.bin;*.cue;*.iso\0";
+    dlg.lpstrFile=path;dlg.nMaxFile=32768;
+    dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetOpenFileNameW(&dlg))return;
+    try {
+        wcw::PSXDisc disc(path);
+        auto dest=std::filesystem::path(path);
+        dest+=L".extracted";
+        if(MessageBoxW(window,(L"Extract non-audio/non-FMV assets to:\n"+dest.wstring()).c_str(),L"Extract All",MB_OKCANCEL)!=IDOK)return;
+        if(!std::filesystem::create_directory(dest))throw std::runtime_error("Destination exists");
+        std::size_t index=0,errors=0;
+        for(const auto& [name,entry]:disc.entries){
+            if(name.ends_with(".XA")||name.ends_with(".STR"))continue;
+            try{
+                auto bytes=disc.read(name);
+                wcw::TraversalBudget budget;
+                auto tree=wcw::resource_tree(name,bytes,budget);
+                wcw::export_resource_tree(tree,dest/(std::to_string(index++)+"_"+wcw::safe_component(name)));
+            }catch(const std::exception&){++errors;}
+        }
+        auto msg=L"Extraction finished. Top-level failures: "+std::to_wstring(errors)+L". Inspect resource metadata for nested errors.";
+        MessageBoxW(window,msg.c_str(),L"Extract All",MB_OK);
+    }catch(const std::exception&){MessageBoxW(window,L"Disc extraction failed. Check image and destination.",L"Game Assets",MB_OK|MB_ICONERROR);}
+}
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
@@ -226,6 +256,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(!status) return -1;
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        control(window,L"BUTTON",L"Extract All disc assets...",WS_TABSTOP,380,70,220,30,200);
         {
             constexpr const wchar_t* names[]={L"Speech Volume",L"Music Volume",L"Crowd Volume",L"Sound FX"};
             for(int i=0;i<4;++i) {
@@ -344,6 +375,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==200 && HIWORD(w)==BN_CLICKED) { extract_disc(window); return 0; }
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
