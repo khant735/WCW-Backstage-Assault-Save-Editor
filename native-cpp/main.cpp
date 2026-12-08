@@ -10,7 +10,9 @@
 #include "resource_export.hpp"
 #include "roster_composite.hpp"
 #include "asset_browser_core.hpp"
+#include "save_icon.hpp"
 #include <memory>
+#include <cmath>
 #include <vector>
 namespace {
 std::optional<wcw::Save> loaded;
@@ -402,6 +404,8 @@ void open_assets(HWND owner){
     WNDCLASSW c{};c.lpfnWndProc=assets_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeAssets";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&c);
     CreateWindowExW(0,c.lpszClassName,L"Game Assets - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,940,700,owner,nullptr,c.hInstance,nullptr);
 }
+static unsigned icon_frame=0;
+static HWND icon_animate{},icon_filter{};
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
@@ -411,6 +415,12 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             WS_CHILD | WS_VISIBLE, 20, 20, 650, 40, window, nullptr,
             GetModuleHandleW(nullptr), nullptr);
         if(!status) return -1;
+        icon_animate=control(window,L"BUTTON",L"Animate icon",BS_AUTOCHECKBOX|WS_TABSTOP,790,20,125,24,203);
+        SendMessageW(icon_animate,BM_SETCHECK,BST_CHECKED,0);
+        icon_filter=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,20,140,120,204);
+        for(auto name:{L"Nearest",L"Bilinear",L"Bicubic"})SendMessageW(icon_filter,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+        SendMessageW(icon_filter,CB_SETCURSEL,2,0);
+        SetTimer(window,250,250,nullptr);
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
         control(window,L"BUTTON",L"Game Assets...",WS_TABSTOP,810,70,180,30,202);
@@ -540,7 +550,31 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
+    case WM_TIMER:
+        if(w==250){if(SendMessageW(icon_animate,BM_GETCHECK,0,0)==BST_CHECKED)++icon_frame;else icon_frame=0;RECT r{1080,8,1144,72};InvalidateRect(window,&r,TRUE);return 0;}
+        break;
+    case WM_PAINT:{
+        PAINTSTRUCT ps{};auto dc=BeginPaint(window,&ps);
+        if(loaded){auto frames=wcw::save_icons(*loaded);if(!frames.empty()){
+            auto& im=frames[icon_frame%frames.size()];std::vector<std::uint32_t> pixels;
+            int mode=selection(icon_filter);
+            auto weight=[&](double x){x=x<0?-x:x;if(mode==1)return std::max(0.0,1-x);return x<=1?1.5*x*x*x-2.5*x*x+1:x<2?-.5*x*x*x+2.5*x*x-4*x+2:0.0;};
+            for(int y=0;y<64;++y)for(int x=0;x<64;++x){
+                double rgb[3]{},sum=0;double sx=(x+.5)/4-.5,sy=(y+.5)/4-.5;
+                int ix=int(std::floor(sx)),iy=int(std::floor(sy));
+                for(int j=-1;j<=2;++j)for(int i=-1;i<=2;++i){
+                    double k=mode==0?((i==int(std::floor(sx+.5))-ix&&j==int(std::floor(sy+.5))-iy)?1:0):weight(sx-ix-i)*weight(sy-iy-j);
+                    auto p=im.pixels[std::clamp(iy+j,0,15)*16+std::clamp(ix+i,0,15)];
+                    for(int ch=0;ch<3;++ch)rgb[ch]+=k*(p[3]?p[ch]:96);sum+=k;
+                }
+                auto ch=[&](int n){return unsigned(std::clamp(rgb[n]/sum,0.0,255.0)+.5);};
+                pixels.push_back((ch(0)<<16)|(ch(1)<<8)|ch(2));
+            }
+            BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=64;bi.bmiHeader.biHeight=-64;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+            SetDIBitsToDevice(dc,1080,8,64,64,0,0,0,64,pixels.data(),&bi,DIB_RGB_COLORS);
+        }}EndPaint(window,&ps);return 0;}
     case WM_DESTROY:
+        KillTimer(window,250);
         PostQuitMessage(0);
         return 0;
     default:
