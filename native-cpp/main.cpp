@@ -9,6 +9,7 @@
 #include "psx_disc.hpp"
 #include "resource_export.hpp"
 #include "roster_composite.hpp"
+#include "asset_browser_core.hpp"
 #include <memory>
 #include <vector>
 namespace {
@@ -325,6 +326,75 @@ void open_roster_preview(HWND owner){
     auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
+struct AssetsState {
+    std::unique_ptr<wcw::PSXDisc> disc;
+    std::unique_ptr<wcw::AssetBrowser> browser;
+    std::vector<std::string> files;
+    bool listing=true;
+    HWND list{},info{},index{},palette{};
+    std::optional<wcw::Image> image;
+};
+void assets_refresh(AssetsState& s){
+    SendMessageW(s.list,LB_RESETCONTENT,0,0);s.image.reset();
+    auto add=[&](const std::string& n){std::wstring t(n.begin(),n.end());SendMessageW(s.list,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(t.c_str()));};
+    if(s.listing){for(auto& n:s.files)add(n);SetWindowTextW(s.info,L"Disc files");}
+    else {auto& n=s.browser->current();for(auto& child:n.children)add(child.name);
+        auto t=s.browser->path()+" | "+std::to_string(n.original.size())+" bytes | "+n.method+(n.provisional?" (provisional)":"")+" "+n.error;
+        std::wstring w(t.begin(),t.end());SetWindowTextW(s.info,w.c_str());}
+}
+LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    auto s=reinterpret_cast<AssetsState*>(GetWindowLongPtrW(w,GWLP_USERDATA));
+    if(msg==WM_CREATE){
+        s=new AssetsState;SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
+        control(w,L"BUTTON",L"Open disc...",WS_TABSTOP,12,12,110,28,1);
+        control(w,L"BUTTON",L"Open selected",WS_TABSTOP,130,12,120,28,2);
+        control(w,L"BUTTON",L"Up",WS_TABSTOP,258,12,60,28,3);
+        control(w,L"BUTTON",L"Export resource",WS_TABSTOP,326,12,140,28,4);
+        control(w,L"BUTTON",L"Preview current",WS_TABSTOP,474,12,140,28,5);
+        control(w,L"STATIC",L"Image",0,625,16,45,22);
+        s->index=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,672,12,55,26);
+        control(w,L"STATIC",L"Palette",0,735,16,55,22);
+        s->palette=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,792,12,55,26);
+        s->info=control(w,L"STATIC",L"Open a disc image.",0,12,50,850,55);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY|WS_TABSTOP,12,110,340,500,6);
+        return 0;
+    }
+    if(msg==WM_COMMAND&&s){
+        try{
+            auto id=LOWORD(wp);
+            if(id==1&&HIWORD(wp)==BN_CLICKED){
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
+                if(GetOpenFileNameW(&d)){auto disc=std::make_unique<wcw::PSXDisc>(path);auto browser=std::make_unique<wcw::AssetBrowser>(*disc);s->browser=std::move(browser);s->disc=std::move(disc);s->files=s->browser->files();s->listing=true;assets_refresh(*s);}
+            }else if((id==2&&HIWORD(wp)==BN_CLICKED)||(id==6&&HIWORD(wp)==LBN_DBLCLK)){
+                if(!s->browser)throw std::runtime_error("Open disc first");
+                auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);if(i==LB_ERR)throw std::runtime_error("Select a resource");
+                if(s->listing){s->browser->open(s->files.at(i));s->listing=false;}else s->browser->enter(i);
+                assets_refresh(*s);
+            }else if(id==3&&s->browser&&!s->listing){if(!s->browser->up())s->listing=true;assets_refresh(*s);}
+            else if(id==5&&s->browser&&!s->listing){
+                wchar_t a[16]{},b[16]{};GetWindowTextW(s->index,a,16);GetWindowTextW(s->palette,b,16);
+                s->image=s->browser->preview(static_cast<unsigned>(std::stoul(a)),static_cast<unsigned>(std::stoul(b)));
+            }else if(id==4&&s->browser&&!s->listing){
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"All files\0*.*\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+                if(GetSaveFileNameW(&d))wcw::write_payload(path,s->browser->current().original);
+            }
+        }catch(const std::exception& e){std::string m=e.what();std::wstring t(m.begin(),m.end());MessageBoxW(w,t.c_str(),L"Asset browser",MB_OK|MB_ICONERROR);}
+        InvalidateRect(w,nullptr,TRUE);return 0;
+    }
+    if(msg==WM_SIZE){if(s)MoveWindow(s->list,12,110,340,std::max(1,int(HIWORD(lp))-122),TRUE);InvalidateRect(w,nullptr,TRUE);return 0;}
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);
+        if(s&&s->image){auto& im=*s->image;std::vector<std::uint32_t> pixels;for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
+            BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-static_cast<LONG>(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+            RECT r{};GetClientRect(w,&r);auto scale=std::min(double(std::max(1,int(r.right)-376))/im.width,double(std::max(1,int(r.bottom)-122))/im.height);
+            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,364,110,std::max(1,int(im.width*scale)),std::max(1,int(im.height*scale)),0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+        }EndPaint(w,&ps);return 0;}
+    if(msg==WM_NCDESTROY){delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
+    return DefWindowProcW(w,msg,wp,lp);
+}
+void open_assets(HWND owner){
+    WNDCLASSW c{};c.lpfnWndProc=assets_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeAssets";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&c);
+    CreateWindowExW(0,c.lpszClassName,L"Game Assets - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,940,700,owner,nullptr,c.hInstance,nullptr);
+}
 constexpr wchar_t class_name[] = L"WCWSaveEditorNative";
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
@@ -336,6 +406,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(!status) return -1;
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
+        control(window,L"BUTTON",L"Game Assets...",WS_TABSTOP,810,70,180,30,202);
         control(window,L"BUTTON",L"Roster Previewer...",WS_TABSTOP,620,70,180,30,201);
         control(window,L"BUTTON",L"Extract All disc assets...",WS_TABSTOP,380,70,220,30,200);
         {
@@ -456,6 +527,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==202 && HIWORD(w)==BN_CLICKED) { open_assets(window); return 0; }
         if(LOWORD(w)==201 && HIWORD(w)==BN_CLICKED) { open_roster_preview(window); return 0; }
         if(LOWORD(w)==200 && HIWORD(w)==BN_CLICKED) { extract_disc(window); return 0; }
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
