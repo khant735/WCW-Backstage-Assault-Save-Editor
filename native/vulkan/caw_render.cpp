@@ -1,6 +1,7 @@
 #include "candidate_mesh.hpp"
 #include "animation/wcw_dynamic_pose.hpp"
 #include "animation/wcw_animation_session.hpp"
+#include "animation/wcw_original_trig.hpp"
 #include <memory>
 #include <iomanip>
 #include <type_traits>
@@ -121,11 +122,17 @@ int main(int argc,char** argv){
    if(!(args>>std::quoted(catPath)>>std::quoted(groupPath)>>std::quoted(rigPath)))
     throw std::runtime_error("Expected CAT, WCG1 and rig paths");
    std::optional<int32_t> normalization;
-   if(args>>extra){
-    if(extra!="UNSCALED")throw std::runtime_error("Expected UNSCALED Q16");
-    int32_t q;
-    if(!(args>>q)||args>>extra)throw std::runtime_error("Invalid Q16 normalization");
-    normalization=q;
+   std::optional<std::string> exePath;
+   while(args>>extra){
+    if(extra=="UNSCALED"&&!normalization){
+     int32_t q;
+     if(!(args>>q))throw std::runtime_error("Invalid Q16 normalization");
+     normalization=q;
+    }else if(extra=="EXE"&&automatic&&!exePath){
+     std::string path;
+     if(!(args>>std::quoted(path))||path.empty())throw std::runtime_error("Expected executable path");
+     exePath=path;
+    }else throw std::runtime_error("Invalid or duplicate animation option");
    }
    std::ifstream catFile(catPath,std::ios::binary|std::ios::ate);
    auto size=catFile.tellg();
@@ -147,7 +154,8 @@ int main(int argc,char** argv){
    for(auto& j:bind)transform(j);
    if(!automatic)for(auto& r:base)rotation(r);
    transform(root);
-   for(auto& pair:trig)for(auto& v:pair)read(v);
+   if(exePath)trig=wcw::loadOriginalTrig(*exePath);
+   else for(auto& pair:trig)for(auto& v:pair)read(v);
    if(automatic){base=wcw::originalBaseRotations(trig);offsets=wcw::originalOffsets;}
    else for(auto& p:offsets)for(auto& v:p)read(v);
    if(rig>>extra)throw std::runtime_error("Trailing rig data");
