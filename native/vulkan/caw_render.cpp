@@ -44,7 +44,8 @@ struct Atlas {
 int main(int argc,char** argv){
  try{
  if(argc!=4 && argc!=5 && argc!=7 && argc!=8){std::puts("Usage: WCWCAWRender mesh.wcm atlas.rgba output.ppm [front|rear|left|right|--session|--stream [width height]]");return 2;}
- auto m=wcw::loadCandidateMesh(argv[1]);
+ std::vector<uint8_t> embeddedGroups;
+ auto m=wcw::loadCandidateMesh(argv[1],nullptr,&embeddedGroups);
  std::ifstream f(argv[2],std::ios::binary|std::ios::ate);
  auto bytes=f.tellg();uint32_t side=0;
  for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
@@ -167,7 +168,10 @@ int main(int argc,char** argv){
     if(normalization)bindRoot.rotation=wcw::scaledBaseRotation(root.rotation,*normalization);
     bind=wcw::staticBindTransforms(base,bindRoot,offsets);
    }
-   auto next=std::make_unique<wcw::AnimationSession>(m,wcw::loadCornerGroups(groupPath,m.vertices.size()),bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
+   if(groupPath=="EMBEDDED"&&embeddedGroups.size()!=m.vertices.size())
+    throw std::runtime_error("Mesh has no complete embedded skeletal binding");
+   auto groups=groupPath=="EMBEDDED"?embeddedGroups:wcw::loadCornerGroups(groupPath,m.vertices.size());
+   auto next=std::make_unique<wcw::AnimationSession>(m,groups,bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
    animation=std::move(next);
    std::cout<<"ANIM OK "<<animation->durationTicks()<<std::endl;
   }catch(const std::exception& e){std::cout<<"ERROR "<<e.what()<<std::endl;}
