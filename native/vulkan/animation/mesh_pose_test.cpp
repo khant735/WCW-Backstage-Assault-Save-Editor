@@ -36,6 +36,18 @@ int main(){
    throw std::runtime_error("invalid hierarchy ordering");
   seen[h.group]=true;
  }
+ wcw::PoseRotations bases{};
+ for(auto& b:bases)b=identity;
+ wcw::JointPositions offsets{};
+ offsets[1]={10,0,0}; offsets[2]={0,20,0};
+ wcw::JointTransform root{doubled,{100,200,300}};
+ auto staticPose=wcw::staticBindTransforms(bases,root,offsets);
+ if(staticPose[26].translation!=root.translation||
+    staticPose[1].translation!=wcw::Position{120,200,300}||
+    staticPose[2].translation!=wcw::Position{120,240,300})
+  throw std::runtime_error("static bind translation mismatch");
+ for(const auto& joint:staticPose)
+  if(joint.rotation!=doubled)throw std::runtime_error("static bind rotation mismatch");
  wcw::MeshData mesh;
  std::array<wcw::MeshVertex,4> corners{};
  corners[0].uv[0]=0.25f; corners[0].clut=0x4060;
