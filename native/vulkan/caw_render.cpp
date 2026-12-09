@@ -1,4 +1,5 @@
 #include "candidate_mesh.hpp"
+#include "animation/wcw_dynamic_pose.hpp"
 #include "mesh_pipeline.hpp"
 #include "mesh_texture_binding.hpp"
 #include "frame_readback.hpp"
