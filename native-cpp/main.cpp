@@ -390,6 +390,8 @@ void open_roster_preview(HWND owner){
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
 struct CawCatalogueState {
+    std::map<std::string,std::set<unsigned>> owners;
+    std::map<std::string,std::set<unsigned>> costumeSlots;
     std::vector<wcw::RosterResource> assets;
     std::vector<std::string> visible;
     std::vector<const wcw::RosterResource*> exact;
@@ -419,8 +421,18 @@ void refresh_caw_catalogue(CawCatalogueState& s){
         if(cat==0||(cat>0&&cat<=int(s.categories.size())&&e.category==s.categories.at(cat-1)))add(line,candidate,nullptr);
     }
     if(cat>int(s.categories.size())){
-        bool unmatched=cat==int(s.categories.size())+2;
-        for(const auto& a:s.assets)if(!unmatched||!candidates.contains(a.name))add(a.path,a.name,&a);
+        int mode=cat-int(s.categories.size());
+        for(const auto& a:s.assets){
+            auto key=std::string(reinterpret_cast<const char*>(a.data.data()),a.data.size());
+            auto it=s.owners.find(key);size_t count=it==s.owners.end()?0:it->second.size();
+            if(mode==2&&candidates.contains(a.name))continue;
+            if(mode==3&&count<2)continue;
+            if(mode==4&&count!=1)continue;
+            if(mode==5&&(!a.path.starts_with("CAW_PSX.BIG/")||count))continue;
+            auto line=a.path+" | "+std::to_string(count)+" roster owners (exact stored bytes)";
+            if(count)for(auto id:it->second){std::wstring n=wcw::roster_names[id];line+=" | "+std::string(n.begin(),n.end());}
+            add(line,a.name,&a);
+        }
     }
     SetWindowTextW(s.info,L"Select a resource to preview."); 
 }
@@ -439,6 +451,9 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
         SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"All archive resources"));
         SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"No candidate menu match"));
+        SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Shared by multiple roster wrestlers"));
+        SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"One roster wrestler"));
+        SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"CAW_PSX: no exact roster match"));
         SendMessageW(s->category,CB_SETCURSEL,0,0);
         control(w,L"STATIC",L"Original names and provisional filenames (not verified associations).",0,12,45,650,24);
         control(w,L"BUTTON",L"Preview candidate",WS_TABSTOP,365,12,145,28,2);
@@ -480,6 +495,14 @@ void open_caw_catalogue(HWND owner,const std::vector<wcw::CawMenuEntry>& names,c
         }
     };
     for(auto archive:{"CAW_PSX.BIG","CAW_DATA.BIG","COSTUMES.BIG","MOD3D.BIG"})walk(walk,resources.archive(archive),archive,0);
+    for(const auto& a:source.assets){
+        if(!a.path.starts_with("COSTUMES.BIG/")||!a.name.ends_with(".pup"))continue;
+        auto p=a.path.find("costu");if(p==std::string::npos||p+8>a.path.size())continue;
+        auto digits=a.path.substr(p+5,3);if(digits.find_first_not_of("0123456789")!=std::string::npos)continue;
+        unsigned id=std::stoul(digits);if(id/10>=64||id%10>=4)continue;
+        auto key=std::string(reinterpret_cast<const char*>(a.data.data()),a.data.size());
+        source.owners[key].insert(id/10);source.costumeSlots[key].insert(id);
+    }
     WNDCLASSW c{};c.lpfnWndProc=caw_catalogue_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeCawCatalogue";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     RegisterClassW(&c);
     if(!CreateWindowExW(0,c.lpszClassName,L"Original CAW catalogue",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,700,600,owner,nullptr,c.hInstance,&source))throw std::runtime_error("Cannot open CAW catalogue");
