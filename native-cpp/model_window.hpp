@@ -96,10 +96,10 @@ inline std::filesystem::path discover_model_renderer(){
         if(std::filesystem::is_regular_file(dll)&&std::filesystem::is_regular_file(dir/L"shaders"/L"mesh.vert.spv")&&std::filesystem::is_regular_file(dir/L"shaders"/L"mesh.frag.spv"))return dll;
     }return {};
 }
-inline void open_model_window(HWND owner){
-    auto obj=model_pick(owner,L"Wavefront OBJ (*.obj)\0*.obj\0");if(obj.empty())return;
+inline void open_model_session_window(HWND owner,ModelSession model){
+    if(model.mesh.vertices.empty()||model.mesh.faces.empty())throw std::runtime_error("Empty model");
     auto dll=discover_model_renderer();if(dll.empty())dll=model_pick(owner,L"Vulkan renderer DLL (*.dll)\0*.dll\0");if(dll.empty())return;
-    auto s=std::make_unique<ModelWindow>();s->model=load_model_session(obj);
+    auto s=std::make_unique<ModelWindow>();s->model=std::move(model);
     std::array<double,3> lo=s->model.mesh.vertices.front(),hi=lo;
     for(auto v:s->model.mesh.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v[i]);hi[i]=std::max(hi[i],v[i]);}
     double extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!std::isfinite(extent)||extent<=0)throw std::runtime_error("Invalid model extent");
@@ -124,4 +124,9 @@ inline void open_model_window(HWND owner){
     }
     EnableWindow(owner,TRUE);SetActiveWindow(owner);
 }
+inline void open_model_window(HWND owner){
+    auto obj=model_pick(owner,L"Wavefront OBJ (*.obj)\0*.obj\0");if(obj.empty())return;
+    open_model_session_window(owner,load_model_session(obj));
+}
+
 }
