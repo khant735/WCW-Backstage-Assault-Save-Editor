@@ -6,6 +6,7 @@
 #include "roster_names.hpp"
 #include "../native/vulkan/animation/wcw_costume_names.hpp"
 #include "../native/vulkan/animation/wcw_caw_menu_names.hpp"
+#include "../native/vulkan/animation/wcw_caw_candidate_families.hpp"
 #include "appearance_core.hpp"
 #include "moveset_core.hpp"
 #include "psx_disc.hpp"
@@ -398,6 +399,11 @@ void refresh_caw_catalogue(CawCatalogueState& s){
     for(const auto& e:s.entries){
         if(cat>0 && e.category!=s.categories.at(cat-1))continue;
         auto line=e.category+" | "+std::to_string(e.ordinal)+" | "+e.name;
+        auto family=wcw::cawCandidateFamily(e.category);
+        if(!family.empty() && e.ordinal>0 && e.ordinal<=255){
+            std::ostringstream f;f<<family<<std::hex<<std::setw(2)<<std::setfill('0')<<e.ordinal<<".pup";
+            line+=" | Candidate: "+f.str();
+        }else line+=" | No candidate assigned";
         std::wstring w(line.begin(),line.end());
         SendMessageW(s.list,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));
     }
@@ -416,8 +422,9 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));
         }
         SendMessageW(s->category,CB_SETCURSEL,0,0);
-        control(w,L"STATIC",L"Original menu names; asset associations not verified.",0,12,45,650,24);
+        control(w,L"STATIC",L"Original names and provisional filenames (not verified associations).",0,12,45,650,24);
         s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP,12,75,650,450);
+        SendMessageW(s->list,LB_SETHORIZONTALEXTENT,1400,0);
         refresh_caw_catalogue(*s);return 0;
     }
     if(msg==WM_COMMAND&&s&&LOWORD(wp)==1&&HIWORD(wp)==CBN_SELCHANGE){refresh_caw_catalogue(*s);return 0;}
