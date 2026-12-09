@@ -5,6 +5,7 @@
 #include "roster_core.hpp"
 #include "roster_names.hpp"
 #include "../native/vulkan/animation/wcw_costume_names.hpp"
+#include "../native/vulkan/animation/wcw_caw_menu_names.hpp"
 #include "appearance_core.hpp"
 #include "moveset_core.hpp"
 #include "psx_disc.hpp"
@@ -412,6 +413,7 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Export resource",WS_TABSTOP,326,12,140,28,4);
         control(w,L"BUTTON",L"Preview current",WS_TABSTOP,474,12,140,28,5);
         control(w,L"BUTTON",L"Export PNG...",WS_TABSTOP,200,78,140,28,8);
+        control(w,L"BUTTON",L"CAW names...",WS_TABSTOP,350,78,140,28,9);
         control(w,L"BUTTON",L"Extract nested tree...",WS_TABSTOP,12,78,180,28,7);
         control(w,L"STATIC",L"Image",0,625,16,45,22);
         s->index=control(w,L"EDIT",L"0",WS_BORDER|ES_NUMBER,672,12,55,26);
@@ -427,6 +429,17 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(id==1&&HIWORD(wp)==BN_CLICKED){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetOpenFileNameW(&d)){auto disc=std::make_unique<wcw::PSXDisc>(path);auto browser=std::make_unique<wcw::AssetBrowser>(*disc);s->browser=std::move(browser);s->disc=std::move(disc);s->files=s->browser->files();s->listing=true;assets_refresh(*s);}
+            }else if(id==9&&HIWORD(wp)==BN_CLICKED){
+                if(!s->disc)throw std::runtime_error("Open disc first");
+                std::vector<wcw::CawMenuEntry> names;
+                for(const auto& entry:s->disc->entries){const auto& n=entry.first;if(n=="FLUFF.OVR"||(n.size()>10&&n.substr(n.size()-10)=="/FLUFF.OVR")){names=wcw::decodeCawMenuNames(s->disc->read(n));break;}}
+                if(names.empty())throw std::runtime_error("CAW menu names unavailable");
+                wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrTitle=L"Export original CAW menu catalogue";d.lpstrFilter=L"Tab-separated text (*.tsv)\0*.tsv\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"tsv";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_OVERWRITEPROMPT;
+                if(GetSaveFileNameW(&d)){
+                    std::string out="Category\tMenu ordinal\tOriginal name\r\n";
+                    for(const auto& n:names)out+=n.category+"\t"+std::to_string(n.ordinal)+"\t"+n.name+"\r\n";
+                    wcw::write_payload(path,std::vector<std::uint8_t>(out.begin(),out.end()));
+                }
             }else if((id==2&&HIWORD(wp)==BN_CLICKED)||(id==6&&HIWORD(wp)==LBN_DBLCLK)){
                 if(!s->browser)throw std::runtime_error("Open disc first");
                 auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);if(i==LB_ERR)throw std::runtime_error("Select a resource");
