@@ -18,6 +18,7 @@
 #include "png_core.hpp"
 #include "model_window.hpp"
 #include "../native/vulkan/animation/wcw_v3o.hpp"
+#include "../native/vulkan/animation/wcw_cat_transform.hpp"
 #include "hex_core.hpp"
 #include "hex_fields.hpp"
 #include <iomanip>
@@ -390,10 +391,10 @@ void open_roster_preview(HWND owner){
     auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
-wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset){
+wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::SkeletonTransforms& bind){
     auto model=wcw::decodeV3O(wcw::RosterResources::decoded(asset.data));
     wcw::ModelSession session;
-    for(const auto& v:model.vertices)session.mesh.vertices.push_back({double(v.local[0]),double(v.local[1]),double(v.local[2])});
+    for(const auto& v:model.vertices){auto p=wcw::transformVertex(bind.at(v.group),{v.local[0],v.local[1],v.local[2]});session.mesh.vertices.push_back({double(p[0]),double(p[1]),double(p[2])});}
     for(const auto& p:model.polygons){
         // PS1 quad packet order is a triangle strip, not an OBJ perimeter.
         auto triangle=[&](unsigned a,unsigned b,unsigned c){
@@ -410,6 +411,7 @@ wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset){
     return session;
 }
 struct CawCatalogueState {
+    wcw::SkeletonTransforms bind{};
     std::map<std::string,std::set<unsigned>> owners;
     std::map<std::string,std::set<unsigned>> costumeSlots;
     std::vector<wcw::RosterResource> assets;
@@ -494,8 +496,8 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 if(!found)for(const auto& a:s->assets)if(a.name==name){if(found&&found->data!=a.data)throw std::runtime_error("Conflicting candidate files");found=&a;}
                 if(!found)throw std::runtime_error("Candidate not found in indexed archives");
                 if(found->name.ends_with(".v3o")){
-                    SetWindowTextW(s->info,L"Diagnostic 3D: local coordinates, no skeleton or textures");
-                    wcw::open_model_session_window(w,local_v3o_preview(*found));
+                    SetWindowTextW(s->info,L"Diagnostic 3D: candidate static bind pose, no textures");
+                    wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind));
                 }else{
                     s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
                 }
@@ -512,7 +514,15 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     return DefWindowProcW(w,msg,wp,lp);
 }
 void open_caw_catalogue(HWND owner,const std::vector<wcw::CawMenuEntry>& names,const wcw::PSXDisc& disc){
-    CawCatalogueState source;source.entries=names;wcw::RosterResources resources(disc);auto walk=[&](auto&& self,std::span<const std::uint8_t> bytes,const std::string& path,unsigned depth)->void{
+    CawCatalogueState source;source.entries=names;wcw::RosterResources resources(disc);
+    const auto& exe=resources.archive("SLUS_012.74");
+    if(exe.size()<0x7B7A0+16384||std::string(exe.begin(),exe.begin()+8)!="PS-X EXE")throw std::runtime_error("Unsupported original executable");
+    wcw::TrigTable trig{};size_t offset=0x7B7A0;
+    for(auto& pair:trig)for(auto& v:pair){int n=exe[offset]+256*exe[offset+1];offset+=2;v=static_cast<int16_t>(n>=32768?n-65536:n);if(v<-4096||v>4096)throw std::runtime_error("Invalid original trig table");}
+    if(trig[0]!=std::array<int16_t,2>{0,4096}||trig[1024]!=std::array<int16_t,2>{4096,0}||trig[2048]!=std::array<int16_t,2>{0,-4096}||trig[3072]!=std::array<int16_t,2>{-4096,0})throw std::runtime_error("Unsupported trig table");
+    auto base=wcw::originalBaseRotations(trig);
+    source.bind=wcw::staticBindTransforms(base,{base[26],{0,0,0}});
+    auto walk=[&](auto&& self,std::span<const std::uint8_t> bytes,const std::string& path,unsigned depth)->void{
         if(depth>16)throw std::runtime_error("Archive nesting limit");
         for(auto& r:wcw::RosterResources::members(bytes,path)){
             if(r.name.ends_with(".big"))self(self,r.data,r.path,depth+1);
