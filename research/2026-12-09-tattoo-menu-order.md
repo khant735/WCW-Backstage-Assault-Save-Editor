@@ -1,0 +1,2 @@
+# Tattoo menu ordering
+Reran extract_caw_names.py against original FLUFF.OVR: 899 entries, 37 categories. Compared original names by exact equality between left and right menus. All 25 R ARM TATTOO entries match L ARM TATTOO at identical ordinals. All 25 R LEG TATTOO entries match unique L LEG TATTOO names; ordinals 0..5 match directly, 6..24 match left ordinal +1 because CUSTOM 5 is absent from the right menu. This is a verified name correspondence, not proof of runtime texture selection IDs. Preserve separate menu ordinals and candidate asset IDs. No native changes.
