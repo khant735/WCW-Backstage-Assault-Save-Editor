@@ -283,6 +283,7 @@ void export_png_dialog(HWND w,const wcw::Image& im){
     wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"PNG image (*.png)\0*.png\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"png";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(GetSaveFileNameW(&d))wcw::write_payload(path,wcw::encode_png(im));
 }
+std::optional<wcw::CostumeNames> shared_costume_names;
 void populate_named_costumes(HWND combo,int wrestler_id,const std::optional<wcw::CostumeNames>& names) {
     int old=selection(combo);
     SendMessageW(combo,CB_RESETCONTENT,0,0);
@@ -326,6 +327,8 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();
                     try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){s->names=wcw::decodeCostumeNames(s->disc->read(n));break;}} }catch(const std::exception&) {s->names.reset();}
+                    shared_costume_names=s->names;
+                    if(preset_costume && IsWindow(preset_costume)) populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
                     populate_named_costumes(s->costume,selection(s->wrestler),s->names);
                     SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.");}
             }else if(LOWORD(wp)==7&&HIWORD(wp)==CBN_SELCHANGE){
@@ -721,12 +724,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             control(window,L"BUTTON",L"Apply colour bytes",WS_TABSTOP,920,365,250,30,181);
             control(window,L"STATIC",L"Original costume preset",0,920,410,250,25);
-            preset_wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920,440,250,250);
+            preset_wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,920,440,250,250,188);
             for(auto name:wcw::roster_names) SendMessageW(preset_wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
             SendMessageW(preset_wrestler,CB_SETCURSEL,0,0);
-            preset_costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,475,100,150);
-            for(auto name:{L"Costume 1",L"Costume 2",L"Costume 3",L"Costume 4"}) SendMessageW(preset_costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-            SendMessageW(preset_costume,CB_SETCURSEL,0,0);
+            preset_costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,475,250,250);
+            populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
             control(window,L"BUTTON",L"Import preset database...",WS_TABSTOP,920,515,250,30,183);
             control(window,L"STATIC",L"Copy selected group from slot",0,920,550,260,20);
             copy_source=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,575,70,200);
@@ -748,6 +750,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(dirty && MessageBoxW(window,L"Discard unsaved changes?",L"Close",MB_YESNO|MB_ICONWARNING)!=IDYES) return 0;
         DestroyWindow(window); return 0;
     case WM_COMMAND:
+        if(LOWORD(w)==188 && HIWORD(w)==CBN_SELCHANGE) { populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names); return 0; }
         if(LOWORD(w)==184 && HIWORD(w)==CBN_SELCHANGE) { refresh_appearance(); return 0; }
         if(LOWORD(w)==185 && HIWORD(w)==CBN_SELCHANGE) {
             if(loaded) { int slot=selection(caw_slot), g=selection(appearance_group), p=selection(appearance_param); if(slot>=0 && g>=0 && p>=0 && p<wcw::group_at(g).n) for(int i=0;i<4;++i) SendMessageW(appearance_bytes[i],CB_SETCURSEL,(*loaded)[wcw::caw_base(slot)+wcw::group_at(g).param+p*4+i],0); }
