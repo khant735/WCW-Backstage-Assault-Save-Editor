@@ -113,9 +113,10 @@ int main(int argc,char** argv){
  std::string line;
  while(std::getline(std::cin,line)){
  if(line=="QUIT")break;
- if(line.rfind("ANIMLOAD ",0)==0){
+ if(line.rfind("ANIMLOAD ",0)==0||line.rfind("ANIMLOADAUTO ",0)==0){
   try{
-   std::istringstream args(line.substr(9));
+   const bool automatic=line.rfind("ANIMLOADAUTO ",0)==0;
+   std::istringstream args(line.substr(automatic?13:9));
    std::string catPath,groupPath,rigPath,extra;
    if(!(args>>std::quoted(catPath)>>std::quoted(groupPath)>>std::quoted(rigPath)))
     throw std::runtime_error("Expected CAT, WCG1 and rig paths");
@@ -144,10 +145,11 @@ int main(int argc,char** argv){
    wcw::SkeletonTransforms bind{};wcw::PoseRotations base{};wcw::JointTransform root{};
    wcw::TrigTable trig{};wcw::JointPositions offsets{};
    for(auto& j:bind)transform(j);
-   for(auto& r:base)rotation(r);
+   if(!automatic)for(auto& r:base)rotation(r);
    transform(root);
    for(auto& pair:trig)for(auto& v:pair)read(v);
-   for(auto& p:offsets)for(auto& v:p)read(v);
+   if(automatic){base=wcw::originalBaseRotations(trig);offsets=wcw::originalOffsets;}
+   else for(auto& p:offsets)for(auto& v:p)read(v);
    if(rig>>extra)throw std::runtime_error("Trailing rig data");
    auto next=std::make_unique<wcw::AnimationSession>(m,wcw::loadCornerGroups(groupPath,m.vertices.size()),bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
    animation=std::move(next);
