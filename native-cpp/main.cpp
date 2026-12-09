@@ -400,6 +400,12 @@ wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::
         auto triangle=[&](unsigned a,unsigned b,unsigned c){
             wcw::MeshFace f;f.group=p.secondary?"secondary diagnostic":"primary";
             std::ostringstream key;key<<std::hex<<p.tpage<<":"<<p.clut;f.material=key.str();
+            if(!session.textures.contains(f.material)){
+                // Diagnostic colours identify material pairs, not original artwork.
+                unsigned h=(unsigned(p.tpage)*2654435761u)^(unsigned(p.clut)*2246822519u);
+                h^=h>>16;
+                session.textures.emplace(f.material,wcw::Image{1,1,{{std::uint8_t(64+(h&127)),std::uint8_t(64+((h>>8)&127)),std::uint8_t(64+((h>>16)&127)),255}}});
+            }
             for(auto i:{a,b,c}){
                 auto uv=session.mesh.uv.size();session.mesh.uv.push_back({p.uv[i][0]/255.,1.-p.uv[i][1]/255.});
                 f.corners.push_back({p.indices[i],static_cast<long long>(uv)});
@@ -500,13 +506,26 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 if(LOWORD(wp)==4){
                     if(!found->name.ends_with(".v3o"))throw std::runtime_error("Select a V3O model");
                     auto model=wcw::decodeV3O(wcw::RosterResources::decoded(found->data));
-                    std::map<std::pair<unsigned,unsigned>,std::array<unsigned,2>> counts;
-                    for(const auto& p:model.polygons)++counts[{p.tpage,p.clut}][p.secondary?1:0];
-                    std::ostringstream report;report<<found->path<<"\nVertices: "<<model.vertices.size()<<"\nPage / CLUT : primary / secondary\n";
-                    for(const auto& [key,n]:counts)report<<std::hex<<key.first<<" / "<<key.second<<std::dec<<" : "<<n[0]<<" / "<<n[1]<<"\n";
+                    struct MaterialStats{unsigned primary=0,secondary=0,umin=255,vmin=255,umax=0,vmax=0;std::set<unsigned> groups;};
+                    std::map<std::pair<unsigned,unsigned>,MaterialStats> counts;
+                    for(const auto& p:model.polygons){
+                        auto& n=counts[{p.tpage,p.clut}];++(p.secondary?n.secondary:n.primary);
+                        for(unsigned i=0;i<p.count;++i){
+                            unsigned u=p.uv[i][0],v=p.uv[i][1];
+                            n.umin=std::min(n.umin,u);n.umax=std::max(n.umax,u);
+                            n.vmin=std::min(n.vmin,v);n.vmax=std::max(n.vmax,v);
+                            n.groups.insert(model.vertices.at(p.indices[i]).group);
+                        }
+                    }
+                    std::ostringstream report;report<<found->path<<"\nVertices: "<<model.vertices.size()<<"\nPage / CLUT : primary / secondary | UV bounds | groups\n";
+                    for(const auto& [key,n]:counts){
+                        report<<std::hex<<key.first<<" / "<<key.second<<std::dec<<" : "<<n.primary<<" / "<<n.secondary<<" | U "<<n.umin<<"-"<<n.umax<<" V "<<n.vmin<<"-"<<n.vmax<<" | ";
+                        for(auto g:n.groups)report<<g<<" ";
+                        report<<"\n";
+                    }
                     MessageBoxA(w,report.str().c_str(),"Original V3O material references",MB_OK);
                 }else if(found->name.ends_with(".v3o")){
-                    SetWindowTextW(s->info,L"Diagnostic 3D: candidate static bind pose, no textures");
+                    SetWindowTextW(s->info,L"Diagnostic 3D: candidate bind pose, false colours by page / CLUT (T toggles)");
                     auto choice=MessageBoxW(w,L"Include experimental secondary polygons?\nYes: all decoded polygons (link semantics unverified).\nNo: primary polygons only.",L"V3O diagnostic geometry",MB_YESNOCANCEL|MB_ICONQUESTION);
                     if(choice!=IDCANCEL)wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind,choice==IDYES));
                 }else{
