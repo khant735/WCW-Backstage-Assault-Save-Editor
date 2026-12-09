@@ -1,4 +1,4 @@
-#include "wcw_mesh_pose.hpp"
+#include "wcw_group_binding.hpp"
 #include <cstdio>
 #include <cstring>
 int main(){
@@ -24,6 +24,10 @@ int main(){
  std::memcmp(a.atlasRect,b.atlasRect,sizeof(a.atlasRect)))
  throw std::runtime_error("material attributes changed");
  }
+ auto recovered=wcw::bindWorldCorners(out,{1,2,26},pose);
+ for(size_t i=0;i<binding.size();++i)
+  if(recovered[i].group!=binding[i].group||recovered[i].local!=binding[i].local)
+   throw std::runtime_error("bind pose round trip failed");
  bool rejected=false;binding[0].group=27;
  try{wcw::poseMesh(mesh,binding,pose);}catch(const std::invalid_argument&){rejected=true;}
  if(!rejected)throw std::runtime_error("invalid group accepted");
