@@ -28,6 +28,25 @@ int main(){
  for(size_t i=0;i<binding.size();++i)
   if(recovered[i].group!=binding[i].group||recovered[i].local!=binding[i].local)
    throw std::runtime_error("bind pose round trip failed");
+ // Exact Q12 scaled rotations with integer-representable world positions.
+ pose[1].rotation={{{8192,0,0},{0,2048,0},{0,0,6144}}};
+ pose[2].rotation={{{0,-8192,0},{2048,0,0},{0,0,4096}}};
+ binding[0].local={2,4,6};
+ binding[1].local={4,6,8};
+ auto scaled=wcw::poseMesh(mesh,binding,pose);
+ if(scaled.vertices[0].position[0]!=14||scaled.vertices[0].position[1]!=22||
+    scaled.vertices[0].position[2]!=39||scaled.vertices[1].position[0]!=-12||
+    scaled.vertices[1].position[1]!=2||scaled.vertices[1].position[2]!=8)
+  throw std::runtime_error("scaled forward transform failed");
+ auto scaledRecovered=wcw::bindWorldCorners(scaled,{1,2,26},pose);
+ for(size_t i=0;i<binding.size();++i)
+  if(scaledRecovered[i].local!=binding[i].local)
+   throw std::runtime_error("scaled bind round trip failed");
+ pose[1].rotation={};
+ bool singularRejected=false;
+ try{wcw::bindWorldCorners(scaled,{1,2,26},pose);}
+ catch(const std::runtime_error&){singularRejected=true;}
+ if(!singularRejected)throw std::runtime_error("singular matrix accepted");
  bool rejected=false;binding[0].group=27;
  try{wcw::poseMesh(mesh,binding,pose);}catch(const std::invalid_argument&){rejected=true;}
  if(!rejected)throw std::runtime_error("invalid group accepted");
