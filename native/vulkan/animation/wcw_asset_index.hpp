@@ -5,6 +5,7 @@
 #include <string>
 #include <stdexcept>
 #include <map>
+#include <algorithm>
 namespace wcw {
 struct AssetSpan { size_t offset, size; };
 inline uint32_t bigBE(const std::vector<uint8_t>& b,size_t p) {
@@ -31,5 +32,19 @@ inline AssetIndex indexBig(const std::vector<uint8_t>& b) { AssetIndex out; inde
 // Exact path lookup only; never silently substitute a different costume part.
 inline const AssetSpan* findAsset(const AssetIndex& index,const std::string& path) {
  auto range=index.equal_range(assetKey(path)); if(range.first==range.second) return nullptr; auto next=range.first; if(++next!=range.second) throw std::runtime_error("Ambiguous BIGF path: "+path); return &range.first->second;
+}
+ // Resolve duplicates only when their stored payloads are exactly equal.
+inline const AssetSpan* findIdenticalAsset(const std::vector<uint8_t>& bytes,const AssetIndex& index,const std::string& path) {
+ auto range=index.equal_range(assetKey(path));
+ if(range.first==range.second) return nullptr;
+ const auto& first=range.first->second;
+ auto valid=[&](const AssetSpan& s){return s.offset<=bytes.size() && s.size<=bytes.size()-s.offset;};
+ if(!valid(first)) throw std::runtime_error("Invalid asset span");
+ for(auto it=range.first;it!=range.second;++it) {
+  const auto& s=it->second;
+  if(!valid(s) || s.size!=first.size || !std::equal(bytes.begin()+first.offset,bytes.begin()+first.offset+first.size,bytes.begin()+s.offset))
+   throw std::runtime_error("Conflicting BIGF payloads: "+path);
+ }
+ return &first;
 }
 }
