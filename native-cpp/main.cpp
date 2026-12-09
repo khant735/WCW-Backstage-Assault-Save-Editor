@@ -4,6 +4,7 @@
 #include "save_io.hpp"
 #include "roster_core.hpp"
 #include "roster_names.hpp"
+#include "../native/vulkan/animation/wcw_costume_names.hpp"
 #include "appearance_core.hpp"
 #include "moveset_core.hpp"
 #include "psx_disc.hpp"
@@ -282,7 +283,20 @@ void export_png_dialog(HWND w,const wcw::Image& im){
     wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrFilter=L"PNG image (*.png)\0*.png\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"png";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(GetSaveFileNameW(&d))wcw::write_payload(path,wcw::encode_png(im));
 }
+void populate_named_costumes(HWND combo,int wrestler_id,const std::optional<wcw::CostumeNames>& names) {
+    int old=selection(combo);
+    SendMessageW(combo,CB_RESETCONTENT,0,0);
+    for(int i=0;i<4;++i){
+        std::wstring label=L"Costume "+std::to_wstring(i+1);
+        if(names && wrestler_id>=0 && wrestler_id<64){
+            const auto& n=(*names)[wrestler_id][i];label.assign(n.begin(),n.end());
+        }
+        SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
+    }
+    SendMessageW(combo,CB_SETCURSEL,old>=0&&old<4?old:0,0);
+}
 struct PreviewState {
+    std::optional<wcw::CostumeNames> names;
     std::unique_ptr<wcw::PSXDisc> disc;
     std::vector<wcw::CompositedRegion> regions;
     HWND wrestler{},costume{},region{},mirror{},info{};
@@ -292,12 +306,12 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_CREATE){
         s=new PreviewState;SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
         control(w,L"BUTTON",L"Open disc...",WS_TABSTOP,12,12,110,28,1);
-        s->wrestler=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,132,12,210,300);
+        s->wrestler=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,132,12,210,300,7);
         for(auto n:wcw::roster_names)SendMessageW(s->wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         SendMessageW(s->wrestler,CB_SETCURSEL,0,0);
-        s->costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,352,12,80,150);
-        populate(s->costume,4);
-        control(w,L"BUTTON",L"Load costume",WS_TABSTOP,442,12,120,28,2);
+        s->costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,352,12,210,250);
+        populate_named_costumes(s->costume,0,s->names);
+        control(w,L"BUTTON",L"Load costume",WS_TABSTOP,572,12,120,28,2);
         s->region=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,50,210,280,3);
         s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
         control(w,L"BUTTON",L"Export BMP...",WS_TABSTOP,420,50,140,28,5);
@@ -310,7 +324,12 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(LOWORD(wp)==1&&HIWORD(wp)==BN_CLICKED){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
-                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,L"Disc loaded.");}
+                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();
+                    try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){s->names=wcw::decodeCostumeNames(s->disc->read(n));break;}} }catch(const std::exception&) {s->names.reset();}
+                    populate_named_costumes(s->costume,selection(s->wrestler),s->names);
+                    SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.");}
+            }else if(LOWORD(wp)==7&&HIWORD(wp)==CBN_SELCHANGE){
+                populate_named_costumes(s->costume,selection(s->wrestler),s->names);
             }else if(LOWORD(wp)==2&&HIWORD(wp)==BN_CLICKED){
                 if(!s->disc)throw std::runtime_error("Open disc first");
                 wcw::RosterResources resources(*s->disc);
