@@ -389,21 +389,30 @@ void open_roster_preview(HWND owner){
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
 struct CawCatalogueState {
+    std::vector<wcw::RosterResource> assets;
+    std::vector<std::string> visible;
+    std::optional<wcw::Image> image;
+    HWND info{};
     std::vector<wcw::CawMenuEntry> entries;
     HWND category{},list{};
     std::vector<std::string> categories;
 };
 void refresh_caw_catalogue(CawCatalogueState& s){
     SendMessageW(s.list,LB_RESETCONTENT,0,0);
+    s.visible.clear();s.image.reset();
     int cat=selection(s.category);
     for(const auto& e:s.entries){
         if(cat>0 && e.category!=s.categories.at(cat-1))continue;
         auto line=e.category+" | "+std::to_string(e.ordinal)+" | "+e.name;
+        std::string candidate;
         auto family=wcw::cawCandidateFamily(e.category);
         if(!family.empty() && e.ordinal>0 && e.ordinal<=255){
             std::ostringstream f;f<<family<<std::hex<<std::setw(2)<<std::setfill('0')<<e.ordinal<<".pup";
-            line+=" | Candidate: "+f.str();
+            candidate=f.str();
+            auto count=std::count_if(s.assets.begin(),s.assets.end(),[&](const auto& a){return a.name==candidate;});
+            line+=" | Candidate: "+candidate+" ("+std::to_string(count)+" found)";
         }else line+=" | No candidate assigned";
+        s.visible.push_back(candidate);
         std::wstring w(line.begin(),line.end());
         SendMessageW(s.list,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));
     }
@@ -411,8 +420,8 @@ void refresh_caw_catalogue(CawCatalogueState& s){
 LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     auto s=reinterpret_cast<CawCatalogueState*>(GetWindowLongPtrW(w,GWLP_USERDATA));
     if(msg==WM_CREATE){
-        auto source=static_cast<const std::vector<wcw::CawMenuEntry>*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
-        s=new CawCatalogueState;s->entries=*source;
+        auto source=static_cast<CawCatalogueState*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+        s=new CawCatalogueState(std::move(*source));
         SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
         s->category=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,12,340,300,1);
         SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"All categories"));
@@ -423,19 +432,41 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
         SendMessageW(s->category,CB_SETCURSEL,0,0);
         control(w,L"STATIC",L"Original names and provisional filenames (not verified associations).",0,12,45,650,24);
-        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP,12,75,650,450);
+        control(w,L"BUTTON",L"Preview candidate",WS_TABSTOP,365,12,145,28,2);
+        control(w,L"BUTTON",L"Export PNG",WS_TABSTOP,520,12,110,28,3);
+        s->info=control(w,L"STATIC",L"CAW_PSX.BIG candidate lookup",0,12,75,650,25);
+        s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP,12,105,650,250);
         SendMessageW(s->list,LB_SETHORIZONTALEXTENT,1400,0);
         refresh_caw_catalogue(*s);return 0;
     }
     if(msg==WM_COMMAND&&s&&LOWORD(wp)==1&&HIWORD(wp)==CBN_SELCHANGE){refresh_caw_catalogue(*s);return 0;}
-    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,75,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))-87),TRUE);return 0;}
+    if(msg==WM_SIZE&&s){MoveWindow(s->list,12,105,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))/2-105),TRUE);InvalidateRect(w,nullptr,TRUE);return 0;}
+    if(msg==WM_COMMAND&&s&&HIWORD(wp)==BN_CLICKED){
+        try{
+            if(LOWORD(wp)==2){
+                s->image.reset();auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);
+                if(i==LB_ERR)throw std::runtime_error("Select a candidate");
+                auto name=s->visible.at(i);const wcw::RosterResource* found=nullptr;
+                for(const auto& a:s->assets)if(a.name==name){if(found&&found->data!=a.data)throw std::runtime_error("Conflicting candidate files");found=&a;}
+                if(!found)throw std::runtime_error("Candidate not found in CAW_PSX.BIG");
+                s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
+            }else if(LOWORD(wp)==3&&s->image)export_png_dialog(w,*s->image);
+        }catch(const std::exception& e){MessageBoxA(w,e.what(),"CAW preview",MB_OK|MB_ICONERROR);}
+        InvalidateRect(w,nullptr,TRUE);return 0;
+    }
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);if(s&&s->image){
+        auto& im=*s->image;std::vector<std::uint32_t> pixels;for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
+        BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-int(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+        RECT r{};GetClientRect(w,&r);int y=r.bottom/2+8;int scale=std::max(1,std::min((int(r.right)-24)/int(im.width),(int(r.bottom)-y-8)/int(im.height)));StretchDIBits(dc,12,y,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+    }EndPaint(w,&ps);return 0;}
     if(msg==WM_NCDESTROY){delete s;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     return DefWindowProcW(w,msg,wp,lp);
 }
-void open_caw_catalogue(HWND owner,const std::vector<wcw::CawMenuEntry>& names){
+void open_caw_catalogue(HWND owner,const std::vector<wcw::CawMenuEntry>& names,const wcw::PSXDisc& disc){
+    CawCatalogueState source;source.entries=names;wcw::RosterResources resources(disc);source.assets=wcw::RosterResources::members(resources.archive("CAW_PSX.BIG"),"CAW_PSX.BIG");
     WNDCLASSW c{};c.lpfnWndProc=caw_catalogue_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeCawCatalogue";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     RegisterClassW(&c);
-    if(!CreateWindowExW(0,c.lpszClassName,L"Original CAW catalogue",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,700,600,owner,nullptr,c.hInstance,const_cast<std::vector<wcw::CawMenuEntry>*>(&names)))throw std::runtime_error("Cannot open CAW catalogue");
+    if(!CreateWindowExW(0,c.lpszClassName,L"Original CAW catalogue",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,700,600,owner,nullptr,c.hInstance,&source))throw std::runtime_error("Cannot open CAW catalogue");
 }
 struct AssetsState {
     std::unique_ptr<wcw::PSXDisc> disc;
@@ -485,7 +516,7 @@ LRESULT CALLBACK assets_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 std::vector<wcw::CawMenuEntry> names;
                 for(const auto& entry:s->disc->entries){const auto& n=entry.first;if(n=="FLUFF.OVR"||(n.size()>10&&n.substr(n.size()-10)=="/FLUFF.OVR")){names=wcw::decodeCawMenuNames(s->disc->read(n));break;}}
                 if(names.empty())throw std::runtime_error("CAW menu names unavailable");
-                if(id==9){open_caw_catalogue(w,names);return 0;}
+                if(id==9){open_caw_catalogue(w,names,*s->disc);return 0;}
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;d.lpstrTitle=L"Export original CAW menu catalogue";d.lpstrFilter=L"Tab-separated text (*.tsv)\0*.tsv\0";d.lpstrFile=path;d.nMaxFile=32768;d.lpstrDefExt=L"tsv";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_OVERWRITEPROMPT;
                 if(GetSaveFileNameW(&d)){
                     std::string out="Category\tMenu ordinal\tOriginal name\r\n";
