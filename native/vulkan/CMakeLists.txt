@@ -73,3 +73,7 @@ target_link_libraries(WCWMeshTest PRIVATE meshoptimizer)
 add_executable(WCWMeshPoseTest animation/mesh_pose_test.cpp)
 target_compile_features(WCWMeshPoseTest PRIVATE cxx_std_17)
 add_test(NAME WCWMeshPose COMMAND WCWMeshPoseTest)
+
+add_executable(WCWPaletteBankTest animation/palette_bank_test.cpp)
+target_compile_features(WCWPaletteBankTest PRIVATE cxx_std_17)
+add_test(NAME WCWPaletteBank COMMAND WCWPaletteBankTest)
