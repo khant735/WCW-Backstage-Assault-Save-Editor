@@ -1,5 +1,6 @@
 #pragma once
 #include "wcw_costume_regions.hpp"
+#include "wcw_palette_bank.hpp"
 #include <map>
 namespace wcw {
 using ColourSpec=std::pair<unsigned,unsigned>;
@@ -27,6 +28,28 @@ inline ColourSpec familyColour(const std::string& f){
 }
 struct CostumeLayer{std::string path;std::vector<uint8_t> raw;};
 struct CostumeImage{unsigned width=0,height=0;std::vector<uint8_t> rgba;};
+// Retain original indices, source palette and recoloured palette before display conversion.
+// Auxiliary arrays here retain the asset masks, not the unresolved runtime bank mapping.
+struct PreparedCostumeLayer {
+ PupTexture texture;
+ CostumePaletteBank bank;
+ bool recoloured=false;
+};
+inline PreparedCostumeLayer prepareCostumeLayer(const std::vector<uint8_t>& raw,
+ const std::vector<PupColour>& colours={},unsigned count=0){
+ PreparedCostumeLayer out{};
+ out.texture=decodePup(raw);
+ out.bank.paletteA=out.texture.palette;
+ out.bank.paletteB=out.bank.paletteA;
+ for(unsigned k=0;k<raw[0];++k)
+  copyPaletteRange(out.bank.auxiliary[k],0,[&]{
+   std::array<uint8_t,256> mask{};
+   std::copy_n(raw.begin()+0x10+256*k,256,mask.begin());return mask;
+  }(),0,256);
+ if(count){auto pal=recolourPup(raw,colours,count);
+  if(pal){out.bank.paletteB=*pal;out.recoloured=true;}}
+ return out;
+}
 inline std::array<CostumeImage,11> assembleCostume(const std::array<PupTexture,8>& bases,const PupPalette& skin,const std::vector<CostumeLayer>& layers,const std::vector<uint8_t>& preset){
  std::vector<std::string> paths;for(auto& l:layers)paths.push_back(l.path);
  auto spans=partitionCostume(paths,preset);std::array<CostumeImage,11> out{};
@@ -44,10 +67,12 @@ inline std::array<CostumeImage,11> assembleCostume(const std::array<PupTexture,8
  else if(ids.size()==1){auto i=ids[0];unsigned sel=std::stoi(names[i].substr(6,2),nullptr,16);bool a=preset[g]==sel,both=preset[g+1]==sel;
  if(a&&(!both||costumeColours(preset,g)==costumeColours(preset,g+1)))specs[i]={g,c};
  else if(!a&&both)specs[i]={g+1,c};}}
- for(size_t i=first;i<end;++i){auto& raw=layers[i].raw;auto t=decodePup(raw);auto [g,c]=specs[i-first];std::optional<PupPalette> pal;
- if(g)pal=recolourPup(raw,costumeColours(preset,g),c);
- if(im.rgba.empty())im={t.width,t.height,renderPup(t,pal?&*pal:nullptr,true,bool(pal))};
- else compositePup(im.rgba,im.width,im.height,t,pal?&*pal:nullptr,bool(pal));}
+ for(size_t i=first;i<end;++i){auto& raw=layers[i].raw;auto [g,c]=specs[i-first];
+ auto prepared=prepareCostumeLayer(raw,g?costumeColours(preset,g):std::vector<PupColour>{},g?c:0);
+ const auto& t=prepared.texture;
+ const auto* pal=prepared.recoloured?&prepared.bank.paletteB:nullptr;
+ if(im.rgba.empty())im={t.width,t.height,renderPup(t,pal,true,prepared.recoloured)};
+ else compositePup(im.rgba,im.width,im.height,t,pal,prepared.recoloured);}
  }
  return out;
 }
