@@ -117,8 +117,15 @@ int main(int argc,char** argv){
   try{
    std::istringstream args(line.substr(9));
    std::string catPath,groupPath,rigPath,extra;
-   if(!(args>>std::quoted(catPath)>>std::quoted(groupPath)>>std::quoted(rigPath))||args>>extra)
+   if(!(args>>std::quoted(catPath)>>std::quoted(groupPath)>>std::quoted(rigPath)))
     throw std::runtime_error("Expected CAT, WCG1 and rig paths");
+   std::optional<int32_t> normalization;
+   if(args>>extra){
+    if(extra!="UNSCALED")throw std::runtime_error("Expected UNSCALED Q16");
+    int32_t q;
+    if(!(args>>q)||args>>extra)throw std::runtime_error("Invalid Q16 normalization");
+    normalization=q;
+   }
    std::ifstream catFile(catPath,std::ios::binary|std::ios::ate);
    auto size=catFile.tellg();
    if(size<=0||size>65535)throw std::runtime_error("CAT size");
@@ -142,7 +149,7 @@ int main(int argc,char** argv){
    for(auto& pair:trig)for(auto& v:pair)read(v);
    for(auto& p:offsets)for(auto& v:p)read(v);
    if(rig>>extra)throw std::runtime_error("Trailing rig data");
-   auto next=std::make_unique<wcw::AnimationSession>(m,wcw::loadCornerGroups(groupPath,m.vertices.size()),bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets);
+   auto next=std::make_unique<wcw::AnimationSession>(m,wcw::loadCornerGroups(groupPath,m.vertices.size()),bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
    animation=std::move(next);
    std::cout<<"ANIM OK "<<animation->durationTicks()<<std::endl;
   }catch(const std::exception& e){std::cout<<"ERROR "<<e.what()<<std::endl;}
