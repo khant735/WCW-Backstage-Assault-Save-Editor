@@ -17,6 +17,7 @@
 #include "save_icon.hpp"
 #include "png_core.hpp"
 #include "model_window.hpp"
+#include "../native/vulkan/animation/wcw_v3o.hpp"
 #include "hex_core.hpp"
 #include "hex_fields.hpp"
 #include <iomanip>
@@ -389,6 +390,25 @@ void open_roster_preview(HWND owner){
     auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
+wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset){
+    auto model=wcw::decodeV3O(wcw::RosterResources::decoded(asset.data));
+    wcw::ModelSession session;
+    for(const auto& v:model.vertices)session.mesh.vertices.push_back({double(v.local[0]),double(v.local[1]),double(v.local[2])});
+    for(const auto& p:model.polygons){
+        // PS1 quad packet order is a triangle strip, not an OBJ perimeter.
+        auto triangle=[&](unsigned a,unsigned b,unsigned c){
+            wcw::MeshFace f;f.group="local geometry";
+            for(auto i:{a,b,c}){
+                auto uv=session.mesh.uv.size();session.mesh.uv.push_back({p.uv[i][0]/255.,1.-p.uv[i][1]/255.});
+                f.corners.push_back({p.indices[i],static_cast<long long>(uv)});
+            }
+            session.mesh.faces.push_back(std::move(f));
+        };
+        if(p.secondary)continue; // link-dependent geometry requires original skeletal transforms
+        triangle(0,1,2);if(p.count==4)triangle(2,1,3);
+    }
+    return session;
+}
 struct CawCatalogueState {
     std::map<std::string,std::set<unsigned>> owners;
     std::map<std::string,std::set<unsigned>> costumeSlots;
@@ -456,7 +476,7 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         SendMessageW(s->category,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"CAW_PSX: no exact roster match"));
         SendMessageW(s->category,CB_SETCURSEL,0,0);
         control(w,L"STATIC",L"Original names and provisional filenames (not verified associations).",0,12,45,650,24);
-        control(w,L"BUTTON",L"Preview candidate",WS_TABSTOP,365,12,145,28,2);
+        control(w,L"BUTTON",L"Preview 2D / 3D",WS_TABSTOP,365,12,145,28,2);
         control(w,L"BUTTON",L"Export PNG",WS_TABSTOP,520,12,110,28,3);
         s->info=control(w,L"STATIC",L"Four-archive resource lookup",0,12,75,650,25);
         s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP,12,105,650,250);
@@ -473,7 +493,12 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 auto name=s->visible.at(i);const wcw::RosterResource* found=s->exact.at(i);
                 if(!found)for(const auto& a:s->assets)if(a.name==name){if(found&&found->data!=a.data)throw std::runtime_error("Conflicting candidate files");found=&a;}
                 if(!found)throw std::runtime_error("Candidate not found in indexed archives");
-                s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
+                if(found->name.ends_with(".v3o")){
+                    SetWindowTextW(s->info,L"Diagnostic 3D: local coordinates, no skeleton or textures");
+                    wcw::open_model_session_window(w,local_v3o_preview(*found));
+                }else{
+                    s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
+                }
             }else if(LOWORD(wp)==3&&s->image)export_png_dialog(w,*s->image);
         }catch(const std::exception& e){MessageBoxA(w,e.what(),"CAW preview",MB_OK|MB_ICONERROR);}
         InvalidateRect(w,nullptr,TRUE);return 0;
