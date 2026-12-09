@@ -1,0 +1,4 @@
+Reopened FLUFF.OVR and all three original BIGF archives. Parsed 128 descriptors at the previously recorded offsets, extracted bytes 4..11 up to NUL, excluded empty prefixes. Recursively parsed BIGF directory entries (no decompression needed for filenames). Compared lowercase first six filename characters for .pup entries against descriptor prefixes.
+CAW_DATA.BIG: 96 leaf entries, 16 PUP, 16 matched.
+CAW_PSX.BIG: 1622 leaf entries, 1622 PUP, 1615 matched; seven unmatched entries have prefixes earri1 or lgoba1. Descriptor prefix neck20 has no direct match.
+COSTUMES.BIG: 4241 leaf entries, all PUP, all 4241 matched. This verifies filename family coverage, not individual selections, decoded pixels, or rendering. Missing neck20 and unmatched earri1/lgoba1 require investigation rather than automatic aliasing. All 256 top-level costume archives are present (BIGF header count).
