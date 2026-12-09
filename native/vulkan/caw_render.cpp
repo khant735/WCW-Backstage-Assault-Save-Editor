@@ -59,7 +59,7 @@ int main(int argc,char** argv){
  if(side>limits.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds GPU limits");
  Atlas atlas(c,side);atlas.init();
  wcw::MeshBuffer staging(c.gpu,c.device,rgba.data(),rgba.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
- wcw::MeshBuffers mesh(c.gpu,c.device,m);wcw::OffscreenTarget target(c.gpu,c.device,width,height);
+ wcw::MeshBuffers mesh(c.gpu,c.device,m,3,VK_NULL_HANDLE,VK_NULL_HANDLE,true);wcw::OffscreenTarget target(c.gpu,c.device,width,height);
  wcw::MeshPipeline pipeline(c.device,target.pass,(std::filesystem::absolute(argv[0]).parent_path()/"shaders").string());
  wcw::MeshTextureBinding binding(c.device,pipeline.descriptors,atlas.view,filter);wcw::FrameReadback read(c.gpu,c.device,target);
  float lo[3],hi[3];for(int i=0;i<3;++i)lo[i]=hi[i]=m.vertices[0].position[i];for(auto& v:m.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v.position[i]);hi[i]=std::max(hi[i],v.position[i]);}
@@ -106,6 +106,19 @@ int main(int argc,char** argv){
  std::string line;
  while(std::getline(std::cin,line)){
  if(line=="QUIT")break;
+ // Diagnostic frame updates: positions only, original corner order.
+ // Previous frame waits for the graphics queue before returning.
+ if(line.rfind("POSE ",0)==0){
+  std::istringstream poseInput(line.substr(5));
+  auto vertices=m.vertices;
+  bool ok=true;
+  for(auto& v:vertices)for(float& x:v.position)
+   if(!(poseInput>>x)||!std::isfinite(x)){ok=false;break;}
+  std::string tail;if(poseInput>>tail)ok=false;
+  if(!ok){std::cout<<"ERROR invalid pose"<<std::endl;continue;}
+  mesh.updateVertices(vertices);
+  std::cout<<"POSE OK"<<std::endl;continue;
+ }
  std::istringstream input(line);float transform[16];bool valid=true;
  for(float& v:transform){if(!(input>>v)||!std::isfinite(v)){valid=false;break;}}
  std::string extra;bool picking=false;if(input>>extra){if(extra=="PICK"&&stream)picking=true;else valid=false;if(input>>extra)valid=false;}
