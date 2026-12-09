@@ -23,6 +23,19 @@ int main(){
   try{wcw::scaledBaseRotation(identity,q);}catch(const std::invalid_argument&){invalid=true;}
   if(!invalid)throw std::runtime_error("invalid normalization accepted");
  }
+ if(wcw::multiplyPose(identity,signedBase)!=signedBase)
+  throw std::runtime_error("identity pose composition mismatch");
+ const wcw::Rotation doubled={{{8192,0,0},{0,8192,0},{0,0,8192}}};
+ if(wcw::multiplyPose(doubled,signedBase)!=saturated)
+  throw std::runtime_error("pose composition saturation mismatch");
+ std::array<bool,27> seen{};
+ for(size_t i=0;i<wcw::hierarchy.size();++i){
+  const auto h=wcw::hierarchy[i];
+  if(h.group<0||h.group>=27||seen[h.group]||
+     (i==0?(h.parent!=-1||h.group!=26):(h.parent<0||size_t(h.parent)>=i)))
+   throw std::runtime_error("invalid hierarchy ordering");
+  seen[h.group]=true;
+ }
  wcw::MeshData mesh;
  std::array<wcw::MeshVertex,4> corners{};
  corners[0].uv[0]=0.25f; corners[0].clut=0x4060;
