@@ -1,8 +1,28 @@
 #include "wcw_group_binding.hpp"
+#include "wcw_q12_rotation.hpp"
 #include <cstdio>
 #include <cstring>
 int main(){
  try {
+ const wcw::Rotation identity={{{4096,0,0},{0,4096,0},{0,0,4096}}};
+ for(int q:{63715,72817,65536,0}){
+  auto expected=identity;
+  for(int i=0;i<3;++i)expected[i][i]=int16_t(q/16);
+  if(wcw::scaledBaseRotation(identity,q)!=expected)
+   throw std::runtime_error("normalization diagonal mismatch");
+ }
+ const wcw::Rotation signedBase={{{-1,1,-4096},{4096,32767,-32768},{0,0,4096}}};
+ auto normalized=wcw::scaledBaseRotation(signedBase,63715);
+ if(normalized[0][0]!=-1||normalized[0][1]!=0||normalized[0][2]!=-3982)
+  throw std::runtime_error("signed normalization rounding mismatch");
+ auto saturated=wcw::scaledBaseRotation(signedBase,131072);
+ if(saturated[1][1]!=32767||saturated[1][2]!=-32768)
+  throw std::runtime_error("normalization saturation mismatch");
+ for(int q:{-1,524288}){
+  bool invalid=false;
+  try{wcw::scaledBaseRotation(identity,q);}catch(const std::invalid_argument&){invalid=true;}
+  if(!invalid)throw std::runtime_error("invalid normalization accepted");
+ }
  wcw::MeshData mesh;
  std::array<wcw::MeshVertex,4> corners{};
  corners[0].uv[0]=0.25f; corners[0].clut=0x4060;
