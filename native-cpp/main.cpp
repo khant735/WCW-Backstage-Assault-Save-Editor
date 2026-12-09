@@ -391,21 +391,22 @@ void open_roster_preview(HWND owner){
     auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
-wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::SkeletonTransforms& bind){
+wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::SkeletonTransforms& bind,bool secondary=false){
     auto model=wcw::decodeV3O(wcw::RosterResources::decoded(asset.data));
     wcw::ModelSession session;
     for(const auto& v:model.vertices){auto p=wcw::transformVertex(bind.at(v.group),{v.local[0],v.local[1],v.local[2]});session.mesh.vertices.push_back({double(p[0]),double(p[1]),double(p[2])});}
     for(const auto& p:model.polygons){
         // PS1 quad packet order is a triangle strip, not an OBJ perimeter.
         auto triangle=[&](unsigned a,unsigned b,unsigned c){
-            wcw::MeshFace f;f.group="local geometry";
+            wcw::MeshFace f;f.group=p.secondary?"secondary diagnostic":"primary";
+            std::ostringstream key;key<<std::hex<<p.tpage<<":"<<p.clut;f.material=key.str();
             for(auto i:{a,b,c}){
                 auto uv=session.mesh.uv.size();session.mesh.uv.push_back({p.uv[i][0]/255.,1.-p.uv[i][1]/255.});
                 f.corners.push_back({p.indices[i],static_cast<long long>(uv)});
             }
             session.mesh.faces.push_back(std::move(f));
         };
-        if(p.secondary)continue; // link-dependent geometry requires original skeletal transforms
+        if(p.secondary&&!secondary)continue; // link-dependent geometry is experimental
         triangle(0,1,2);if(p.count==4)triangle(2,1,3);
     }
     return session;
@@ -480,6 +481,7 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"STATIC",L"Original names and provisional filenames (not verified associations).",0,12,45,650,24);
         control(w,L"BUTTON",L"Preview 2D / 3D",WS_TABSTOP,365,12,145,28,2);
         control(w,L"BUTTON",L"Export PNG",WS_TABSTOP,520,12,110,28,3);
+        control(w,L"BUTTON",L"V3O info",WS_TABSTOP,520,43,110,28,4);
         s->info=control(w,L"STATIC",L"Four-archive resource lookup",0,12,75,650,25);
         s->list=control(w,L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP,12,105,650,250);
         SendMessageW(s->list,LB_SETHORIZONTALEXTENT,1400,0);
@@ -489,15 +491,24 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_SIZE&&s){MoveWindow(s->list,12,105,std::max(1,int(LOWORD(lp))-24),std::max(1,int(HIWORD(lp))/2-105),TRUE);InvalidateRect(w,nullptr,TRUE);return 0;}
     if(msg==WM_COMMAND&&s&&HIWORD(wp)==BN_CLICKED){
         try{
-            if(LOWORD(wp)==2){
+            if(LOWORD(wp)==2||LOWORD(wp)==4){
                 s->image.reset();auto i=SendMessageW(s->list,LB_GETCURSEL,0,0);
                 if(i==LB_ERR)throw std::runtime_error("Select a candidate");
                 auto name=s->visible.at(i);const wcw::RosterResource* found=s->exact.at(i);
                 if(!found)for(const auto& a:s->assets)if(a.name==name){if(found&&found->data!=a.data)throw std::runtime_error("Conflicting candidate files");found=&a;}
                 if(!found)throw std::runtime_error("Candidate not found in indexed archives");
-                if(found->name.ends_with(".v3o")){
+                if(LOWORD(wp)==4){
+                    if(!found->name.ends_with(".v3o"))throw std::runtime_error("Select a V3O model");
+                    auto model=wcw::decodeV3O(wcw::RosterResources::decoded(found->data));
+                    std::map<std::pair<unsigned,unsigned>,std::array<unsigned,2>> counts;
+                    for(const auto& p:model.polygons)++counts[{p.tpage,p.clut}][p.secondary?1:0];
+                    std::ostringstream report;report<<found->path<<"\nVertices: "<<model.vertices.size()<<"\nPage / CLUT : primary / secondary\n";
+                    for(const auto& [key,n]:counts)report<<std::hex<<key.first<<" / "<<key.second<<std::dec<<" : "<<n[0]<<" / "<<n[1]<<"\n";
+                    MessageBoxA(w,report.str().c_str(),"Original V3O material references",MB_OK);
+                }else if(found->name.ends_with(".v3o")){
                     SetWindowTextW(s->info,L"Diagnostic 3D: candidate static bind pose, no textures");
-                    wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind));
+                    auto choice=MessageBoxW(w,L"Include experimental secondary polygons?\nYes: all decoded polygons (link semantics unverified).\nNo: primary polygons only.",L"V3O diagnostic geometry",MB_YESNOCANCEL|MB_ICONQUESTION);
+                    if(choice!=IDCANCEL)wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind,choice==IDYES));
                 }else{
                     s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
                 }
