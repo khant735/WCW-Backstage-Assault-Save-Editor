@@ -123,11 +123,14 @@ int main(int argc,char** argv){
     throw std::runtime_error("Expected CAT, WCG1 and rig paths");
    std::optional<int32_t> normalization;
    std::optional<std::string> exePath;
+   bool staticBind=false;
    while(args>>extra){
     if(extra=="UNSCALED"&&!normalization){
      int32_t q;
      if(!(args>>q))throw std::runtime_error("Invalid Q16 normalization");
      normalization=q;
+    }else if(extra=="STATICBIND"&&automatic&&!staticBind){
+     staticBind=true;
     }else if(extra=="EXE"&&automatic&&!exePath){
      std::string path;
      if(!(args>>std::quoted(path))||path.empty())throw std::runtime_error("Expected executable path");
@@ -151,7 +154,7 @@ int main(int argc,char** argv){
    auto transform=[&](wcw::JointTransform& j){rotation(j.rotation);for(auto& v:j.translation)read(v);};
    wcw::SkeletonTransforms bind{};wcw::PoseRotations base{};wcw::JointTransform root{};
    wcw::TrigTable trig{};wcw::JointPositions offsets{};
-   for(auto& j:bind)transform(j);
+   if(!staticBind)for(auto& j:bind)transform(j);
    if(!automatic)for(auto& r:base)rotation(r);
    transform(root);
    if(exePath)trig=wcw::loadOriginalTrig(*exePath);
@@ -159,6 +162,11 @@ int main(int argc,char** argv){
    if(automatic){base=wcw::originalBaseRotations(trig);offsets=wcw::originalOffsets;}
    else for(auto& p:offsets)for(auto& v:p)read(v);
    if(rig>>extra)throw std::runtime_error("Trailing rig data");
+   if(staticBind){
+    auto bindRoot=root;
+    if(normalization)bindRoot.rotation=wcw::scaledBaseRotation(root.rotation,*normalization);
+    bind=wcw::staticBindTransforms(base,bindRoot,offsets);
+   }
    auto next=std::make_unique<wcw::AnimationSession>(m,wcw::loadCornerGroups(groupPath,m.vertices.size()),bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
    animation=std::move(next);
    std::cout<<"ANIM OK "<<animation->durationTicks()<<std::endl;
