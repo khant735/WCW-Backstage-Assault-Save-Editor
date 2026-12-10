@@ -12,9 +12,9 @@ inline void composite_indexed_region(IndexedPup& dst, IndexedPup src,
  std::array<bool,256> retained{},written{};
  for(unsigned y=0;y<dst.height;++y)for(unsigned x=0;x<dst.width;++x){
   auto d=std::size_t(y)*dst.width+x;
-  auto s=std::size_t(y)*src.width+(mode==IndexedOverlay::MirroredMasked?src.width-1-x:x);
+  auto s=std::size_t(y)*src.width+((mode==IndexedOverlay::MirroredMasked||mode==IndexedOverlay::MirroredNonzero)?src.width-1-x:x);
   auto v=src.stage.pixels[s];
-  if(v&&(mode==IndexedOverlay::Nonzero||dst.stage.pixels[d]))written[v]=true;
+  if(v&&(mode==IndexedOverlay::Nonzero||mode==IndexedOverlay::MirroredNonzero||dst.stage.pixels[d]))written[v]=true;
   else retained[dst.stage.pixels[d]]=true;
  }
  for(unsigned i=1;i<256;++i)if(written[i]){
