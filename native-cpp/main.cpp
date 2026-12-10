@@ -6,6 +6,7 @@
 #include "roster_core.hpp"
 #include "roster_names.hpp"
 #include "../native/vulkan/animation/wcw_costume_names.hpp"
+#include "wrestler_costume_index.hpp"
 #include "../native/vulkan/animation/wcw_caw_menu_names.hpp"
 #include "../native/vulkan/animation/wcw_caw_candidate_families.hpp"
 #include "appearance_core.hpp"
@@ -331,7 +332,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();
-                    try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){s->names=wcw::decodeCostumeNames(s->disc->read(n));break;}} }catch(const std::exception&) {s->names.reset();}
+                    try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){auto raw=wcw::decodeCostumeNames(s->disc->read(n)); wcw::RosterResources resources(*s->disc); auto pch=wcw::RosterResources::member(resources.archive("DATA.BIG"),"DATA.BIG","wrestler.pch"); auto mapping=wrestler_pch::costume_indices(wcw::RosterResources::decoded(pch.data)); wcw::CostumeNames ordered{}; for(unsigned i=0;i<64;++i) ordered[i]=raw[mapping[i]]; s->names=std::move(ordered); break;}} }catch(const std::exception&) {s->names.reset();}
                     shared_costume_names=s->names;
                     if(preset_costume && IsWindow(preset_costume)) populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
                     populate_named_costumes(s->costume,selection(s->wrestler),s->names);
