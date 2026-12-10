@@ -28,6 +28,13 @@ public:
    return decode_indexed_pup(RosterResources::decoded(skin_.layers.at(d.family[5]-'0').data),skin_.palette);
   }
   if(d.family.empty())return {};
+  // Secondary head reuses the primary inventory; necklace variant needs a separate source.
+  if(r==1&&d.family=="neck20"){
+   auto& cursor=cursors_[r];auto end=spans_.at(0).second;
+   if(cursor<end&&costume_.textures[cursor].name.starts_with("neckl2"))
+    throw std::runtime_error("Secondary head necklace variant requires archive resolution");
+   return {};
+  }
   auto l=legacy(r);auto [first,end]=spans_.at(l);auto& cursor=cursors_[r];
   if(cursor>=end||!costume_.textures[cursor].name.starts_with(d.family))return {};
   auto index=cursor++;
