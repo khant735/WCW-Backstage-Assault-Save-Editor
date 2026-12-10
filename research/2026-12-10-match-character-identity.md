@@ -1,0 +1,3 @@
+# Gameplay character identity
+
+Read supplied In-game-ram.bin directly. Control-related objects 801a57f8 and 801a7840 have +18 pointers 800f5c10 and 800f5dd4. These records have first pointers 800959b4 and 80095bb0, +4 halfwords 0/1, +6 halfwords 19/23. At the first-pointer targets, +4 contains 80095db5 and 80095de7 respectively; dereferencing yields null-terminated JEFF JARRETT and KEVIN NASH. This directly verifies character identity and associates runtime +6 values 19/23 with these two characters. It does not prove a full roster mapping or costume-slot identity. The first four words of the name-bearing records are pointers, but the other three are not verified texture resources. No executable changes.
