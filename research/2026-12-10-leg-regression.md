@@ -1,0 +1,3 @@
+# Leg regions 9 and 10
+
+Compiled and executed standalone leg_regression.cpp with g++ -std=c++20 -O2 against original CAW_PSX.BIG and four Jarrett CAW VRAM captures. All eight comparisons returned 8192/8192, exit status zero. 64x128 indexed textures, VRAM word X928/896 Y384. Skin skint501/601 start1 last32; pants011/111 start160 last25; kneep003/103 start51 last7 and horizontally mirrored same resource start58 last7; Yellow Shirt only tshir40a/50a start135 last25. Nonzero overlays. Fixture-specific layer selection, not a general runtime descriptor interpreter. Corrected arm regression also recompiled and executed, all sixteen comparisons 4096/4096. No final CLUT or GUI validation. Next head regions 0 and 1.
