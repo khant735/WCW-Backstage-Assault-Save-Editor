@@ -1,7 +1,7 @@
 #pragma once
 #include "pup_indexed_decode.hpp"
 namespace wcw {
-enum class IndexedOverlay { Nonzero, Masked, MirroredMasked };
+enum class IndexedOverlay { Nonzero, Masked, MirroredMasked, MirroredNonzero };
 // Both layers must already use the same destination palette namespace.
 inline void overlay_indexed_pup(IndexedPup& dst,const IndexedPup& src,IndexedOverlay mode){
  if(dst.width!=src.width||dst.height!=src.height||
@@ -11,9 +11,9 @@ inline void overlay_indexed_pup(IndexedPup& dst,const IndexedPup& src,IndexedOve
  if(&dst==&src)throw std::runtime_error("Aliased indexed overlay");
  for(unsigned y=0;y<dst.height;++y)for(unsigned x=0;x<dst.width;++x){
   auto d=std::size_t(y)*dst.width+x;
-  auto s=std::size_t(y)*src.width+(mode==IndexedOverlay::MirroredMasked?src.width-1-x:x);
+  auto s=std::size_t(y)*src.width+((mode==IndexedOverlay::MirroredMasked||mode==IndexedOverlay::MirroredNonzero)?src.width-1-x:x);
   auto v=src.stage.pixels[s];
-  if(v&&(mode==IndexedOverlay::Nonzero||dst.stage.pixels[d]))dst.stage.pixels[d]=v;
+  if(v&&(mode==IndexedOverlay::Nonzero||mode==IndexedOverlay::MirroredNonzero||dst.stage.pixels[d]))dst.stage.pixels[d]=v;
  }
  dst.stage.histogram.fill(0);
  for(auto i:dst.stage.pixels)++dst.stage.histogram[i];
