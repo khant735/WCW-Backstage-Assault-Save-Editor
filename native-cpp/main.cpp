@@ -14,6 +14,7 @@
 #include "psx_disc.hpp"
 #include "resource_export.hpp"
 #include "roster_composite.hpp"
+#include "pup_capture_pages.hpp"
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
 #include "png_core.hpp"
@@ -392,7 +393,7 @@ void open_roster_preview(HWND owner){
     auto w=CreateWindowExW(0,c.lpszClassName,L"Roster Previewer - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,760,680,owner,nullptr,c.hInstance,nullptr);
     if(!w)MessageBoxW(owner,L"Cannot open preview window",L"Error",MB_OK);
 }
-wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::SkeletonTransforms& bind,bool secondary=false){
+wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::SkeletonTransforms& bind,bool secondary=false,const wcw::PupTexturePages* pages=nullptr){
     auto model=wcw::decodeV3O(wcw::RosterResources::decoded(asset.data));
     wcw::ModelSession session;
     for(const auto& v:model.vertices){auto p=wcw::transformVertex(bind.at(v.group),{v.local[0],v.local[1],v.local[2]});session.mesh.vertices.push_back({double(p[0]),double(p[1]),double(p[2])});}
@@ -401,6 +402,7 @@ wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::
         auto triangle=[&](unsigned a,unsigned b,unsigned c){
             wcw::MeshFace f;f.group=p.secondary?"secondary diagnostic":"primary";
             std::ostringstream key;key<<std::hex<<p.tpage<<":"<<p.clut;f.material=key.str();
+            if(!session.textures.contains(f.material)&&pages)session.textures.emplace(f.material,pages->decode_page(p.tpage,p.clut));
             if(!session.textures.contains(f.material)){
                 // Diagnostic colours identify material pairs, not original artwork.
                 unsigned h=(unsigned(p.tpage)*2654435761u)^(unsigned(p.clut)*2246822519u);
@@ -408,7 +410,7 @@ wcw::ModelSession local_v3o_preview(const wcw::RosterResource& asset,const wcw::
                 session.textures.emplace(f.material,wcw::Image{1,1,{{std::uint8_t(64+(h&127)),std::uint8_t(64+((h>>8)&127)),std::uint8_t(64+((h>>16)&127)),255}}});
             }
             for(auto i:{a,b,c}){
-                auto uv=session.mesh.uv.size();session.mesh.uv.push_back({p.uv[i][0]/255.,1.-p.uv[i][1]/255.});
+                auto uv=session.mesh.uv.size();session.mesh.uv.push_back({pages?(p.uv[i][0]+0.5)/256.:p.uv[i][0]/255.,pages?1.-(p.uv[i][1]+0.5)/256.:1.-p.uv[i][1]/255.});
                 f.corners.push_back({p.indices[i],static_cast<long long>(uv)});
             }
             session.mesh.faces.push_back(std::move(f));
@@ -528,7 +530,16 @@ LRESULT CALLBACK caw_catalogue_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 }else if(found->name.ends_with(".v3o")){
                     SetWindowTextW(s->info,L"Diagnostic 3D: candidate bind pose, false colours by page / CLUT (T toggles)");
                     auto choice=MessageBoxW(w,L"Include experimental secondary polygons?\nYes: all decoded polygons (link semantics unverified).\nNo: primary polygons only.",L"V3O diagnostic geometry",MB_YESNOCANCEL|MB_ICONQUESTION);
-                    if(choice!=IDCANCEL)wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind,choice==IDYES));
+                    if(choice!=IDCANCEL){
+                        auto textureChoice=MessageBoxW(w,L"Use a raw 1 MiB PS1 VRAM capture for reference textures?\nYes: select capture. No: diagnostic colours.",L"Reference textures",MB_YESNOCANCEL|MB_ICONQUESTION);
+                        if(textureChoice==IDYES){
+                            auto raw=read_database(w,1048576);
+                            if(!raw.empty()){
+                                auto pages=wcw::captured_texture_pages(raw);
+                                wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind,choice==IDYES,&pages));
+                            }
+                        }else if(textureChoice==IDNO)wcw::open_model_session_window(w,local_v3o_preview(*found,s->bind,choice==IDYES));
+                    }
                 }else{
                     s->image=wcw::asset_preview(found->data);std::wstring p(found->path.begin(),found->path.end());SetWindowTextW(s->info,p.c_str());
                 }
