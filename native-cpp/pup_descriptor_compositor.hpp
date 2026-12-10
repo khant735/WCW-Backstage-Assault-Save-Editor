@@ -18,13 +18,14 @@ IndexedPup compose_descriptor_region(unsigned region,unsigned width,unsigned hei
   const auto& d=descriptors[i];
   auto src=resolve(region,i,d);
   unsigned mode=d.flags&127;
+  if(d.family.empty()&&d.flags==0)continue;
   if(mode>1 || d.family.empty()){
    if(!special(region,i,d,dst,src))
     throw std::runtime_error("Unhandled descriptor operation: "+std::to_string(region)+":"+std::to_string(i));
    continue;
   }
   if(!src)continue;
-  auto overlay=mode==1?(d.flags&128?IndexedOverlay::MirroredMasked:IndexedOverlay::Masked):IndexedOverlay::Nonzero;
+  auto overlay=mode==1?(d.flags&128?IndexedOverlay::MirroredMasked:IndexedOverlay::Masked):(d.flags&128?IndexedOverlay::MirroredNonzero:IndexedOverlay::Nonzero);
   composite_indexed_region(dst,std::move(*src),d.start,d.last,overlay);
  }
  return dst;
