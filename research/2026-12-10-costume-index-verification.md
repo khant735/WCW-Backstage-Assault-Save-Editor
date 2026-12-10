@@ -1,0 +1,3 @@
+# Costume index verification
+
+Read FLUFF.OVR locally and decoded 64 rows of four little-endian pointers at file offset 0x528f0, overlay base 0x800b1b20. All 256 pointers resolved to costume strings. Row 19: YELLOW TRUNKS, SLAPNUTS, YELLOW SHIRT, nWo JARRETT. Row 23: CLASSIC RED, CLASSIC BLACK, OUTSIDERS, BIG SEXY. Row 40 includes nWo HALL, row 41 nWo STEINER, row 48 WOLFPAC STING. These are runtime costume-name table indices, not proven archive indices. Also scanned aligned pointers in gameplay RAM 0x95000..0x95d00 targeting strings in 0x95d00..0x96300; found JEFF JARRETT at pointer location 0x959b8 and KEVIN NASH at 0x95bb4. This scan does not establish a full mapping. Do not apply a guessed permutation to the GUI. No executable changes or compile tests performed.
