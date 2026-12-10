@@ -1,0 +1,5 @@
+# Costume fitting and physical proportions
+
+This specification supersedes the body-proportion copying option in selective-costume-transfer.md for existing wrestlers. Gear-only and full costume clones retain the recipient's underlying physique, skeletal proportions and height. Editing a CAW's intrinsic physique is a separate character-creation operation, not costume transfer.
+
+Costumes may add apparent bulk or height through padded bodysuits, artificial muscles, shoulder pads, oversized gloves, masks, platform or stilted boots and extended trousers. Do not shrink an existing body or shorten its skeleton to match a donor costume. Fit garments to recipient geometry; preserve original game compatibility and coverage rules. Additional geometry may require ground clearance, animation, collision and clipping adjustments. Distinguish intrinsic dimensions from external costume bounds. These are proposed requirements, not verified capabilities of the original game or implemented features. Full costume clone means all selected visual costume parts, not replacement of intrinsic physique.
