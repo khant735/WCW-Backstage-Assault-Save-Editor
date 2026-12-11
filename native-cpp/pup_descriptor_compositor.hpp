@@ -2,7 +2,20 @@
 #include "pup_indexed_descriptors.hpp"
 #include "pup_indexed_composite.hpp"
 #include <optional>
+#include "pup_indexed_clear.hpp"
+#include "pup_clothing_length.hpp"
 namespace wcw {
+// Explicit garment selection supplied by the caller, not a palette index.
+inline bool apply_sleeve_descriptor(const IndexedDescriptor& d,IndexedPup& dst,
+ const std::optional<IndexedPup>& src,std::span<const std::uint8_t> fluff,
+ unsigned garment_selection){
+ if((d.flags&127)!=3)return false;
+ if(!src)return true;
+ auto selector=clothing_length_selector(fluff,garment_selection);
+ clear_indexed_sleeve(dst,*src,clothing_row_boundary(fluff,selector));
+ return true;
+}
+
 // Resolver supplies the selected, recoloured source for each descriptor.
 // Special operations must be handled explicitly; never silently skip them.
 template<class Resolve,class Special>
