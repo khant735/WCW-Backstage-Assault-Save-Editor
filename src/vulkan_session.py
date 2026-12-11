@@ -82,6 +82,10 @@ class VulkanSession:
                     if len(pixels)!=n:
                         raise RuntimeError('Truncated Vulkan framebuffer')
                     self._emit(('FRAME',(w,h,pixels,timing)))
+                elif header.startswith(('ANIM OK ', 'ANIMPLAY OK ', 'ANIMFRAME OK')):
+                    self._emit(('ANIMATION', header))
+                elif header.startswith('ERROR '):
+                    self._emit(('REJECTED', header[6:]))
                 else:
                     raise RuntimeError(header)
         except Exception as exc:
@@ -118,6 +122,51 @@ class VulkanSession:
                 details = self.diagnostics()
                 self.close()
                 raise RuntimeError(f'{exc}; {details}') from exc
+
+    def _animation_command(self, command):
+        if '\\n' in command or '\\r' in command:
+            raise ValueError('Invalid animation command')
+        with self.lock:
+            if self.closed.is_set():
+                raise RuntimeError('Vulkan session closed')
+            self.process.stdin.write((command+'\\n').encode('utf-8'))
+            self.process.stdin.flush()
+            kind, value = self._receive()
+            if kind == 'REJECTED':
+                raise ValueError(value)
+            if kind != 'ANIMATION':
+                raise RuntimeError('Unexpected animation response')
+            return value
+
+    def load_animation(self, cat, groups, rig, automatic=False, static_bind=False, executable=None, normalization=None):
+        def quote(path):
+            value = str(path).replace('\\\\', '/')
+            if '"' in value or '\\n' in value or '\\r' in value:
+                raise ValueError('Invalid animation path')
+            return '"' + value + '"'
+        if not automatic and (static_bind or executable is not None):
+            raise ValueError('Automatic rig required')
+        command = ('ANIMLOADAUTO ' if automatic else 'ANIMLOAD ') + ' '.join(map(quote, (cat, groups, rig)))
+        if static_bind:
+            command += ' STATICBIND'
+        if executable is not None:
+            command += ' EXE ' + quote(executable)
+        if normalization is not None:
+            command += ' UNSCALED ' + str(int(normalization))
+        return int(self._animation_command(command).split()[2])
+
+    def animation_frame(self, tick):
+        self._animation_command('ANIMFRAME ' + str(int(tick)))
+
+    def animation_playback(self, operation, value=None):
+        operation = operation.upper()
+        if operation not in ('PLAY','PAUSE','LOOP','SPEED','STEP','SEEK','ADVANCE'):
+            raise ValueError('Unknown playback operation')
+        command = 'ANIMPLAY ' + operation
+        if value is not None:
+            command += ' ' + str(value)
+        _, _, tick, playing = self._animation_command(command).split()
+        return int(tick), bool(int(playing))
 
     def close(self):
         self.closed.set()
