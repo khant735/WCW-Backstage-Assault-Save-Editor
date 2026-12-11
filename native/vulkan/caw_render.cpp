@@ -1,6 +1,7 @@
 #include "candidate_mesh.hpp"
 #include "animation/wcw_dynamic_pose.hpp"
 #include "animation/wcw_animation_session.hpp"
+#include "animation/wcw_playback_clock.hpp"
 #include "animation/wcw_original_trig.hpp"
 #include <memory>
 #include <iomanip>
@@ -112,6 +113,7 @@ int main(int argc,char** argv){
  // Diagnostic native animation input: explicit bind transforms, base matrices,
  // root, trig table and offsets in text form, in original group order.
  std::unique_ptr<wcw::AnimationSession> animation;
+ std::unique_ptr<wcw::PlaybackClock> playback;
  std::string line;
  while(std::getline(std::cin,line)){
  if(line=="QUIT")break;
@@ -172,7 +174,9 @@ int main(int argc,char** argv){
     throw std::runtime_error("Mesh has no complete embedded skeletal binding");
    auto groups=groupPath=="EMBEDDED"?embeddedGroups:wcw::loadCornerGroups(groupPath,m.vertices.size());
    auto next=std::make_unique<wcw::AnimationSession>(m,groups,bind,wcw::CatNative(std::move(bytes)),base,root,trig,offsets,normalization);
+   auto clock=std::make_unique<wcw::PlaybackClock>(next->durationTicks()/2184u);
    animation=std::move(next);
+   playback=std::move(clock);
    std::cout<<"ANIM OK "<<animation->durationTicks()<<std::endl;
   }catch(const std::exception& e){std::cout<<"ERROR "<<e.what()<<std::endl;}
   continue;
@@ -182,7 +186,29 @@ int main(int argc,char** argv){
    std::istringstream args(line.substr(10));uint32_t tick;std::string extra;
    if(!animation||!(args>>tick)||args>>extra)throw std::runtime_error("Invalid animation frame request");
    animation->uploadFrame(mesh,tick);
+   playback->seek(tick);
    std::cout<<"ANIMFRAME OK"<<std::endl;
+  }catch(const std::exception& e){std::cout<<"ERROR "<<e.what()<<std::endl;}
+  continue;
+ }
+ if(line.rfind("ANIMPLAY ",0)==0){
+  try{
+   if(!animation||!playback)throw std::runtime_error("No animation loaded");
+   std::istringstream args(line.substr(9));std::string op,extra;
+   if(!(args>>op))throw std::runtime_error("Missing playback operation");
+   auto next=*playback;
+   if(op=="PLAY")next.play(true);
+   else if(op=="PAUSE")next.play(false);
+   else if(op=="LOOP"){int v;if(!(args>>v)||(v!=0&&v!=1))throw std::runtime_error("Invalid loop");next.loop(v!=0);}
+   else if(op=="SPEED"){double v;if(!(args>>v))throw std::runtime_error("Invalid speed");next.speed(v);}
+   else if(op=="STEP"){int v;if(!(args>>v))throw std::runtime_error("Invalid step");next.step(v);}
+   else if(op=="SEEK"){uint32_t v;if(!(args>>v)||v>=animation->durationTicks())throw std::runtime_error("Invalid seek");next.seek(v);}
+   else if(op=="ADVANCE"){double v;if(!(args>>v))throw std::runtime_error("Invalid elapsed time");next.advance(v);}
+   else throw std::runtime_error("Unknown playback operation");
+   if(args>>extra)throw std::runtime_error("Trailing playback arguments");
+   animation->uploadFrame(mesh,next.tick());
+   *playback=next;
+   std::cout<<"ANIMPLAY OK "<<playback->tick()<<" "<<playback->playing()<<std::endl;
   }catch(const std::exception& e){std::cout<<"ERROR "<<e.what()<<std::endl;}
   continue;
  }
