@@ -90,3 +90,7 @@ if(WCW_FLUFF_OVERLAY)
  add_test(NAME WCWCostumeNames COMMAND WCWCostumeNamesTest "${WCW_FLUFF_OVERLAY}")
  add_test(NAME WCWCAWMenuNames COMMAND WCWCAWMenuNamesTest "${WCW_FLUFF_OVERLAY}")
 endif()
+
+add_executable(WCWPlaybackClockTest animation/playback_clock_test.cpp)
+target_compile_features(WCWPlaybackClockTest PRIVATE cxx_std_17)
+add_test(NAME WCWPlaybackClock COMMAND WCWPlaybackClockTest)
