@@ -25,6 +25,34 @@ struct ModelWindow {
     std::filesystem::path dll,mp,ap;
     using Clock=std::chrono::steady_clock;
     bool benchmark=false; Clock::time_point started{},previous{},last_title{};
+    bool playing=false,pose_dirty=true;
+    Clock::time_point animation_start{};
+    uint32_t paused_tick=0,last_tick=0;
+    std::array<double,3> animation_center{};
+    double animation_extent=1;
+    std::vector<size_t> animation_corners;
+    uint32_t animation_tick()const{
+        if(!playing)return paused_tick;
+        auto elapsed=std::chrono::duration<double>(Clock::now()-animation_start).count();
+        return uint32_t((uint64_t(elapsed*65536.)+paused_tick)%model.animation_ticks);
+    }
+    void update_pose(){
+        if(!model.pose_vertices)return;
+        auto tick=(animation_tick()/2184)*2184;if(!pose_dirty&&tick==last_tick)return;
+        auto vertices=model.pose_vertices(tick);
+        if(vertices.size()!=model.mesh.vertices.size())throw std::runtime_error("CAT pose vertex count mismatch");
+        for(auto& v:vertices)for(unsigned i=0;i<3;++i)v[i]=(v[i]-animation_center[i])/animation_extent;
+        std::vector<float> xyz;xyz.reserve(animation_corners.size()*3);
+        for(auto i:animation_corners)for(auto v:vertices.at(i))xyz.push_back(float(v));
+        renderer->update_positions(xyz);
+        model.mesh.vertices=std::move(vertices);last_tick=tick;pose_dirty=false;
+    }
+    void toggle_animation(HWND w){
+        if(!model.pose_vertices)return;
+        if(playing){paused_tick=animation_tick();playing=false;KillTimer(w,2);}
+        else{animation_start=Clock::now();playing=true;SetTimer(w,2,33,nullptr);}
+        pose_dirty=true;render(w);
+    }
     unsigned frames=0; double fastest=0,slowest=0;
     void stop_benchmark(HWND w,bool report){
         if(!benchmark)return;benchmark=false;
@@ -33,7 +61,7 @@ struct ModelWindow {
     }
     void start_benchmark(HWND w){if(!renderer||benchmark)return;frames=0;fastest=slowest=0;started=previous=Clock::now();benchmark=true;SetFocus(w);}
 
-    void rebuild(HWND w){stop_benchmark(w,false);pixels.clear();RECT r{};GetClientRect(w,&r);width=unsigned(std::clamp<LONG>(r.right,1,3840));height=unsigned(std::clamp<LONG>(r.bottom,1,2160));renderer.reset();try{renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,linear,direct?w:nullptr,vsync);}catch(...){if(!direct)throw;direct=false;renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,linear);}}
+    void rebuild(HWND w){stop_benchmark(w,false);pixels.clear();RECT r{};GetClientRect(w,&r);width=unsigned(std::clamp<LONG>(r.right,1,3840));height=unsigned(std::clamp<LONG>(r.bottom,1,2160));renderer.reset();pose_dirty=true;try{renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,linear,direct?w:nullptr,vsync,2,bool(model.pose_vertices));}catch(...){if(!direct)throw;direct=false;renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,linear);}}
     void toggle_fullscreen(HWND w){if(!fullscreen){placement.length=sizeof(placement);GetWindowPlacement(w,&placement);old_style=GetWindowLongPtrW(w,GWL_STYLE);MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST),&mi);fullscreen=true;SetWindowLongPtrW(w,GWL_STYLE,old_style&~WS_OVERLAPPEDWINDOW);SetWindowPos(w,HWND_TOP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,mi.rcMonitor.bottom-mi.rcMonitor.top,SWP_FRAMECHANGED);}else{fullscreen=false;SetWindowLongPtrW(w,GWL_STYLE,old_style);SetWindowPlacement(w,&placement);SetWindowPos(w,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED);}}
     std::filesystem::path temp;
     std::vector<std::uint8_t> pixels;
@@ -49,7 +77,7 @@ struct ModelWindow {
         if(radar){SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(230,230,230));auto t=L"X: "+std::to_wstring(int(posx))+L"  Y: "+std::to_wstring(int(posy))+L"  Z: "+std::to_wstring(int(posz));TextOutW(dc,12,r.bottom-25,t.c_str(),int(t.size()));}
         if(axes||compass){SetBkMode(dc,TRANSPARENT);for(int i=0;i<3;++i){auto color=i==0?RGB(255,70,70):i==1?RGB(70,230,90):RGB(80,150,255);auto p=CreatePen(PS_SOLID,4,color);old=SelectObject(dc,p);std::array<double,3> v{};v[i]=.65;auto a=project({0,0,0}),b=project(v);wchar_t label=L'X'+i;SetTextColor(dc,color);if(axes){line(a,b);TextOutW(dc,b.x,b.y,&label,1);}if(compass){POINT o{75,75},end{o.x+LONG(m[i*4]*width/std::min(width,height)*40/zoom),o.y+LONG(m[i*4+1]*height/std::min(width,height)*40/zoom)};line(o,end);TextOutW(dc,end.x,end.y,&label,1);}SelectObject(dc,old);DeleteObject(p);}}
     }
-    void render(HWND w){sync_panel();if(!renderer)return;auto start=std::chrono::steady_clock::now();pixels=renderer->render(matrix());for(size_t i=0;i<pixels.size();i+=4)std::swap(pixels[i],pixels[i+2]);if(!direct)InvalidateRect(w,nullptr,FALSE);double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();auto title=L"Native Vulkan | "+std::to_wstring(width)+L" x "+std::to_wstring(height)+L" | "+(direct?L"Direct":L"Off-screen")+L" | "+std::to_wstring(ms)+L" ms/frame";auto now=Clock::now();if(now-last_title>std::chrono::milliseconds(250)){SetWindowTextW(w,title.c_str());last_title=now;}}
+    void render(HWND w){sync_panel();if(!renderer)return;auto start=std::chrono::steady_clock::now();update_pose();pixels=renderer->render(matrix());for(size_t i=0;i<pixels.size();i+=4)std::swap(pixels[i],pixels[i+2]);if(!direct)InvalidateRect(w,nullptr,FALSE);double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();auto title=L"Native Vulkan | "+std::to_wstring(width)+L" x "+std::to_wstring(height)+L" | "+(direct?L"Direct":L"Off-screen")+L" | "+std::to_wstring(ms)+L" ms/frame";if(model.pose_vertices){title+=L" | "+std::wstring(model.animation_label.begin(),model.animation_label.end())+L" | Frame "+std::to_wstring(last_tick/2184+1)+L"/"+std::to_wstring(model.animation_ticks/2184)+(playing?L" | Pause: Space":L" | Play: Space");}auto now=Clock::now();if(now-last_title>std::chrono::milliseconds(250)){SetWindowTextW(w,title.c_str());last_title=now;}}
 };
 inline LRESULT CALLBACK camera_panel_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     auto* s=reinterpret_cast<ModelWindow*>(GetWindowLongPtrW(w,GWLP_USERDATA));auto owner=GetWindow(w,GW_OWNER);
@@ -79,13 +107,13 @@ inline LRESULT CALLBACK model_window_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         case WM_MOUSEMOVE:if(s&&s->dragging){POINT p{GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};s->yaw+=(p.x-s->last.x)*.01;s->pitch+=(p.y-s->last.y)*.01;s->last=p;s->render(w);}return 0;
         case WM_MOUSEWHEEL:if(s){s->zoom=std::clamp(s->zoom*std::pow(1.1,GET_WHEEL_DELTA_WPARAM(wp)/120.0),.15,12.0);s->render(w);}return 0;
         case WM_SIZE:if(s&&s->renderer&&wp!=SIZE_MINIMIZED){KillTimer(w,1);SetTimer(w,1,150,nullptr);}return 0;
-        case WM_TIMER:if(s&&wp==1){KillTimer(w,1);s->rebuild(w);s->render(w);}return 0;
-        case WM_COMMAND:if(s&&LOWORD(wp)==902){show_camera_panel(w,*s);return 0;}if(s&&LOWORD(wp)==901){s->start_benchmark(w);return 0;}break;
-        case WM_KEYDOWN:if(s){switch(wp){case VK_F6:show_camera_panel(w,*s);return 0;case VK_F5:s->start_benchmark(w);return 0;case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case VK_F11:s->toggle_fullscreen(w);return 0;case '1':s->wire=!s->wire;goto overlay_mode;case '2':s->grid=!s->grid;goto overlay_mode;case '3':s->axes=!s->axes;goto overlay_mode;case '5':s->radar=!s->radar;goto overlay_mode;case '4':s->compass=!s->compass;overlay_mode:if(s->direct){s->direct=false;s->rebuild(w);}break;case VK_F2:s->direct=!s->direct;if(s->direct)s->wire=s->grid=s->axes=s->compass=s->radar=false;s->rebuild(w);break;case VK_F3:s->vsync=!s->vsync;s->rebuild(w);break;case VK_F4:s->linear=!s->linear;s->rebuild(w);break;case 'T':s->textured=!s->textured;s->rebuild(w);break;case VK_LEFT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::max(-4096.,s->posx-32);else s->yaw-=.05;break;case VK_RIGHT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::min(4096.,s->posx+32);else s->yaw+=.05;break;case VK_UP:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::min(4096.,s->posz+32);else s->pitch-=.05;break;case VK_DOWN:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::max(-4096.,s->posz-32);else s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->posy=std::min(4096.,s->posy+32);break;case 'S':s->posy=std::max(-4096.,s->posy-32);break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=s->posx=s->posy=s->posz=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
+        case WM_TIMER:if(s&&wp==1){KillTimer(w,1);s->rebuild(w);s->render(w);}else if(s&&wp==2&&s->playing&&!IsIconic(w))s->render(w);return 0;
+        case WM_COMMAND:if(s&&LOWORD(wp)==902){show_camera_panel(w,*s);return 0;}if(s&&LOWORD(wp)==901){s->start_benchmark(w);return 0;}if(s&&LOWORD(wp)==903){s->toggle_animation(w);return 0;}break;
+        case WM_KEYDOWN:if(s){switch(wp){case VK_F6:show_camera_panel(w,*s);return 0;case VK_F5:s->start_benchmark(w);return 0;case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case VK_F11:s->toggle_fullscreen(w);return 0;case '1':s->wire=!s->wire;goto overlay_mode;case '2':s->grid=!s->grid;goto overlay_mode;case '3':s->axes=!s->axes;goto overlay_mode;case '5':s->radar=!s->radar;goto overlay_mode;case '4':s->compass=!s->compass;overlay_mode:if(s->direct){s->direct=false;s->rebuild(w);}break;case VK_SPACE:if(s->model.pose_vertices){s->toggle_animation(w);return 0;}break;case VK_HOME:if(s->model.pose_vertices){s->paused_tick=0;s->animation_start=ModelWindow::Clock::now();s->pose_dirty=true;}break;case VK_F2:if(s->model.pose_vertices){MessageBoxW(w,L"CAT playback uses persistent off-screen Vulkan buffers.",L"CAT preview",MB_OK);return 0;}s->direct=!s->direct;if(s->direct)s->wire=s->grid=s->axes=s->compass=s->radar=false;s->rebuild(w);break;case VK_F3:s->vsync=!s->vsync;s->rebuild(w);break;case VK_F4:s->linear=!s->linear;s->rebuild(w);break;case 'T':s->textured=!s->textured;s->rebuild(w);break;case VK_LEFT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::max(-4096.,s->posx-32);else s->yaw-=.05;break;case VK_RIGHT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::min(4096.,s->posx+32);else s->yaw+=.05;break;case VK_UP:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::min(4096.,s->posz+32);else s->pitch-=.05;break;case VK_DOWN:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::max(-4096.,s->posz-32);else s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->posy=std::min(4096.,s->posy+32);break;case 'S':s->posy=std::max(-4096.,s->posy-32);break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=s->posx=s->posy=s->posz=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
         case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);if(s&&s->direct){EndPaint(w,&ps);return 0;}RECT r{};GetClientRect(w,&r);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));if(s&&!s->pixels.empty()){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=s->width;bi.bmiHeader.biHeight=-static_cast<LONG>(s->height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;StretchDIBits(dc,0,0,r.right,r.bottom,0,0,s->width,s->height,s->pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);s->overlay(dc,r);}EndPaint(w,&ps);return 0;}
-        case WM_NCDESTROY:SetWindowLongPtrW(w,GWLP_USERDATA,0);return DefWindowProcW(w,msg,wp,lp);
+        case WM_NCDESTROY:KillTimer(w,2);SetWindowLongPtrW(w,GWLP_USERDATA,0);return DefWindowProcW(w,msg,wp,lp);
         }
-    }catch(const std::exception& e){if(s)s->stop_benchmark(w,false);MessageBoxA(w,e.what(),"Model preview error",MB_ICONERROR);return 0;}
+    }catch(const std::exception& e){if(s){s->stop_benchmark(w,false);s->playing=false;KillTimer(w,2);}MessageBoxA(w,e.what(),"Model preview error",MB_ICONERROR);return 0;}
     return DefWindowProcW(w,msg,wp,lp);
 }
 inline std::filesystem::path discover_model_renderer(){
@@ -103,7 +131,13 @@ inline void open_model_session_window(HWND owner,ModelSession model){
     std::array<double,3> lo=s->model.mesh.vertices.front(),hi=lo;
     for(auto v:s->model.mesh.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v[i]);hi[i]=std::max(hi[i],v[i]);}
     double extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!std::isfinite(extent)||extent<=0)throw std::runtime_error("Invalid model extent");
-    for(auto& v:s->model.mesh.vertices)for(int i=0;i<3;++i)v[i]=(v[i]-(lo[i]+hi[i])*.5)/extent;
+    for(unsigned i=0;i<3;++i)s->animation_center[i]=(lo[i]+hi[i])*.5;
+    s->animation_extent=extent;
+    if(s->model.pose_vertices){
+        if(!s->model.animation_ticks)throw std::runtime_error("Empty CAT duration");
+        for(auto& t:triangulate(s->model.mesh))for(auto c:t.corners)s->animation_corners.push_back(c.vertex);
+    }
+    for(auto& v:s->model.mesh.vertices)for(int i=0;i<3;++i)v[i]=(v[i]-s->animation_center[i])/extent;
     auto mesh=prepare_model(s->model);
     wchar_t dir[MAX_PATH]{},name[MAX_PATH]{};if(!GetTempPathW(MAX_PATH,dir)||!GetTempFileNameW(dir,L"wcw",0,name))throw std::runtime_error("Cannot allocate renderer directory");
     DeleteFileW(name);if(!CreateDirectoryW(name,nullptr))throw std::runtime_error("Cannot create renderer directory");s->temp=name;
@@ -113,8 +147,8 @@ inline void open_model_session_window(HWND owner,ModelSession model){
     WNDCLASSW c{};c.lpfnWndProc=model_window_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeModelPreview";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&c);
     auto w=CreateWindowExW(0,c.lpszClassName,L"Native Vulkan model preview",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,800,700,owner,nullptr,c.hInstance,s.get());if(!w)throw std::runtime_error("Cannot create model window");
     struct WindowGuard{HWND w;~WindowGuard(){if(IsWindow(w))DestroyWindow(w);}} guard{w};
-    auto menu=CreateMenu();AppendMenuW(menu,MF_STRING,901,L"Benchmark (F5)");AppendMenuW(menu,MF_STRING,902,L"Camera controls (F6)");SetMenu(w,menu);
-    ShowWindow(w,SW_SHOW);s->rebuild(w);s->render(w);EnableWindow(owner,FALSE);
+    auto menu=CreateMenu();AppendMenuW(menu,MF_STRING,901,L"Benchmark (F5)");AppendMenuW(menu,MF_STRING,902,L"Camera controls (F6)");if(s->model.pose_vertices)AppendMenuW(menu,MF_STRING,903,L"Play / pause (Space)");SetMenu(w,menu);
+    ShowWindow(w,SW_SHOW);s->rebuild(w);s->render(w);if(s->model.pose_vertices)s->toggle_animation(w);EnableWindow(owner,FALSE);
     MSG msg{};while(IsWindow(w)){
         if(s->benchmark&&!PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE)){
             try{s->yaw+=.01;s->render(w);if(!s->direct)UpdateWindow(w);auto now=ModelWindow::Clock::now();double dt=std::chrono::duration<double>(now-s->previous).count();s->previous=now;if(dt>0){++s->frames;s->fastest=s->fastest?std::min(s->fastest,dt):dt;s->slowest=std::max(s->slowest,dt);}if(now-s->started>=std::chrono::seconds(10))s->stop_benchmark(w,true);}

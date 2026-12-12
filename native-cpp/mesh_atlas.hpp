@@ -8,6 +8,13 @@ struct AtlasSlot {unsigned x,y,w,h;};
 struct MeshAtlas {Image image;std::map<std::string,AtlasSlot> slots;};
 inline MeshAtlas pack_mesh_atlas(const std::map<std::string,Image>& textures){
     if(textures.empty())throw std::runtime_error("Empty atlas");
+    // The roster atlas already covers a complete PS1 256x256 allocation.
+    // A single clamped texture needs no inter-tile gutter.
+    if(textures.size()==1&&textures.contains("roster")){
+        const auto& t=textures.at("roster");
+        if(t.width==256&&t.height==256&&t.pixels.size()==256*256)
+            return {t,{{"roster",{0,0,256,256}}}};
+    }
     std::vector<std::string> keys;
     for(auto& [k,t]:textures){if(!t.width||!t.height||t.width>8190||t.height>8190||t.pixels.size()!=size_t(t.width)*t.height)throw std::runtime_error("Invalid atlas texture");keys.push_back(k);}
     std::stable_sort(keys.begin(),keys.end(),[&](auto& a,auto& b){auto& x=textures.at(a);auto& y=textures.at(b);return std::pair{x.height,x.width}>std::pair{y.height,y.width};});

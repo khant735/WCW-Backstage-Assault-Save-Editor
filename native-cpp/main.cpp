@@ -14,6 +14,8 @@
 #include "psx_disc.hpp"
 #include "resource_export.hpp"
 #include "roster_composite.hpp"
+#include "roster_model.hpp"
+#include "roster_cat_archive.hpp"
 #include "pup_capture_pages.hpp"
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
@@ -307,8 +309,35 @@ struct PreviewState {
     std::optional<wcw::CostumeNames> names;
     std::unique_ptr<wcw::PSXDisc> disc;
     std::vector<wcw::CompositedRegion> regions;
-    HWND wrestler{},costume{},region{},mirror{},info{};
+    HWND wrestler{},costume{},region{},mirror{},info{},cat_archive{},cat_clip{};
+    std::unique_ptr<wcw::RosterClipCatalog> clips;
+    std::vector<std::string> archives;
+    std::vector<size_t> clip_indices;
 };
+void populate_roster_clips(PreviewState& s){
+    SendMessageW(s.cat_clip,CB_RESETCONTENT,0,0);s.clip_indices.clear();
+    int a=selection(s.cat_archive);
+    if(!s.clips||a<0||size_t(a)>=s.archives.size())return;
+    auto& entries=s.clips->entries();
+    for(size_t i=0;i<entries.size();++i){
+        if(entries[i].archive!=s.archives[a])continue;
+        auto label=L"Move ID "+std::to_wstring(entries[i].record.id)+L" | Entry "+std::to_wstring(entries[i].record.ordinal);
+        SendMessageW(s.cat_clip,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));s.clip_indices.push_back(i);
+    }
+    if(!s.clip_indices.empty())SendMessageW(s.cat_clip,CB_SETCURSEL,0,0);
+}
+void load_roster_clips(PreviewState& s){
+    if(!s.disc)throw std::runtime_error("Open disc first");
+    if(s.clips)return;
+    s.clips=std::make_unique<wcw::RosterClipCatalog>(*s.disc);
+    std::set<std::string> names;
+    for(auto& e:s.clips->entries())names.insert(e.archive);
+    s.archives.assign(names.begin(),names.end());
+    SendMessageW(s.cat_archive,CB_RESETCONTENT,0,0);
+    for(auto& a:s.archives){std::wstring name(a.begin(),a.end());SendMessageW(s.cat_archive,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));}
+    if(!s.archives.empty())SendMessageW(s.cat_archive,CB_SETCURSEL,0,0);
+    populate_roster_clips(s);
+}
 LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     auto s=reinterpret_cast<PreviewState*>(GetWindowLongPtrW(w,GWLP_USERDATA));
     if(msg==WM_CREATE){
@@ -324,7 +353,13 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
         control(w,L"BUTTON",L"Export BMP...",WS_TABSTOP,420,50,140,28,5);
         control(w,L"BUTTON",L"Export PNG...",WS_TABSTOP,568,50,140,28,6);
-        s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,85,650,30);
+        control(w,L"BUTTON",L"Preview 3D",WS_TABSTOP,12,85,140,28,8);
+        control(w,L"BUTTON",L"Export OBJ/MTL/PNG...",WS_TABSTOP,162,85,210,28,9);
+        control(w,L"BUTTON",L"Load CAT catalogue",WS_TABSTOP,382,85,180,28,10);
+        control(w,L"BUTTON",L"Preview CAT",WS_TABSTOP,570,85,140,28,13);
+        s->cat_archive=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,120,210,300,11);
+        s->cat_clip=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,232,120,300,300,12);
+        s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,155,700,40);
         return 0;
     }
     if(msg==WM_COMMAND&&s){
@@ -332,7 +367,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(LOWORD(wp)==1&&HIWORD(wp)==BN_CLICKED){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
-                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();
+                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();s->clips.reset();s->archives.clear();s->clip_indices.clear();SendMessageW(s->cat_archive,CB_RESETCONTENT,0,0);SendMessageW(s->cat_clip,CB_RESETCONTENT,0,0);
                     try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){auto raw=wcw::decodeCostumeNames(s->disc->read(n)); wcw::RosterResources resources(*s->disc); auto pch=wcw::RosterResources::member(resources.archive("DATA.BIG"),"DATA.BIG","wrestler.pch"); auto mapping=wrestler_pch::costume_indices(wcw::RosterResources::decoded(pch.data)); wcw::CostumeNames ordered{}; for(unsigned i=0;i<64;++i) ordered[i]=raw[mapping[i]]; s->names=std::move(ordered); break;}} }catch(const std::exception&) {s->names.reset();}
                     shared_costume_names=s->names;
                     if(preset_costume && IsWindow(preset_costume)) populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
@@ -355,6 +390,51 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                  std::wstring info(skin.palette_name.begin(),skin.palette_name.end());
                  info+=L" | Menu size "+std::to_wstring(c.preset[0])+L" | Native body "+std::to_wstring(ids.body)+L" | Native hair "+std::to_wstring(ids.hair);
                  SetWindowTextW(s->info,info.c_str());
+            }else if(LOWORD(wp)==10&&HIWORD(wp)==BN_CLICKED){
+                load_roster_clips(*s);
+                auto status=L"CAT catalogue: "+std::to_wstring(s->clips->entries().size())+L" candidate clips; select archive and move ID.";
+                SetWindowTextW(s->info,status.c_str());
+            }else if(LOWORD(wp)==11&&HIWORD(wp)==CBN_SELCHANGE){
+                populate_roster_clips(*s);
+            }else if((LOWORD(wp)==8||LOWORD(wp)==9||LOWORD(wp)==13)&&HIWORD(wp)==BN_CLICKED){
+                if(!s->disc)throw std::runtime_error("Open disc first");
+                int wrestler=selection(s->wrestler),costume=selection(s->costume);
+                if(wrestler<0||costume<0)throw std::runtime_error("Select wrestler and costume");
+                wcw::RosterModelBuilder builder(*s->disc);
+                auto model=builder.build(unsigned(wrestler),unsigned(costume));
+                auto info=model.names.body+" + "+model.names.hair+" | "+std::to_string(model.mesh.faces.size())+" primary triangles; "+std::to_string(model.secondary_packets)+" linked packets excluded | Candidate RGBA atlas";
+                SetWindowTextW(s->info,std::wstring(info.begin(),info.end()).c_str());
+                if(LOWORD(wp)==8||LOWORD(wp)==13){
+                    wcw::ModelSession session;
+                    if(LOWORD(wp)==13){
+                        if(!s->clips)throw std::runtime_error("Load CAT catalogue and select a clip");
+                        int clip=selection(s->cat_clip);
+                        if(clip<0||size_t(clip)>=s->clip_indices.size())throw std::runtime_error("Select a CAT clip");
+                        size_t index=s->clip_indices[clip];auto cat=s->clips->load(index);
+                        // Verify every frame before opening the window. No fabricated
+                        // poses for unsupported timing references. Native 30 Hz frames.
+                        for(unsigned f=0;f<cat.duration();++f)
+                            (void)wcw::sampleTransforms(cat,f*2184,builder.base,{builder.base[26],{0,0,0}},builder.trig,wcw::originalOffsets);
+                        session.animation_ticks=cat.duration()*2184;
+                        auto& ref=s->clips->entries().at(index);
+                        session.animation_label=ref.archive+" | ID "+std::to_string(ref.record.id);
+                        session.pose_vertices=[cat=std::move(cat),trig=builder.trig,base=builder.base,local=std::move(model.local),ids=model.ids](uint32_t tick){
+                            auto transforms=wcw::sampleTransforms(cat,(tick/2184)*2184,base,{base[26],{0,0,0}},trig,wcw::originalOffsets);
+                            return wcw::roster_pose_vertices(local,ids,transforms);
+                        };
+                    }
+                    session.mesh=std::move(model.mesh);
+                    session.textures.emplace("roster",std::move(model.atlas));
+                    wcw::open_model_session_window(w,std::move(session));
+                }else{
+                    wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
+                    d.lpstrFilter=L"Wavefront OBJ (*.obj)\0*.obj\0";d.lpstrFile=path;d.nMaxFile=32768;
+                    d.lpstrDefExt=L"obj";d.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+                    if(GetSaveFileNameW(&d)){
+                        wcw::export_roster_model(model,path);
+                        MessageBoxW(w,L"OBJ, MTL and 256 x 256 PNG written. Candidate primary geometry and textures.",L"Roster export",MB_OK);
+                    }
+                }
             }else if(LOWORD(wp)==6&&HIWORD(wp)==BN_CLICKED){
                 int i=selection(s->region);if(i<0||std::size_t(i)>=s->regions.size())throw std::runtime_error("Select a texture");
                 export_png_dialog(w,wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED));
@@ -382,8 +462,8 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             std::vector<std::uint32_t> pixels;pixels.reserve(im.pixels.size());
             for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
             BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-static_cast<LONG>(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
-            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((static_cast<int>(rect.right)-24)/static_cast<int>(im.width),(static_cast<int>(rect.bottom)-120)/static_cast<int>(im.height)));
-            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,120,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((static_cast<int>(rect.right)-24)/static_cast<int>(im.width),(static_cast<int>(rect.bottom)-200)/static_cast<int>(im.height)));
+            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,200,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
         }}EndPaint(w,&ps);return 0;
     }
     if(msg==WM_SIZE){InvalidateRect(w,nullptr,TRUE);return 0;}

@@ -1,11 +1,15 @@
 #pragma once
 #include "mesh_atlas.hpp"
 #include "wic_texture.hpp"
+#include <functional>
 namespace wcw {
 struct ModelSession {
     Mesh mesh;
     std::map<std::string,MeshMaterial> materials;
     std::map<std::string,Image> textures;
+    std::function<std::vector<std::array<double,3>>(uint32_t)> pose_vertices;
+    uint32_t animation_ticks{};
+    std::string animation_label;
 };
 inline ModelSession load_model_session(const std::filesystem::path& path){
     ModelSession session;session.mesh=load_obj(path);

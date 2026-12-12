@@ -69,6 +69,7 @@ struct Session {
  Context c;
  std::unique_ptr<Atlas> atlas;
  std::unique_ptr<wcw::MeshBuffers> mesh;
+ std::vector<wcw::MeshVertex> animatedVertices;
  std::unique_ptr<SwapchainTarget> swapchain;
  std::vector<std::unique_ptr<wcw::OffscreenTarget>> presentTargets;
  std::unique_ptr<wcw::OffscreenTarget> target;
@@ -86,12 +87,13 @@ struct Session {
  uint32_t frameSlot=0;
  std::string gpu;
  uint32_t w,h;
- Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true,uint32_t frames=2):w(width),h(height){
+ Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true,uint32_t frames=2,bool animated=false):w(width),h(height){
   if(frames<1||frames>3)throw std::runtime_error("Invalid frames in flight");frameCount=frames;
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
   bool lineList=false;
   auto m=wcw::loadCandidateMesh(meshPath,&lineList);
   if(lineList&&!window)throw std::runtime_error("Line geometry requires direct presentation");
+  if(animated&&(window||lineList))throw std::runtime_error("Animated preview requires off-screen triangle mesh");
   if(window){m.deduplicate();wcw::optimizeVertexFetch(m);}
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
   auto bytes=f.tellg();uint32_t side=0;
@@ -102,7 +104,10 @@ struct Session {
   f.close();c.init(window);VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(c.gpu,&props);gpu=props.deviceName;
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
-  mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3,c.queue,c.pool);
+  if(animated){
+   animatedVertices=m.vertices;
+   mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,3);
+  }else mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3,c.queue,c.pool);
   if(window){
    swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync,true);
    auto extent=swapchain->size();
@@ -141,6 +146,15 @@ struct Session {
   Context::check(vkDeviceWaitIdle(c.device));begin();a->upload(cmd,staging.get());submit();
   lineBinding.reset();linePipeline.reset();lineAtlas.reset();lines.reset();
   lineAtlas=std::move(a);lines=std::move(mBuffer);linePipeline=std::move(p);lineBinding=std::move(b);
+ }
+ void updatePositions(const float* xyz,size_t count){
+  if(animatedVertices.empty()||!xyz||count!=animatedVertices.size())throw std::runtime_error("Animated position count mismatch");
+  for(size_t i=0;i<count*3;++i)if(!std::isfinite(xyz[i]))throw std::runtime_error("Invalid animated position");
+  // Previous off-screen submission is synchronous. Enforce idle before
+  // changing the persistent host-visible buffer, preserving UVs and indices.
+  Context::check(vkQueueWaitIdle(c.queue));
+  for(size_t i=0;i<count;++i)std::memcpy(animatedVertices[i].position,xyz+3*i,12);
+  mesh->vertices.writeHost(animatedVertices.data(),animatedVertices.size()*sizeof(wcw::MeshVertex));
  }
  void present(const float* matrix){
   if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
@@ -197,4 +211,12 @@ WCW_API int wcw_vk_attach_lines(void* handle,const char* mesh,const char* atlas,
 
 WCW_API void* wcw_vk_create_direct_buffered(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window,int vsync,uint32_t frames){
  try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0,frames);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
+}
+
+
+WCW_API void* wcw_vk_create_animated(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear){
+ try{last_error.clear();if(!mesh||!atlas||!shaders)throw std::runtime_error("Missing asset path");return new Session(mesh,atlas,shaders,w,h,linear,nullptr,true,2,true);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
+}
+WCW_API int wcw_vk_update_positions(void* handle,const float* xyz,size_t count){
+ try{last_error.clear();if(!handle)throw std::runtime_error("Invalid session");static_cast<Session*>(handle)->updatePositions(xyz,count);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
 }

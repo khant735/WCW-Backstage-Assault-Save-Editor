@@ -7,13 +7,14 @@ class MeshBuffer {
  VkDevice device;
  VkBuffer buffer=VK_NULL_HANDLE;
  VkDeviceMemory memory=VK_NULL_HANDLE;
+ bool hostVisible=false;VkDeviceSize capacity=0;
  void clear() noexcept {
   if(buffer)vkDestroyBuffer(device,buffer,nullptr);
   if(memory)vkFreeMemory(device,memory,nullptr);
   buffer=VK_NULL_HANDLE;memory=VK_NULL_HANDLE;
  }
 public:
- MeshBuffer(VkPhysicalDevice gpu,VkDevice dev,const void* data,VkDeviceSize size,VkBufferUsageFlags usage,VkQueue queue=VK_NULL_HANDLE,VkCommandPool pool=VK_NULL_HANDLE):device(dev){
+ MeshBuffer(VkPhysicalDevice gpu,VkDevice dev,const void* data,VkDeviceSize size,VkBufferUsageFlags usage,VkQueue queue=VK_NULL_HANDLE,VkCommandPool pool=VK_NULL_HANDLE):device(dev),hostVisible(!queue),capacity(size){
   if(!data||!size||size>SIZE_MAX)throw std::invalid_argument("empty or oversized buffer");
   try{
    VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};b.size=size;b.usage=usage|(queue?VK_BUFFER_USAGE_TRANSFER_DST_BIT:0);b.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
@@ -52,6 +53,13 @@ public:
  MeshBuffer(const MeshBuffer&)=delete;
  MeshBuffer& operator=(const MeshBuffer&)=delete;
  VkBuffer get()const{return buffer;}
+ // Host-visible animated resources only. Caller must ensure GPU is idle.
+ void writeHost(const void* data,VkDeviceSize size){
+  if(!hostVisible||!data||size!=capacity)throw std::invalid_argument("Invalid animated vertex buffer write");
+  void* mapped=nullptr;
+  if(vkMapMemory(device,memory,0,size,0,&mapped)!=VK_SUCCESS)throw std::runtime_error("Map animated vertex buffer");
+  std::memcpy(mapped,data,static_cast<size_t>(size));vkUnmapMemory(device,memory);
+ }
 };
 class MeshBuffers {
  static VkDeviceSize indexBytes(const MeshData& m,uint32_t primitiveSize){
@@ -74,3 +82,4 @@ public:
  }
 };
 }
+
