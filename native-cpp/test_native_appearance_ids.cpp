@@ -1,7 +1,9 @@
 #include "roster_resources.hpp"
 #include <cstdlib>
+#include <cstdio>
+#include <iostream>
 void require(bool ok) { if(!ok) std::abort(); }
-int main(){
+int main(int argc,char** argv){
     for(unsigned body=0;body<256;++body){
         for(unsigned hair=0;hair<32;++hair){
             for(unsigned f=0;f<4;++f){
@@ -29,4 +31,35 @@ int main(){
     p[0]=255;
     try { wcw::resolve_native_appearance(p); require(false); }
     catch(const std::invalid_argument&) {}
+    // Optional, user-supplied asset regression (no copyrighted assets embedded).
+    if(argc==2) {
+        std::ifstream f(argv[1],std::ios::binary);
+        require(bool(f));
+        std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(f),{}};
+        auto cawbin=wcw::RosterResources::member(bytes,"CAW_DATA.BIG","cawbin.big");
+        auto table=wcw::RosterResources::member(cawbin.data,cawbin.path,"cawcobin.big");
+        unsigned count=0,normal=0,large=0;
+        for(unsigned w=0;w<64;++w) {
+            char name[32]; std::snprintf(name,sizeof(name),"cawco%03u.bin",w);
+            auto member=wcw::RosterResources::member(table.data,table.path,name);
+            auto decoded=wcw::RosterResources::decoded(member.data);
+            require(decoded.size()==984);
+            for(unsigned s=0;s<4;++s) {
+                wcw::CostumeResources c;
+                c.preset.assign(decoded.begin()+s*246,decoded.begin()+(s+1)*246);
+                auto before=c.preset;
+                auto native=c.appearance_ids();
+                auto modified=c.appearance_ids(wcw::large_women_mask);
+                const bool female=c.preset[0]==6||c.preset[0]==7;
+                normal+=c.preset[0]==6; large+=c.preset[0]==7;
+                require(modified.body==(female?4:native.body));
+                require(modified.hair==(female?6:native.hair));
+                require(before==c.preset);
+                ++count;
+            }
+        }
+        require(count==256&&normal==36&&large==8);
+        std::cout<<count<<" original disc costume presets PASS; "<<normal
+                 <<" female, "<<large<<" large female\n";
+    }
 }
