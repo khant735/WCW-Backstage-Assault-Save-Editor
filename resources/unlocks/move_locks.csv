@@ -1,0 +1,12 @@
+move_id,name,animation,lock_index,save_offset,mask,status
+148,GR - Ankle Lock,ANKLLOK_T,0,0x290,0x01,Move lock table
+528,TAUNT - Dog Bark on All Fours,DOGBARKT,1,0x290,0x02,Move lock table
+212,GR - Jaw Claw,MANDCLAW,2,0x290,0x04,Move lock table
+454,RG - Nerve Hold,NERVHLD,3,0x290,0x08,Move lock table
+456,RG - Pumphandle,PUMPSLAM,4,0x290,0x10,Move lock table
+272,GR - Tongan Death Grip,TONGAN,5,0x290,0x20,Move lock table
+367,ODFU - Cocky Elbow Drop,ROCKBOTM,6,0x290,0x40,Move lock table
+385,ODFU - Liontamer,LONTM_T,7,0x290,0x80,Move lock table
+472,RG - Triple German Suplex,TRPSPLXA,8,0x291,0x01,Move lock table
+77,C - Handspring Elbow,ELBSPR_F,9,0x291,0x02,Move lock table
+162,GR - Cocky Punches,RAPDPNCH,10,0x291,0x04,Move lock table

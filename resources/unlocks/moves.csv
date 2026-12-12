@@ -1,0 +1,558 @@
+move_id,name,animation,lock_index,save_offset,mask,status
+0,AAAAAAAA - No move,AAAAAAAA,,,,Outside move lock table
+1,BASE - Alternate Get-Up and face reverse direction,GETUPX,,,,Outside move lock table
+2,BASE - Backsplat into KO (Long Sell),BKSPLTKO,,,,Outside move lock table
+3,BASE - Backsplat to Crouch Pose,CX_BSPLT,,,,Outside move lock table
+4,BASE - Block Stance,BLKSTNC,,,,Outside move lock table
+5,BASE - Corner Stance,CNRSTNC,,,,Outside move lock table
+6,BASE - Corner to Ready Stance,CNRRDST,,,,Outside move lock table
+7,BASE - Crouch Idle,CX,,,,Outside move lock table
+8,BASE - Crouch to Ready,CX_2RDY,,,,Outside move lock table
+9,BASE - Flat on Back,SPLAT_B,,,,Outside move lock table
+10,BASE - Flat on Face,SPLAT_F,,,,Outside move lock table
+11,BASE - Front Splat to Crouch,FSP2CR,,,,Outside move lock table
+12,BASE - Front Splat to KO (Long Sell),FRSPLTKO,,,,Outside move lock table
+13,BASE - Getting up from flat (Alternate stand),GETUPC,,,,Outside move lock table
+14,BASE - Getting up from flat on back,GETUPA,,,,Outside move lock table
+15,BASE - Getting up from flat on face,GETUPB,,,,Outside move lock table
+16,BASE - Grapple Breaking Away Defense,GRPLBKAWY_D,,,,Outside move lock table
+17,BASE - Grapple Breaking Away,GRPLBKAWY,,,,Outside move lock table
+18,BASE - Grapple unsuccessful,GRPLMISS2,,,,Outside move lock table
+19,"BASE - Grapple, Dominant",GRP_MVMA,,,,Outside move lock table
+20,"BASE - Grapple, Dominant Defense",GRP_MVMA_D,,,,Outside move lock table
+21,BASE - Idle Heavy,IDLE_HEAVY,,,,Outside move lock table
+22,BASE - Idle Medium,IDLE_MED,,,,Outside move lock table
+23,BASE - Idle Mild,IDLE_MILD,,,,Outside move lock table
+24,BASE - Irish Whip Defense,IRIWHIP_D,,,,Outside move lock table
+25,BASE - Irish Whip,IRIWHIP,,,,Outside move lock table
+26,BASE - Kick Out Major,KIKMAJO,,,,Outside move lock table
+27,BASE - Kick Out from Lateral Pin,KCKOUTA,,,,Outside move lock table
+28,BASE - Kick out of Lat Press,PINSPLTA,,,,Outside move lock table
+29,BASE - Lay in Turnbuckle to sit defense,LAYTOSIT_D,,,,Outside move lock table
+30,BASE - Lay in Turnbuckle to sit,LAYTOSIT,,,,Outside move lock table
+31,BASE - Ledge Climb,LDGCLMB3,,,,Outside move lock table
+32,BASE - Ledge Hit Reaction,FALLDWN3,,,,Outside move lock table
+33,BASE - Medium Wrestler Regular Run,RUNREG_M,,,,Outside move lock table
+34,"BASE - Pin, lateral press",PINLAT,,,,Outside move lock table
+35,"BASE - Pin, lateral press - D",PINLAT_D,,,,Outside move lock table
+36,BASE - Pivot,PIVOT,,,,Outside move lock table
+37,BASE - Ready Stance,RDYSTN_M,,,,Outside move lock table
+38,BASE - Ready Stance to Corner,CNRREC,,,,Outside move lock table
+39,BASE - Rear Grapple - D,MVGRPL_D,,,,Outside move lock table
+40,BASE - Rear Grapple Breakaway - D,RGRPLBKWY_D,,,,Outside move lock table
+41,BASE - Rear Grapple Breakaway,RGRPLBKWY,,,,Outside move lock table
+42,BASE - Rear Grapple,MVGRPL,,,,Outside move lock table
+43,BASE - Roll opponent over from back to front,RLOVRA,,,,Outside move lock table
+44,BASE - Roll over from back to front - D,RLOVRA_D,,,,Outside move lock table
+45,BASE - Roll over from front to back,RLOVRB,,,,Outside move lock table
+46,BASE - Roll over from front to back - D,RLOVRB_D,,,,Outside move lock table
+47,BASE - Ropes Run,RPRN,,,,Outside move lock table
+48,BASE - Run - Female,RUNFST_F,,,,Outside move lock table
+49,BASE - Run and turn to corner,RUNTURN,,,,Outside move lock table
+50,BASE - Run,RUN_ORP,,,,Outside move lock table
+51,BASE - Short Cross Step Shuffle,CRSTPB_M,,,,Outside move lock table
+52,BASE - Short LTAD,KNEEDRP2,,,,Outside move lock table
+53,BASE - Short LTAU,TBKLAXE2,,,,Outside move lock table
+54,BASE - Shuffle to the right of facing player,SHFLLFT,,,,Outside move lock table
+55,BASE - Sit Turnbuckle to Stand,TRNSITSTND,,,,Outside move lock table
+56,BASE - Standing Hop,STNDHOP,,,,Outside move lock table
+57,BASE - Turnbuckle Jump,TBKLJUMP,,,,Outside move lock table
+58,BASE - Turnbuckle Sit Idle,TBSITIDLE,,,,Outside move lock table
+59,BASE - Turnbuckle Stand To Sit,TBKLTRIP,,,,Outside move lock table
+60,BASE - Turnbuckle stand,TBKSTA,,,,Outside move lock table
+61,BASE - Vertical Belly Lift to tired stance Defense,LIFTB_D,,,,Outside move lock table
+62,BASE - Vertical Belly Lift to tired stance,LIFTB,,,,Outside move lock table
+63,BASE - Vertical lift to Tired Stance Defense,LIFTA_D,,,,Outside move lock table
+64,BASE - Vertical lift to Tired Stance,LIFTA,,,,Outside move lock table
+65,BASE - Walk Backward,WLKBWD,,,,Outside move lock table
+66,BASE - Walk Forward,WLKFWD,,,,Outside move lock table
+67,C - Buff Blockbuster,BLOKBSTR,,,,Outside move lock table
+68,C - Buff Blockbuster - D,BLOKBSTR_D,,,,Outside move lock table
+69,C - Corkscrew Body Press,CRKSCRWC,,,,Outside move lock table
+70,C - Corkscrew Body Press - D,CRKSCRWC_D,,,,Outside move lock table
+71,C - Corner Smash,TBKSM,,,,Outside move lock table
+72,C - Corner Smash - D,TBKSM_D,,,,Outside move lock table
+73,C - Foot Choke,FTCHKTBKL,,,,Outside move lock table
+74,C - Foot Choke - D,FTCHKTBKL_D,,,,Outside move lock table
+75,C - Goldberg Spear,GSPEAR,,,,Outside move lock table
+76,C - Goldberg Spear - D,GSPEAR_D,,,,Outside move lock table
+77,C - Handspring Elbow,ELBSPR_F,9,0x291,0x02,Move lock table
+78,C - Handspring Elbow - D,ELBSPR_F_D,,,,Outside move lock table
+79,C - Monkey Flip,MNKFLIP,,,,Outside move lock table
+80,C - Monkey Flip - D,MNKFLIP_D,,,,Outside move lock table
+81,C - Nash Knees,CORNKNEE,,,,Outside move lock table
+82,C - Nash Knees - D,CORNKNEE_D,,,,Outside move lock table
+83,C - Punches to Head,CNR5PNCH,,,,Outside move lock table
+84,C - Punches to Head - D,CNR5PNCH_D,,,,Outside move lock table
+85,C - Standing Shoulder Butts,SHLDRBT,,,,Outside move lock table
+86,C - Standing Shoulder Butts - D,SHLDRBT_D,,,,Outside move lock table
+87,C - Stinger Splash,STINGSPL,,,,Outside move lock table
+88,C - Stinger Splash - D,STINGSPL_D,,,,Outside move lock table
+89,C - Stomp and Kick - D,PUNKIKCO_D,,,,Outside move lock table
+90,C - Stomp and Kick,PUNKIKCO,,,,Outside move lock table
+91,C - Tornado DDT,TRNDDT,,,,Outside move lock table
+92,C - Tornado DDT - D,TRNDDT_D,,,,Outside move lock table
+93,CR - Double Leg Slam,CX_DLEG,,,,Outside move lock table
+94,CR - Double Leg Slam - D,CX_DLEG_D,,,,Outside move lock table
+95,CR - Groin Punch,GRNPNCHE,,,,Outside move lock table
+96,CR - Groin Punch - D,GRNPNCHE_D,,,,Outside move lock table
+97,CR - Shoulderbutt,CX_SHBUT,,,,Outside move lock table
+98,CR - Shoulderbutt - D,CX_SHBUT_D,,,,Outside move lock table
+99,CR - Throat Attack,CX_CROSS,,,,Outside move lock table
+100,FEN - Fence Climb Down (Old Ladder),LADCLMD,,,,Outside move lock table
+101,FEN - Fence Climb Up (Old Ladder),LADCLMU,,,,Outside move lock table
+102,FEN - Fence Hit Reaction,LADHITRC,,,,Outside move lock table
+103,FEN - Fence Jump Down (Old Ladder),LADJUMPD,,,,Outside move lock table
+104,"FEN - Fence Ram, Mild",FNCRMM,,,,Outside move lock table
+105,"FEN - Fence Ram, Mild Defense",FNCRMM_D,,,,Outside move lock table
+106,"FEN - Fence Ram, Violent",FNCRMV,,,,Outside move lock table
+107,"FEN - Fence Ram, Violent Defense",FNCRMV_D,,,,Outside move lock table
+108,FEN - Fence Shake (Old Ladder),LADSHAKE,,,,Outside move lock table
+109,FEN - Fence Splash Attack,FNCSPLSH,,,,Outside move lock table
+110,FEN - Fence Stance Idle,LADSTNC,,,,Outside move lock table
+111,FEN - Fence Step Off (Old Ladder),LADOFF,,,,Outside move lock table
+112,FEN - Ready Stance to Ladder,RDY2LAD,,,,Outside move lock table
+113,FO - Baseball Swing - B,BAT2SIDE,,,,Outside move lock table
+114,FO - Bat Drop - B,BATDROP,,,,Outside move lock table
+115,FO - Bat Off Wall,BATPKUPC,,,,Outside move lock table
+116,FO - Bat Over Head Hit - B,BAT2HEDA,,,,Outside move lock table
+117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB,,,,Outside move lock table
+118,FO - Bat Pick Up - B,BATPKUPD,,,,Outside move lock table
+119,FO - Bat Run - B,BAT2RUN,,,,Outside move lock table
+120,FO - Bat Shuffle - B,BATSHUF,,,,Outside move lock table
+121,FO - Bat Stab - B,BAT2STAB,,,,Outside move lock table
+122,FO - Bat Stance - B,BAT,,,,Outside move lock table
+123,FO - Bat Walk Backward - B,BATBACK,,,,Outside move lock table
+124,FO - Bat Walk Forward - B,BATWLK,,,,Outside move lock table
+125,FO - Box Baseball Side Swing - BX,BOXSIDE,,,,Outside move lock table
+126,FO - Box Drop - BX,BOXDROP,,,,Outside move lock table
+127,FO - Box Off Wall,BOXPKUPD,,,,Outside move lock table
+128,FO - Box Over Head - BX,BOXHEDA,,,,Outside move lock table
+129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB,,,,Outside move lock table
+130,FO - Box Pick Up - BX,BOXPKUPA,,,,Outside move lock table
+131,FO - Box Run - BX,BOXRUN,,,,Outside move lock table
+132,FO - Box Shuffle - BX,BOXSHUF,,,,Outside move lock table
+133,FO - Box Stab - BX,BOXSTAB,,,,Outside move lock table
+134,FO - Box Stance - BX,BOXSTNC,,,,Outside move lock table
+135,FO - Box Walk Backward - BX,BOXBACK,,,,Outside move lock table
+136,FO - Box Walk Forward - BX,BOXWLK,,,,Outside move lock table
+137,FO - Chair Baseball Side Swing - C,CHR2SIDE,,,,Outside move lock table
+138,FO - Chair Drop - C,CHRDRP,,,,Outside move lock table
+139,FO - Chair Over Head - C,CHR2HEDA,,,,Outside move lock table
+140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB,,,,Outside move lock table
+141,FO - Chair Pick Up - C,CHRPCKUP,,,,Outside move lock table
+142,FO - Chair Run - C,CHR2RUN,,,,Outside move lock table
+143,FO - Chair Shuffle - C,CHRSHUF,,,,Outside move lock table
+144,FO - Chair Stab - C,CHR2STAB,,,,Outside move lock table
+145,FO - Chair Stance - C,CHAIR,,,,Outside move lock table
+146,FO - Chair Walk Backward - C,CHRBACK,,,,Outside move lock table
+147,FO - Chair Walk Forward - C,CHRWLK,,,,Outside move lock table
+148,GR - Ankle Lock,ANKLLOK_T,0,0x290,0x01,Move lock table
+149,GR - Ankle Lock - D,ANKLLOK_DT,,,,Outside move lock table
+150,GR - Backbreaker,BKBRKR,,,,Outside move lock table
+151,GR - Backbreaker - D,BKBRKR_D,,,,Outside move lock table
+152,GR - Belly to Belly Suplex,SUPBEBEA,,,,Outside move lock table
+153,GR - Belly to Belly Suplex - D,SUPBEBEA_D,,,,Outside move lock table
+154,GR - Body Slam,BDYSLAM,,,,Outside move lock table
+155,GR - Body Slam - D,BDYSLAM_D,,,,Outside move lock table
+156,GR - Chartbuster,STNCLDSTNR,,,,Outside move lock table
+157,GR - Chartbuster - D,STNCLDSTNR_D,,,,Outside move lock table
+158,GR - Chokeslam,CHKSLM,,,,Outside move lock table
+159,GR - Chokeslam - D,CHKSLM_D,,,,Outside move lock table
+160,GR - Claw Hold,CLAWHLD_T,,,,Outside move lock table
+161,GR - Claw Hold - D,CLAWHLD_DT,,,,Outside move lock table
+162,GR - Cocky Punches,RAPDPNCH,10,0x291,0x04,Move lock table
+163,GR - Cocky Punches - D,RAPDPNCH_D,,,,Outside move lock table
+164,GR - Coffin Nail Suplex,FACSLM,,,,Outside move lock table
+165,GR - Coffin Nail Suplex - D,FACSLM_D,,,,Outside move lock table
+166,GR - Crucifix Powerbomb,PWRBOMBC,,,,Outside move lock table
+167,GR - Crucifix Powerbomb - D,PWRBOMBC_D,,,,Outside move lock table
+168,GR - DDT,DDT,,,,Outside move lock table
+169,GR - DDT - D,DDT_D,,,,Outside move lock table
+170,GR - Death Valley Driver,DTHVYDRVR,,,,Outside move lock table
+171,GR - Death Valley Driver - D,DTHVYDRVR_D,,,,Outside move lock table
+172,GR - Diamond Cutter,DIAMCUT,,,,Outside move lock table
+173,GR - Diamond Cutter - D,DIAMCUT_D,,,,Outside move lock table
+174,GR - Double Chicken Wing,CHIKWNG,,,,Outside move lock table
+175,GR - Double Chicken Wing - D,CHIKWNG_D,,,,Outside move lock table
+176,GR - Double Leg Slam,DLEGSLAM,,,,Outside move lock table
+177,GR - Double Leg Slam - D,DLEGSLAM_D,,,,Outside move lock table
+178,GR - Drop Toe Hold,DRPTOHLD,,,,Outside move lock table
+179,GR - Drop Toe Hold - D,DRPTOHLD_D,,,,Outside move lock table
+180,GR - Elbow Smash,ARMSMSH,,,,Outside move lock table
+181,GR - Elbow Smash - D,ARMSMSH_D,,,,Outside move lock table
+182,GR - Face Driver,PEDIGREE,,,,Outside move lock table
+183,GR - Face Driver - D,PEDIGREE_D,,,,Outside move lock table
+184,GR - Fisherman Suplex,SUPHENN,,,,Outside move lock table
+185,GR - Fisherman Suplex - D,SUPHENN_D,,,,Outside move lock table
+186,GR - Flair Chop,FLAICHP,,,,Outside move lock table
+187,GR - Flair Chop - D,FLAICHP_D,,,,Outside move lock table
+188,GR - Flatliner,LEGSWFD,,,,Outside move lock table
+189,GR - Flatliner - D,LEGSWFD_D,,,,Outside move lock table
+190,GR - Front Face Lock,FACLOKF,,,,Outside move lock table
+191,GR - Front Face Lock - D,FACLOKF_D,,,,Outside move lock table
+192,GR - Front Suplex,FNTSPLX,,,,Outside move lock table
+193,GR - Front Suplex - D,FNTSPLX_D,,,,Outside move lock table
+194,GR - Gorilla Press,GORILLA,,,,Outside move lock table
+195,GR - Gorilla Press - D,GORILLA_D,,,,Outside move lock table
+196,GR - Gutbuster,GUTBSTGW,,,,Outside move lock table
+197,GR - Gutbuster - D,GUTBSTGW_D,,,,Outside move lock table
+198,GR - Hair Biel,HRBIEL_F,,,,Outside move lock table
+199,GR - Hair Biel - D,HRBIEL_F_D,,,,Outside move lock table
+200,GR - Hair Snapmare,HRSNAP_F,,,,Outside move lock table
+201,GR - Hair Snapmare - D,HRSNAP_F_D,,,,Outside move lock table
+202,GR - Hair Wrench,HRPULL_F,,,,Outside move lock table
+203,GR - Hair Wrench - D,HRPULL_F_D,,,,Outside move lock table
+204,GR - Hiptoss,HIPTOSS,,,,Outside move lock table
+205,GR - Hiptoss - D,HIPTOSS_D,,,,Outside move lock table
+206,GR - Hurricarana,HURAA,,,,Outside move lock table
+207,GR - Hurricarana - D,HURAA_D,,,,Outside move lock table
+208,GR - Inverted Atomic Drop,ATOMINV,,,,Outside move lock table
+209,GR - Inverted Atomic Drop - D,ATOMINV_D,,,,Outside move lock table
+210,GR - Jackhammer,JAKHAMR,,,,Outside move lock table
+211,GR - Jackhammer - D,JAKHAMR_D,,,,Outside move lock table
+212,GR - Jaw Claw,MANDCLAW,2,0x290,0x04,Move lock table
+213,GR - Jaw Claw - D,MANDCLAW_D,,,,Outside move lock table
+214,GR - Knees to Head,KNEE2HED,,,,Outside move lock table
+215,GR - Knees to Head - D,KNEE2HED_D,,,,Outside move lock table
+216,GR - Lady Like Groin Kick,GRONRV_F,,,,Outside move lock table
+217,GR - Lady Like Groin Kick - D,GRONRV_F_D,,,,Outside move lock table
+218,GR - Low Blow,GRNPNCHA,,,,Outside move lock table
+219,GR - Low Blow - D,GRNPNCHA_D,,,,Outside move lock table
+220,GR - Meltdown,MLTDWN,,,,Outside move lock table
+221,GR - Meltdown - D,MLTDWN_D,,,,Outside move lock table
+222,GR - Military Press Slam,GORILPRS,,,,Outside move lock table
+223,GR - Military Press Slam - D,GORILPRS_D,,,,Outside move lock table
+224,GR - Neckbreaker,RDAWKNG,,,,Outside move lock table
+225,GR - Neckbreaker - D,RDAWKNG_D,,,,Outside move lock table
+226,GR - One Arm DDT,DDT1ARM,,,,Outside move lock table
+227,GR - One Arm DDT - D,DDT1ARM_D,,,,Outside move lock table
+228,GR - Piledriver,PILDRVR,,,,Outside move lock table
+229,GR - Piledriver - D,PILDRVR_D,,,,Outside move lock table
+230,GR - Powerbomb,PWRBOMBA,,,,Outside move lock table
+231,GR - Powerbomb - D,PWRBOMBA_D,,,,Outside move lock table
+232,GR - Powerslam,PWRSLAM,,,,Outside move lock table
+233,GR - Powerslam - D,PWRSLAM_D,,,,Outside move lock table
+234,GR - Pumphandle Suplex,STRSLAM,,,,Outside move lock table
+235,GR - Pumphandle Suplex - D,STRSLAM_D,,,,Outside move lock table
+236,GR - Rocker Dropper,RCKERDRP,,,,Outside move lock table
+237,GR - Rocker Dropper - D,RCKERDRP_D,,,,Outside move lock table
+238,GR - Roll Through Attack,FACSLMRV,,,,Outside move lock table
+239,GR - Roll Through Attack - D,FACSLMRV_D,,,,Outside move lock table
+240,GR - Running Powerslam,PWRSLAMR,,,,Outside move lock table
+241,GR - Running Powerslam - D,PWRSLAMR_D,,,,Outside move lock table
+242,GR - Russian Leg Sweep,REVLEGSW,,,,Outside move lock table
+243,GR - Russian Leg Sweep - D,REVLEGSW_D,,,,Outside move lock table
+244,GR - Short Arm Clothesline,CLTHLINA,,,,Outside move lock table
+245,GR - Short Arm Clothesline - D,CLTHLINA_D,,,,Outside move lock table
+246,GR - Shoulderbreaker,SHBRKR,,,,Outside move lock table
+247,GR - Shoulderbreaker - D,SHBRKR_D,,,,Outside move lock table
+248,GR - Shoulderbutt,ARMBUTSH,,,,Outside move lock table
+249,GR - Shoulderbutt - D,ARMBUTSH_D,,,,Outside move lock table
+250,GR - Sidewalk Slam,ROCKELBO,,,,Outside move lock table
+251,GR - Sidewalk Slam - D,ROCKELBO_D,,,,Outside move lock table
+252,GR - Skullcracker,FINISHC,,,,Outside move lock table
+253,GR - Skullcracker - D,FINISHC_D,,,,Outside move lock table
+254,GR - Snap Mare,SMARE,,,,Outside move lock table
+255,GR - Snap Mare - D,SMARE_D,,,,Outside move lock table
+256,GR - Snap Suplex,SUPSNAP,,,,Outside move lock table
+257,GR - Snap Suplex - D,SUPSNAP_D,,,,Outside move lock table
+258,GR - Spike Slam,FINISHB,,,,Outside move lock table
+259,GR - Spike Slam - D,FINISHB_D,,,,Outside move lock table
+260,GR - Spinning Clothesline,CLTHLINB,,,,Outside move lock table
+261,GR - Spinning Clothesline - D,CLTHLINB_D,,,,Outside move lock table
+262,GR - Superkick,SUPRKICK,,,,Outside move lock table
+263,GR - Superkick - D,SUPRKICK_D,,,,Outside move lock table
+264,GR - Suplex Piledriver,PILDRVRS,,,,Outside move lock table
+265,GR - Suplex Piledriver - D,PILDRVRS_D,,,,Outside move lock table
+266,GR - The Stroke,JJSTROKE,,,,Outside move lock table
+267,GR - The Stroke - D,JJSTROKE_D,,,,Outside move lock table
+268,GR - Thunder Slam,DOMIN8R,,,,Outside move lock table
+269,GR - Thunder Slam - D,DOMIN8R_D,,,,Outside move lock table
+270,GR - Tombstone Piledriver,TMBSTONE,,,,Outside move lock table
+271,GR - Tombstone Piledriver - D,TMBSTONE_D,,,,Outside move lock table
+272,GR - Tongan Death Grip,TONGAN,5,0x290,0x20,Move lock table
+273,GR - Tongan Death Grip - D,TONGAN_D,,,,Outside move lock table
+274,GR - Underhook Powerbomb,PWRBOMBUHK,,,,Outside move lock table
+275,GR - Underhook Powerbomb - D,PWRBOMBUHK_D,,,,Outside move lock table
+276,GR - Vertical Suplex,SUPVERT,,,,Outside move lock table
+277,GR - Vertical Suplex - D,SUPVERT_D,,,,Outside move lock table
+278,HIT - Back Head Hit (Face Down Stomp),BKHDHITA,,,,Outside move lock table
+279,HIT - Back Head Hit (falls onto face),BKHDHITB,,,,Outside move lock table
+280,HIT - Back Head Hit Violent (Already Face Down),BKHDHITV,,,,Outside move lock table
+281,HIT - Back Head hit with forward,BKHDHITC,,,,Outside move lock table
+282,HIT - Back Hit (Lower Back - Face Down),BKHIT,,,,Outside move lock table
+283,HIT - Back Hit Violent (Lower back - Face Down),BKHITV,,,,Outside move lock table
+284,HIT - Back Hit With Forwad Stagger (lower back),BKHITC,,,,Outside move lock table
+285,HIT - Back Leg Hit (Face Down to left leg),BKLGHIT,,,,Outside move lock table
+286,HIT - Back Leg Hit Violent,BKLGHITV,,,,Outside move lock table
+287,HIT - Dazed to Ready,STUNNED,,,,Outside move lock table
+288,HIT - Electrocution from Front,ELECFRON,,,,Outside move lock table
+289,HIT - Fire from Front,FIREFRON,,,,Outside move lock table
+290,HIT - Front Head Hit (Medium),HEDHITM,,,,Outside move lock table
+291,HIT - Front Head Hit (Stomp - Man on Back),FRHDHIT,,,,Outside move lock table
+292,HIT - Front Head Hit (With Fall Backward),FRHDHITB,,,,Outside move lock table
+293,HIT - Front Head Hit LiT standing (with stagger),FRHDHITG,,,,Outside move lock table
+294,"HIT - Front Head Hit Reaction, Mild",HEDHITA,,,,Outside move lock table
+295,HIT - Front Head Hit Violent (Stomp - On Back),FRHDHITV,,,,Outside move lock table
+296,"HIT - Front Head Hit, LiT down (LONG)",FRHDHITH,,,,Outside move lock table
+297,HIT - Front Head hit with Back Stagger,FRHDHITC,,,,Outside move lock table
+298,HIT - Front Hit Causes Head to Bleed,FRHITBLD,,,,Outside move lock table
+299,HIT - Front Leg Hit (Stomp on right leg),FRLGHITV,,,,Outside move lock table
+300,HIT - Front Stomach Hit (Falls onto face),FRSTHITB,,,,Outside move lock table
+301,HIT - Front Stomach Hit Violent (on back),FRSTHITV,,,,Outside move lock table
+302,"HIT - Front Stomach Hit, LiT (Big sell)",FRSTHITI,,,,Outside move lock table
+303,"HIT - Front Stomach Hit, LiT (Mild)",FRSTHITH,,,,Outside move lock table
+304,HIT - Generic Leaping Attack Reactoin,TBKSHOT_D,,,,Outside move lock table
+305,HIT - Irish Whip into Head Hit with Blood,RUNHTBLD,,,,Outside move lock table
+306,K - Front Kick,KIKFRNT2,,,,Outside move lock table
+307,K - Harlem Side Kick,HARLEMA2,,,,Outside move lock table
+308,K - High Quick Kick,QKICK_FAR,,,,Outside move lock table
+309,K - Low Quick Kick,QKICK2,,,,Outside move lock table
+310,K - Roundhouse Kick,RNDHOUS2,,,,Outside move lock table
+311,K - Spinning Back Kick,BAKKIKS2,,,,Outside move lock table
+312,K - Standing Dropkick,DRPKI2,,,,Outside move lock table
+313,K - Superkick,KIKCRY2,,,,Outside move lock table
+314,LTAD - 450 Splash,FFSPL,,,,Outside move lock table
+315,LTAD - Big Knee Drop,TBKKN,,,,Outside move lock table
+316,LTAD - Corkscrew Plancha,CRKSCRW,,,,Outside move lock table
+317,LTAD - Elbow Drop,TBKELB,,,,Outside move lock table
+318,LTAD - Frogsplash,FRGSPLSH,,,,Outside move lock table
+319,LTAD - Harlem Hangover,HHANGOVR,,,,Outside move lock table
+320,LTAD - Leg Drop,LGDRPLTA,,,,Outside move lock table
+321,LTAD - Moonsault,TBKMOON,,,,Outside move lock table
+322,LTAD - Shooting Star Press,TBKSHOT,,,,Outside move lock table
+323,LTAD - Splash,TBKSPL,,,,Outside move lock table
+324,LTAU - Corkscrew Plancha,CRKSCRW,,,,Outside move lock table
+325,LTAU - Double Axe Handle,TBKLAXE,,,,Outside move lock table
+326,LTAU - Elbow Drop,ELBOFLOR,,,,Outside move lock table
+327,LTAU - Flying Clothesline,FLYNGCLTHLN,,,,Outside move lock table
+328,LTAU - Missile Drop Kick,MSLDRPKCK,,,,Outside move lock table
+329,LTAU - Moonsault,TBKMOON,,,,Outside move lock table
+330,ODFD - Armbreaker,RNGST_T,,,,Outside move lock table
+331,ODFD - Armbreaker - D,RNGST_DT,,,,Outside move lock table
+332,ODFD - Body Splash,BDYSPLSH,,,,Outside move lock table
+333,ODFD - Boston Crab,BSCRA_T,,,,Outside move lock table
+334,ODFD - Boston Crab - D,BSCRA_DT,,,,Outside move lock table
+335,ODFD - Bow and Arrow,BRKRA_T,,,,Outside move lock table
+336,ODFD - Bow and Arrow - D,BRKRA_DT,,,,Outside move lock table
+337,ODFD - Camel Clutch,CMCLTH_T,,,,Outside move lock table
+338,ODFD - Camel Clutch - D,CMCLTH_DT,,,,Outside move lock table
+339,ODFD - Crossface,CRPFC_T,,,,Outside move lock table
+340,ODFD - Crossface - D,CRPFC_DT,,,,Outside move lock table
+341,ODFD - Crossface Strikes,CROSSFACE,,,,Outside move lock table
+342,ODFD - Crossface Strikes - D,CROSSFACE_D,,,,Outside move lock table
+343,ODFD - Elbow Drop,ELBODRP,,,,Outside move lock table
+344,ODFD - Elbow to Head,ELBOHED,,,,Outside move lock table
+345,ODFD - Fist Drop,FISTDRPH,,,,Outside move lock table
+346,ODFD - Head Strikes,CHSTSITB,,,,Outside move lock table
+347,ODFD - Head Strikes - D,CHSTSITB_D,,,,Outside move lock table
+348,ODFD - Indian Leg Lock,LGLKN_T,,,,Outside move lock table
+349,ODFD - Indian Leg Lock - D,LGLKN_DT,,,,Outside move lock table
+350,ODFD - Knee Drop,KNBODY,,,,Outside move lock table
+351,ODFD - Ladylike Leg Drop,DLEGDP_F,,,,Outside move lock table
+352,ODFD - Leg Drop,LEGDROP,,,,Outside move lock table
+353,ODFD - Power Stomps to Head,HEDKIK,,,,Outside move lock table
+354,ODFD - Power Stomps to Head - D,HEDKIK_D,,,,Outside move lock table
+355,ODFD - Running Leg Drop,RNGLGDRP,,,,Outside move lock table
+356,ODFD - STF,STFA_T,,,,Outside move lock table
+357,ODFD - STF - D,STFA_DT,,,,Outside move lock table
+358,ODFD - Senton Splash,SENTONA,,,,Outside move lock table
+359,ODFD - Stomp,STMBDY,,,,Outside move lock table
+360,ODFD - Surfboard,SRFBD_T,,,,Outside move lock table
+361,ODFD - Surfboard - D,SRFBD_DT,,,,Outside move lock table
+362,ODFU - Body Splash,BDYSPLSH,,,,Outside move lock table
+363,ODFU - Boston Crab,BSCRB_T,,,,Outside move lock table
+364,ODFU - Boston Crab - D,BSCRB_DT,,,,Outside move lock table
+365,ODFU - Chin Lock,CHNLK_T,,,,Outside move lock table
+366,ODFU - Chin Lock - D,CHNLK_DT,,,,Outside move lock table
+367,ODFU - Cocky Elbow Drop,ROCKBOTM,6,0x290,0x40,Move lock table
+368,ODFU - Cocky Elbow Drop - D,ROCKBOTM_D,,,,Outside move lock table
+369,ODFU - Double Arm Bar,DBARMB_T,,,,Outside move lock table
+370,ODFU - Double Arm Bar - D,DBARMB_DT,,,,Outside move lock table
+371,ODFU - Elbow Drop,ELBODRP,,,,Outside move lock table
+372,ODFU - Elbow Drop to Thigh,ELBTHIGH,,,,Outside move lock table
+373,ODFU - Elbow Drop to Thigh - D,ELBTHIGH_D,,,,Outside move lock table
+374,ODFU - Elbow to head,ELBOHED,,,,Outside move lock table
+375,ODFU - Figure Four Leg Lock,LGLK4_T,,,,Outside move lock table
+376,ODFU - Figure Four Leg Lock  - D,LGLK4_DT,,,,Outside move lock table
+377,ODFU - Fist Drop,FISTDRPH,,,,Outside move lock table
+378,ODFU - Head Butt to Groin,HEDBUTTC,,,,Outside move lock table
+379,ODFU - Head Butt to Groin - D,HEDBUTTC_D,,,,Outside move lock table
+380,ODFU - Kick to Groin,GROINKIK,,,,Outside move lock table
+381,ODFU - Kick to Groin - D,GROINKIK_D,,,,Outside move lock table
+382,ODFU - Knee Drop,KNBODY,,,,Outside move lock table
+383,ODFU - Ladylike Leg Drop,DLEGDP_F,,,,Outside move lock table
+384,ODFU - Leg Drop,LEGDROP,,,,Outside move lock table
+385,ODFU - Liontamer,LONTM_T,7,0x290,0x80,Move lock table
+386,ODFU - Liontamer - D,LONTM_DT,,,,Outside move lock table
+387,ODFU - Mounted Punches,CHSTSITA,,,,Outside move lock table
+388,ODFU - Mounted Punches - D,CHSTSITA_D,,,,Outside move lock table
+389,ODFU - Punch to Groin,GRNPNCHB,,,,Outside move lock table
+390,ODFU - Punch to Groin - D,GRNPNCHB_D,,,,Outside move lock table
+391,ODFU - Running Leg Drop,RNGLGDRP,,,,Outside move lock table
+392,ODFU - Scorpion Deathlock,LGLKS_T,,,,Outside move lock table
+393,ODFU - Scorpion Deathlock - D,LGLKS_DT,,,,Outside move lock table
+394,ODFU - Senton Splash,SENTONA,,,,Outside move lock table
+395,ODFU - Spinning Toe Hold,TOHLD_T,,,,Outside move lock table
+396,ODFU - Spinning Toe Hold - D,TOHLD_DT,,,,Outside move lock table
+397,ODFU - Stomp,STMBDY,,,,Outside move lock table
+398,ODFU - Tequila Sunrise,TEQLA_T,,,,Outside move lock table
+399,ODFU - Tequila Sunrise - D,TEQLA_DT,,,,Outside move lock table
+400,ODFU - Texas Cloverleaf,LGLKC_T,,,,Outside move lock table
+401,ODFU - Texas Cloverleaf - D,LGLKC_DT,,,,Outside move lock table
+402,P - Double Axe Handle,DBLXHNDL,,,,Outside move lock table
+403,P - Elbow To Head,EBHEAD2,,,,Outside move lock table
+404,P - Extended Power Punch,QPWRPNCH_FAR,,,,Outside move lock table
+405,P - Forearm Smash,FARARMSM2,,,,Outside move lock table
+406,P - Kidney Punch,KIDPUN2,,,,Outside move lock table
+407,P - Power Punch,QCKPNCH2,,,,Outside move lock table
+408,P - Quick Punch,PWRPNCH2,,,,Outside move lock table
+409,P - Short Power Punch,QPWRPNCH2,,,,Outside move lock table
+410,P - Slap,SLAP_F2,,,,Outside move lock table
+411,P - Spinning Back Fist,BAKFISTA2,,,,Outside move lock table
+412,RA - Flying Body Press,FLBDYPRS,,,,Outside move lock table
+413,RA - Flying Clothesline,CLTHFL,,,,Outside move lock table
+414,RA - Flying Head Scissors,HEDSCFL,,,,Outside move lock table
+415,RA - Flying Head Scissors - D,HEDSCFL_D,,,,Outside move lock table
+416,RA - Flying Knee,KNFL,,,,Outside move lock table
+417,RA - Flying Shoulder Block,SHDBLKFL,,,,Outside move lock table
+418,RA - Knee Clip,KNCLIP,,,,Outside move lock table
+419,RA - Knee Clip - D,KNCLIP_D,,,,Outside move lock table
+420,RA - Running Clothesline,CLTHRUN,,,,Outside move lock table
+421,RA - Running Drop Kick,DRPKIKB,,,,Outside move lock table
+422,REV - SET1 Back Drop Reversal - D,GRPBAKA_D,,,,Outside move lock table
+423,REV - SET1 Back Drop Reversal,GRPBAKA,,,,Outside move lock table
+424,REV - SET1 Grapple Hammer Back Reversal - D,GRPHAMA_D,,,,Outside move lock table
+425,REV - SET1 Grapple Hammer Back Reversal,GRPHAMA,,,,Outside move lock table
+426,REV - SET1 Kick Reversal - D,KIKREVA_D,,,,Outside move lock table
+427,REV - SET1 Kick Reversal,KIKREVA,,,,Outside move lock table
+428,REV - SET1 Punch Reversal - D,PUNREVA_D,,,,Outside move lock table
+429,REV - SET1 Punch Reversal,PUNREVA,,,,Outside move lock table
+430,RG - Abdominal Stretch,ABSTR_T,,,,Outside move lock table
+431,RG - Abdominal Stretch - D,ABSTR_DT,,,,Outside move lock table
+432,RG - Atomic Drop - D,ATOM_D,,,,Outside move lock table
+433,RG - Atomic Drop,ATOM,,,,Outside move lock table
+434,RG - Atomic Throw,ATOMTHR,,,,Outside move lock table
+435,RG - Atomic Throw - D,ATOMTHR_D,,,,Outside move lock table
+436,RG - Back Rake - D,BAKRAKE_D,,,,Outside move lock table
+437,RG - Back Rake,BAKRAKE,,,,Outside move lock table
+438,RG - Belly to Back Suplex,SUPBEBA,,,,Outside move lock table
+439,RG - Belly to Back Suplex - D,SUPBEBA_D,,,,Outside move lock table
+440,RG - Bulldog,BULLDOG,,,,Outside move lock table
+441,RG - Bulldog - D,BULLDOG_D,,,,Outside move lock table
+442,RG - Full Nelson Slam,NEWSLAM,,,,Outside move lock table
+443,RG - Full Nelson Slam - D,NEWSLAM_D,,,,Outside move lock table
+444,RG - German Suplex,SUPGER,,,,Outside move lock table
+445,RG - German Suplex - D,SUPGER_D,,,,Outside move lock table
+446,RG - Hurricarana,HURAC,,,,Outside move lock table
+447,RG - Hurricarana - D,HURAC_D,,,,Outside move lock table
+448,RG - Inverted DDT,DDTINV,,,,Outside move lock table
+449,RG - Inverted DDT - D,DDTINV_D,,,,Outside move lock table
+450,RG - Knee Breaker - D,KNBRKR_D,,,,Outside move lock table
+451,RG - Knee Breaker,KNBRKR,,,,Outside move lock table
+452,RG - Low Blow,GRONHT_F,,,,Outside move lock table
+453,RG - Low Blow - D,GRONHT_F_D,,,,Outside move lock table
+454,RG - Nerve Hold,NERVHLD,3,0x290,0x08,Move lock table
+455,RG - Nerve Hold - D,NERVHLD_D,,,,Outside move lock table
+456,RG - Pumphandle,PUMPSLAM,4,0x290,0x10,Move lock table
+457,RG - Pumphandle - D,PUMPSLAM_D,,,,Outside move lock table
+458,RG - Rear Choke,CHKR,,,,Outside move lock table
+459,RG - Rear Choke - D,CHKR_D,,,,Outside move lock table
+460,RG - Rear Clothesline,CLTHRER,,,,Outside move lock table
+461,RG - Rear Clothesline - D,CLTHRER_D,,,,Outside move lock table
+462,RG - Rear Double Axe Handle - D,DBLAXE_D,,,,Outside move lock table
+463,RG - Rear Double Axe Handle,DBLAXE,,,,Outside move lock table
+464,RG - Rear Forearm Smash - D,FORARMR_D,,,,Outside move lock table
+465,RG - Rear Forearm Smash,FORARMR,,,,Outside move lock table
+466,RG - Rear Head Butt - D,HEADBUTR_D,,,,Outside move lock table
+467,RG - Rear Head Butt,HEADBUTR,,,,Outside move lock table
+468,RG - Side Slam,SLMSID,,,,Outside move lock table
+469,RG - Side Slam - D,SLMSID_D,,,,Outside move lock table
+470,RG - Torture Rack,TORRCK_T,,,,Outside move lock table
+471,RG - Torture Rack - D,TORRCK_DT,,,,Outside move lock table
+472,RG - Triple German Suplex,TRPSPLXA,8,0x291,0x01,Move lock table
+473,RG - Triple German Suplex - D,TRPSPLXA_D,,,,Outside move lock table
+474,RRA - Back Drop - D,BAKDROP_D,,,,Outside move lock table
+475,RRA - Back Drop,BAKDROP,,,,Outside move lock table
+476,RRA - Bearhug,BRHGRRA,,,,Outside move lock table
+477,RRA - Bearhug - D,BRHGRRA_D,,,,Outside move lock table
+478,RRA - Belly to Belly Suplex,BLYBLYRRA,,,,Outside move lock table
+479,RRA - Belly to Belly Suplex - D,BLYBLYRRA_D,,,,Outside move lock table
+480,RRA - Choke Slam,RRACHKSLM,,,,Outside move lock table
+481,RRA - Choke Slam - D,RRACHKSLM_D,,,,Outside move lock table
+482,RRA - Face Slam,FACESLM,,,,Outside move lock table
+483,RRA - Face Slam - D,FACESLM_D,,,,Outside move lock table
+484,RRA - Goldberg Spear,RRAGLBGSP,,,,Outside move lock table
+485,RRA - Goldberg Spear - D,RRAGLBGSP_D,,,,Outside move lock table
+486,RRA - Gorilla Press,GORILLB,,,,Outside move lock table
+487,RRA - Gorilla Press - D,GORILLB_D,,,,Outside move lock table
+488,RRA - Gutbuster,GUTBSTFJ,,,,Outside move lock table
+489,RRA - Gutbuster - D,GUTBSTFJ_D,,,,Outside move lock table
+490,RRA - Harlem Side Kick,HARLEMA,,,,Outside move lock table
+491,RRA - Knee to the Gut,GUTKN,,,,Outside move lock table
+492,RRA - Knee to the Gut - D,GUTKN_D,,,,Outside move lock table
+493,RRA - Shoulder Block,FLYBLKRV,,,,Outside move lock table
+494,RRA - Spinebuster,SPNEBSTR,,,,Outside move lock table
+495,RRA - Spinebuster - D,SPNEBSTR_D,,,,Outside move lock table
+496,RRA - Throat Lift,THRTLFTRRA,,,,Outside move lock table
+497,RRA - Throat Lift - D,THRTLFTRRA_D,,,,Outside move lock table
+498,RRA - Tilt-a-Whirl Gutbuster,GUTTILT,,,,Outside move lock table
+499,RRA - Tilt-a-Whirl Gutbuster - D,GUTTILT_D,,,,Outside move lock table
+500,TA - Stand and Punch,TBKSTPNC,,,,Outside move lock table
+501,TA - Stand and Punch - D,TBKSTPNC_D,,,,Outside move lock table
+502,TA - Super Belly to Belly,SUPBEBE,,,,Outside move lock table
+503,TA - Super Belly to Belly - D,SUPBEBE_D,,,,Outside move lock table
+504,TA - Super Fireman Gutbuster,SUPFCARY,,,,Outside move lock table
+505,TA - Super Fireman Gutbuster - D,SUPFCARY_D,,,,Outside move lock table
+506,TA - Super Hurricarana - D,SUPHURA_D,,,,Outside move lock table
+507,TA - Super Hurricarana,SUPHURA,,,,Outside move lock table
+508,TA - Superplex,SUPRPLEX,,,,Outside move lock table
+509,TA - Superplex - D,SUPRPLEX_D,,,,Outside move lock table
+510,TAUNT - Adjusting Blouse,ADJUST_F,,,,Outside move lock table
+511,TAUNT - Air Guitar,HOGANA,,,,Outside move lock table
+512,TAUNT - Bicep Kiss,BUFFB,,,,Outside move lock table
+513,TAUNT - Big Sexy,NASHY,,,,Outside move lock table
+514,TAUNT - Big Wiggle,NORMWIGB,,,,Outside move lock table
+515,TAUNT - Blowing Kisses,KISSWV_F,,,,Outside move lock table
+516,TAUNT - Cat Call,FLAIRB,,,,Outside move lock table
+517,TAUNT - Champion Pose,BELTUPA,,,,Outside move lock table
+518,TAUNT - Chicken Dance,LAPARKAT,,,,Outside move lock table
+519,TAUNT - Come Get Some,CUMGETB,,,,Outside move lock table
+520,TAUNT - Crotch Chop,CRTCHDXT,,,,Outside move lock table
+521,TAUNT - Crowd Call,HOGANB,,,,Outside move lock table
+522,TAUNT - Dancing Crotch Chop,JUVIDRVT,,,,Outside move lock table
+523,TAUNT - Death Sign,BENOIA,,,,Outside move lock table
+524,TAUNT - Diamond Cutter,DDPT,,,,Outside move lock table
+525,TAUNT - Disco Dance,DISCOA,,,,Outside move lock table
+526,TAUNT - Disco Fist Roll,DISCOB,,,,Outside move lock table
+527,TAUNT - Disgusted,TAUNTSE,,,,Outside move lock table
+528,TAUNT - Dog Bark on All Fours,DOGBARKT,1,0x290,0x02,Move lock table
+529,TAUNT - Female Hip Grind,GRIND_F,,,,Outside move lock table
+530,TAUNT - Flex,MACHB,,,,Outside move lock table
+531,TAUNT - Hair Toss,JUVIA,,,,Outside move lock table
+532,TAUNT - Hands on Hips,JERICHIP,,,,Outside move lock table
+533,TAUNT - Head Shake and Growl,GOLDB,,,,Outside move lock table
+534,TAUNT - Kiss My Butt,KISBUT_F,,,,Outside move lock table
+535,TAUNT - Lady Hands on Hips,TAUNTSH,,,,Outside move lock table
+536,TAUNT - Ladylike Claps,CLAPB_F,,,,Outside move lock table
+537,TAUNT - Ladylike Overhead Claps,CLAPA_F,,,,Outside move lock table
+538,TAUNT - Mat Pounding,FRNZYC,,,,Outside move lock table
+539,TAUNT - Muscle Flex,LEXB,,,,Outside move lock table
+540,TAUNT - Nasty Hip Swivel,VALVENIS,,,,Outside move lock table
+541,TAUNT - No booty for you,TAUNTSA,,,,Outside move lock table
+542,TAUNT - No respect,TAUNTSC,,,,Outside move lock table
+543,TAUNT - Pipe Down to Crowd,CRWDWAVA,,,,Outside move lock table
+544,TAUNT - Playing with Hair,IDL_F,,,,Outside move lock table
+545,TAUNT - Point,MACHA,,,,Outside move lock table
+546,TAUNT - Pose Down,HOGANC,,,,Outside move lock table
+547,TAUNT - Raise the Roof,BOOKT,,,,Outside move lock table
+548,TAUNT - Screaming Frenzy,FRNZYA,,,,Outside move lock table
+549,TAUNT - Shadow Boxing,SHADA,,,,Outside move lock table
+550,TAUNT - Shoulder Shrug Warmup,SHRUG,,,,Outside move lock table
+551,TAUNT - Shuffle and Flex,BUFFLXT,,,,Outside move lock table
+552,TAUNT - Torture Rack Pose,LEXA,,,,Outside move lock table
+553,TAUNT - Uppercuts,UPERCUTT,,,,Outside move lock table
+554,TAUNT - Victory Taunt,VICTAUNT,,,,Outside move lock table
+555,TAUNT - Wolfpac Howl,WOLFA,,,,Outside move lock table
+556,TAUNT - Zombie Taunt,HALLT,,,,Outside move lock table

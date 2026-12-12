@@ -961,7 +961,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             for(auto name:wcw::roster_names) SendMessageW(wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
             SendMessageW(wrestler,CB_SETCURSEL,0,0);
             for(int i:wcw::costume_groups) {
-                auto label=std::wstring(wcw::roster_names[i]);
+                auto label=std::wstring(wcw::roster_names[wcw::costume_roster_index(i)]);
                 SendMessageW(costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
             }
             SendMessageW(costume,CB_SETCURSEL,0,0);

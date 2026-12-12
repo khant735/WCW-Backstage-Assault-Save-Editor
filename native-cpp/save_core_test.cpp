@@ -1,4 +1,4 @@
-#include "save_core.hpp"
+#include "roster_core.hpp"
 int main() {
     wcw::Save s{};
     wcw::set_setting(s,1,16);
@@ -19,5 +19,15 @@ int main() {
     if(copy!=s) return 7;
     try { wcw::set_setting(s,4,0); return 8; }
     catch(const std::invalid_argument&) {}
+    if(wcw::costume_roster_index(19)!=30 || wcw::costume_roster_index(18)!=29)return 9;
+    for(int id:wcw::costume_groups){
+        s.fill(255);
+        auto expected=s;
+        expected[0x288+id/8]^=static_cast<std::uint8_t>(1u<<(id%8));
+        wcw::set_costume_locked(s,id,false);
+        if(s!=expected)return 10;
+        wcw::set_costume_locked(s,id,true);
+        if(s[0x288+id/8]!=255)return 11;
+    }
     return 0;
 }
