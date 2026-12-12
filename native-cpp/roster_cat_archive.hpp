@@ -38,10 +38,29 @@ struct RosterClipRef {std::string archive;RosterCatRecord record;};
 class RosterClipCatalog {
     std::map<std::string,Bytes> archives;
     std::vector<RosterClipRef> refs;
+    std::vector<std::string> names, roster_archives;
+    void read_names(std::span<const uint8_t> b){
+        constexpr size_t pool=0xd344;
+        if(b.size()<pool||tex_le(b,0,4)!=0x5248434b||tex_le(b,4,4)!=64||
+           tex_le(b,8,4)!=508||tex_le(b,0x9650,4)!=557||tex_le(b,pool-4,4)!=b.size()-pool)return;
+        for(unsigned i=0;i<557;++i){
+            size_t offset=tex_le(b,0x9654+28*i,4);
+            if(offset>=b.size()-pool)return;
+            auto first=b.begin()+pool+offset,last=std::find(first,b.end(),0);
+            if(last==b.end())return;
+            names.emplace_back(first,last);
+        }
+        for(unsigned i=0;i<64;++i){
+            std::string code;
+            for(unsigned j=0;j<2;++j)code+=static_cast<char>(std::tolower(b[12+508*i+504+j]));
+            roster_archives.push_back(code+".cat");
+        }
+    }
 public:
     explicit RosterClipCatalog(const PSXDisc& disc){
         RosterResources r(disc);
         for(auto& a:RosterResources::members(r.archive("DATA.BIG"),"DATA.BIG")){
+            if(a.name=="wrestler.pch")read_names(a.data);
             if(!a.name.ends_with(".cat"))continue;
             auto bytes=RosterResources::decoded(a.data);
             auto records=roster_cat_records(bytes);
@@ -49,6 +68,8 @@ public:
             if(!archives.emplace(a.name,std::move(bytes)).second)throw std::runtime_error("Duplicate CAT archive");
         }
     }
+    std::string move_name(unsigned id)const{return id<names.size()?names[id]:"";}
+    std::string roster_archive(unsigned row)const{return row<roster_archives.size()?roster_archives[row]:"";}
     const std::vector<RosterClipRef>& entries()const{return refs;}
     CatNative load(size_t i)const{auto& ref=refs.at(i);return roster_cat_clip(archives.at(ref.archive),ref.record);}
 };

@@ -175,7 +175,7 @@ void edit(HWND window,int id) {
             auto staged=*loaded;
             for(int i=0;i<4;++i) wcw::set_setting(staged,i,selection(volumes[i]));
             *loaded=staged;
-        } else if(id==120 || id==121) wcw::set_wrestler_locked(*loaded,selection(wrestler),id==121);
+        } else if(id==120 || id==121) wcw::set_roster_locked(*loaded,selection(wrestler),id==121);
         else if(id==130 || id==131) {
             int i=selection(costume);
             if(i<0 || i>=static_cast<int>(wcw::costume_groups.size())) throw std::invalid_argument("Invalid group");
@@ -321,14 +321,23 @@ void populate_roster_clips(PreviewState& s){
     auto& entries=s.clips->entries();
     for(size_t i=0;i<entries.size();++i){
         if(entries[i].archive!=s.archives[a])continue;
-        auto label=L"Move ID "+std::to_wstring(entries[i].record.id)+L" | Entry "+std::to_wstring(entries[i].record.ordinal);
+        auto move=s.clips->move_name(entries[i].record.id);
+        auto label=std::to_wstring(entries[i].record.id)+L" | "+std::wstring(move.begin(),move.end())+
+                   L" | Entry "+std::to_wstring(entries[i].record.ordinal);
         SendMessageW(s.cat_clip,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));s.clip_indices.push_back(i);
     }
     if(!s.clip_indices.empty())SendMessageW(s.cat_clip,CB_SETCURSEL,0,0);
 }
+void select_roster_archive(PreviewState& s){
+    if(!s.clips)return;
+    auto name=s.clips->roster_archive(selection(s.wrestler));
+    auto it=std::find(s.archives.begin(),s.archives.end(),name);
+    if(it!=s.archives.end())SendMessageW(s.cat_archive,CB_SETCURSEL,it-s.archives.begin(),0);
+    populate_roster_clips(s);
+}
 void load_roster_clips(PreviewState& s){
     if(!s.disc)throw std::runtime_error("Open disc first");
-    if(s.clips)return;
+    if(s.clips){select_roster_archive(s);return;}
     s.clips=std::make_unique<wcw::RosterClipCatalog>(*s.disc);
     std::set<std::string> names;
     for(auto& e:s.clips->entries())names.insert(e.archive);
@@ -336,7 +345,7 @@ void load_roster_clips(PreviewState& s){
     SendMessageW(s.cat_archive,CB_RESETCONTENT,0,0);
     for(auto& a:s.archives){std::wstring name(a.begin(),a.end());SendMessageW(s.cat_archive,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));}
     if(!s.archives.empty())SendMessageW(s.cat_archive,CB_SETCURSEL,0,0);
-    populate_roster_clips(s);
+    select_roster_archive(s);
 }
 LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     auto s=reinterpret_cast<PreviewState*>(GetWindowLongPtrW(w,GWLP_USERDATA));
@@ -359,6 +368,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         control(w,L"BUTTON",L"Preview CAT",WS_TABSTOP,570,85,140,28,13);
         s->cat_archive=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,120,210,300,11);
         s->cat_clip=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,232,120,300,300,12);
+        SendMessageW(s->cat_clip,CB_SETDROPPEDWIDTH,560,0);
         s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,155,700,40);
         return 0;
     }
@@ -375,6 +385,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                     SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.");}
             }else if(LOWORD(wp)==7&&HIWORD(wp)==CBN_SELCHANGE){
                 populate_named_costumes(s->costume,selection(s->wrestler),s->names);
+                select_roster_archive(*s);
             }else if(LOWORD(wp)==2&&HIWORD(wp)==BN_CLICKED){
                 if(!s->disc)throw std::runtime_error("Open disc first");
                 wcw::RosterResources resources(*s->disc);

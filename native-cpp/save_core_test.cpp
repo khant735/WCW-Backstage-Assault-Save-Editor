@@ -29,5 +29,20 @@ int main() {
         wcw::set_costume_locked(s,id,true);
         if(s[0x288+id/8]!=255)return 11;
     }
+    std::array<bool,64> seen{};
+    for(int row=0;row<64;++row){
+        int id=wcw::roster_lock_ids[row];
+        if(id<0||id>=64||seen[id])return 12;
+        seen[id]=true;
+        s.fill(255);
+        auto expected=s;
+        expected[0x280+id/8]^=static_cast<std::uint8_t>(1u<<(id%8));
+        wcw::set_roster_locked(s,row,false);
+        if(s!=expected)return 13;
+        wcw::set_roster_locked(s,row,true);
+        expected.fill(255);
+        if(s!=expected)return 14;
+    }
+    if(wcw::roster_lock_ids[62]!=52||wcw::roster_lock_ids[39]!=56)return 15;
     return 0;
 }

@@ -1,4 +1,6 @@
 #include "roster_model.hpp"
+#include "roster_core.hpp"
+#include "wrestler_costume_index.hpp"
 #include "roster_cat_archive.hpp"
 #include <iostream>
 #include <set>
@@ -21,6 +23,20 @@ static void synthetic(){
 }
 static void disc_test(const char* path){
     PSXDisc disc(path);RosterModelBuilder builder(disc);RosterClipCatalog catalog(disc);
+    RosterResources resource(disc);
+    auto pch=resource.member(resource.archive("DATA.BIG"),"DATA.BIG","wrestler.pch").data;
+    auto ids=wrestler_pch::costume_indices(pch);
+    std::map<std::string,std::set<unsigned>> by_archive;
+    for(auto& e:catalog.entries())by_archive[e.archive].insert(e.record.id);
+    for(unsigned row=0;row<64;++row){
+        check(ids[row]==unsigned(roster_lock_ids[row]),"character ID mismatch");
+        auto& available=by_archive.at(catalog.roster_archive(row));
+        for(unsigned field=0;field<155;++field){
+            auto id=tex_le(pch,12+508*row+(field==154?494:42+2*field),2);
+            if(id!=65535&&id)check(available.contains(id)&&!catalog.move_name(id).empty(),"preset animation mismatch");
+        }
+    }
+    check(catalog.roster_archive(30)=="jj.cat"&&catalog.move_name(266)=="GR - The Stroke","Jarrett mapping");
     auto model=builder.build(0,0);unsigned good=0,motion=0;uint64_t frames=0;
     std::set<std::pair<std::string,uint32_t>> unsupported;
     check(catalog.entries().size()==4753,"original CAT catalogue size");
