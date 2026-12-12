@@ -1,0 +1,65 @@
+roster_index,wrestler,internal_id,save_offset,mask,archive,distinct_moves,extra_move_id,extra_move,preset_group,shared_with,portrait_ordinal,same_number_xa
+0,ASYA,0,0x280,0x01,as.cat,39,250,GR - Sidewalk Slam,0,,52,FMV/0.XA
+1,MIKE AWESOME,32,0x284,0x01,ma.cat,37,166,GR - Crucifix Powerbomb,1,,26,FMV1/32.XA
+2,BAM BAM BIGELOW,1,0x280,0x02,bb.cat,37,264,GR - Suplex Piledriver,2,,2,FMV/1.XA
+3,BIG VITO,3,0x280,0x08,bv.cat,39,226,GR - One Arm DDT,3,,23,FMV/3.XA
+4,BOOKER T.,4,0x280,0x10,bx.cat,37,250,GR - Sidewalk Slam,4,,55,FMV/4.XA
+5,BRET HART,5,0x280,0x20,bh.cat,39,242,GR - Russian Leg Sweep,5,,44,FMV/5.XA
+6,BRIAN ADAMS,28,0x283,0x10,ba.cat,37,170,GR - Death Valley Driver,6,,21,FMV/28.XA
+7,BRYAN CLARK,36,0x284,0x10,bc.cat,38,220,GR - Meltdown,7,,30,
+8,BUFF BAGWELL,6,0x280,0x40,mb.cat,37,224,GR - Neckbreaker,8,,49,FMV/6.XA
+9,CHRIS CANDIDO,7,0x280,0x80,cc.cat,38,274,GR - Underhook Powerbomb,9,LANCE STORM,50,FMV/7.XA
+10,CPL. CAJUN,29,0x283,0x20,lx.cat,38,220,GR - Meltdown,10,,22,
+11,CROWBAR,8,0x281,0x01,cb.cat,38,164,GR - Coffin Nail Suplex,11,,51,FMV/8.XA
+12,CUSTOM A,59,0x287,0x08,za.cat,30,236,GR - Rocker Dropper,12,,,
+13,CUSTOM B,60,0x287,0x10,zb.cat,31,218,GR - Low Blow,13,,,FMV1/60.XA
+14,CUSTOM C,61,0x287,0x20,zc.cat,30,236,GR - Rocker Dropper,14,,,
+15,CUSTOM D,62,0x287,0x40,zd.cat,32,218,GR - Low Blow,15,,,
+16,CUSTOM E,63,0x287,0x80,ze.cat,31,236,GR - Rocker Dropper,16,,,
+17,CUSTOM F,2,0x280,0x04,bt.cat,31,194,GR - Gorilla Press,17,,,
+18,DAFFNEY,54,0x286,0x40,dy.cat,38,206,GR - Hurricarana,18,,57,FMV1/54.XA
+19,DAVID FLAIR,9,0x281,0x02,df.cat,38,170,GR - Death Valley Driver,19,,1,FMV/9.XA
+20,DDP,10,0x281,0x04,dp.cat,37,172,GR - Diamond Cutter,20,,3,FMV/10.XA
+21,DOUG DELLINGER,13,0x281,0x20,dd.cat,37,230,GR - Powerbomb,21,,6,
+22,DISCO INFERNO,11,0x281,0x08,di.cat,35,156,GR - Chartbuster,22,,4,FMV/11.XA
+23,DON HARRIS,12,0x281,0x10,dh.cat,38,196,GR - Gutbuster,23,,5,FMV/12.XA
+24,ELIZABETH,14,0x281,0x40,ez.cat,37,216,GR - Lady Like Groin Kick,24,,7,FMV/14.XA
+25,ERIC BISCHOFF,15,0x281,0x80,eb.cat,38,166,GR - Crucifix Powerbomb,25,,8,FMV/15.XA
+26,EVAN KARAGIAS,16,0x282,0x01,ek.cat,37,236,GR - Rocker Dropper,26,,9,FMV/16.XA
+27,GENERAL RECTION,55,0x286,0x80,gr.cat,37,250,GR - Sidewalk Slam,27,,60,FMV1/55.XA
+28,GOLDBERG,17,0x282,0x02,go.cat,37,210,GR - Jackhammer,28,,10,FMV/17.XA
+29,HULK HOGAN,18,0x282,0x04,hh.cat,37,240,GR - Running Powerslam,29,,11,FMV/18.XA
+30,JEFF JARRETT,19,0x282,0x08,jj.cat,37,266,GR - The Stroke,30,,12,FMV/19.XA
+31,JIMMY HART,20,0x282,0x10,jh.cat,37,166,GR - Crucifix Powerbomb,31,,13,
+32,JOHNNY THE BULL,21,0x282,0x20,jb.cat,39,170,GR - Death Valley Driver,32,,14,FMV/21.XA
+33,KANYON,22,0x282,0x40,ka.cat,37,188,GR - Flatliner,33,,15,FMV/22.XA
+34,KEVIN NASH,23,0x282,0x80,kn.cat,38,230,GR - Powerbomb,34,,16,FMV/23.XA
+35,BILLY KIDMAN,24,0x283,0x01,bk.cat,39,238,GR - Roll Through Attack,35,,17,FMV/24.XA
+36,KIMBERLY,25,0x283,0x02,kp.cat,38,172,GR - Diamond Cutter,36,,18,FMV/25.XA
+37,KONNAN,26,0x283,0x04,ko.cat,38,170,GR - Death Valley Driver,37,,19,FMV/26.XA
+38,LA PARKA,27,0x283,0x08,lp.cat,38,206,GR - Hurricarana,38,,20,FMV/27.XA
+39,LANCE STORM,56,0x287,0x01,ls.cat,38,274,GR - Underhook Powerbomb,9,CHRIS CANDIDO,58,FMV1/56.XA
+40,TOTAL PACKAGE,30,0x283,0x40,ll.cat,37,222,GR - Military Press Slam,40,,24,FMV1/30.XA
+41,LT. LOCO,57,0x287,0x02,lo.cat,37,206,GR - Hurricarana,41,,59,
+42,MADUSA,31,0x283,0x80,mz.cat,39,184,GR - Fisherman Suplex,42,,25,FMV1/31.XA
+43,MAJOR GUNNS,58,0x287,0x04,mg.cat,37,206,GR - Hurricarana,43,TORRIE WILSON,56,
+44,MONA,33,0x284,0x02,mo.cat,39,184,GR - Fisherman Suplex,44,,27,FMV1/33.XA
+45,MS. HANCOCK,34,0x284,0x04,mh.cat,37,236,GR - Rocker Dropper,45,,28,FMV1/34.XA
+46,NORMAN SMILEY,35,0x284,0x08,ns.cat,37,184,GR - Fisherman Suplex,46,,29,FMV1/35.XA
+47,REY MYSTERIO JR.,37,0x284,0x20,rm.cat,37,206,GR - Hurricarana,47,,31,
+48,RIC FLAIR,38,0x284,0x40,rf.cat,39,268,GR - Thunder Slam,48,,32,FMV1/38.XA
+49,RON HARRIS,39,0x284,0x80,rh.cat,38,196,GR - Gutbuster,49,,33,
+50,SARGE,42,0x285,0x04,sg.cat,39,166,GR - Crucifix Powerbomb,50,,36,
+51,SCOTT HALL,40,0x285,0x01,sh.cat,36,166,GR - Crucifix Powerbomb,51,,34,FMV1/40.XA
+52,SCOTT STEINER,41,0x285,0x02,ss.cat,37,274,GR - Underhook Powerbomb,52,,35,FMV1/41.XA
+53,THE FRANCHISE,43,0x285,0x08,sd.cat,37,252,GR - Skullcracker,53,,37,FMV1/43.XA
+54,SHANE HELMS,44,0x285,0x10,sl.cat,37,192,GR - Front Suplex,54,,39,
+55,SHANNON MOORE,45,0x285,0x20,sm.cat,37,220,GR - Meltdown,55,,38,
+56,SID VICIOUS,46,0x285,0x40,sv.cat,37,230,GR - Powerbomb,56,,40,FMV1/46.XA
+57,STEVIE RAY,47,0x285,0x80,sy.cat,37,182,GR - Face Driver,57,,41,FMV1/47.XA
+58,STING,48,0x286,0x01,st.cat,39,250,GR - Sidewalk Slam,58,,42,FMV1/48.XA
+59,TANK ABBOTT,49,0x286,0x02,ta.cat,37,194,GR - Gorilla Press,59,,43,FMV1/49.XA
+60,AWOL,50,0x286,0x04,wa.cat,36,158,GR - Chokeslam,60,,45,
+61,TORRIE WILSON,51,0x286,0x08,tw.cat,37,206,GR - Hurricarana,43,MAJOR GUNNS,46,FMV1/51.XA
+62,VAMPIRO,52,0x286,0x10,va.cat,39,164,GR - Coffin Nail Suplex,62,,47,FMV1/52.XA
+63,VINCE RUSSO,53,0x286,0x20,vr.cat,39,172,GR - Diamond Cutter,63,,48,FMV1/53.XA

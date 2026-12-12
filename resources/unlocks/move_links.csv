@@ -1,0 +1,371 @@
+move_id,field_offset,linked_id,linked_name,in_base
+17,14,16,BASE - Grapple Breaking Away Defense,1
+19,14,20,"BASE - Grapple, Dominant Defense",1
+25,14,24,BASE - Irish Whip Defense,1
+30,14,29,BASE - Lay in Turnbuckle to sit defense,1
+34,14,35,"BASE - Pin, lateral press - D",1
+41,14,40,BASE - Rear Grapple Breakaway - D,1
+42,14,39,BASE - Rear Grapple - D,1
+43,14,44,BASE - Roll over from back to front - D,1
+45,14,46,BASE - Roll over from front to back - D,1
+52,14,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+52,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+53,14,292,HIT - Front Head Hit (With Fall Backward),1
+53,18,279,HIT - Back Head Hit (falls onto face),1
+62,14,61,BASE - Vertical Belly Lift to tired stance Defense,1
+64,14,63,BASE - Vertical lift to Tired Stance Defense,1
+67,14,68,C - Buff Blockbuster - D,0
+69,14,70,C - Corkscrew Body Press - D,0
+71,14,72,C - Corner Smash - D,0
+73,14,74,C - Foot Choke - D,0
+75,14,76,C - Goldberg Spear - D,0
+77,14,78,C - Handspring Elbow - D,0
+79,14,80,C - Monkey Flip - D,0
+81,14,82,C - Nash Knees - D,0
+83,14,84,C - Punches to Head - D,0
+85,14,86,C - Standing Shoulder Butts - D,0
+87,14,88,C - Stinger Splash - D,0
+90,14,89,C - Stomp and Kick - D,0
+91,14,92,C - Tornado DDT - D,0
+93,14,94,CR - Double Leg Slam - D,0
+95,14,96,CR - Groin Punch - D,0
+97,14,98,CR - Shoulderbutt - D,0
+99,14,292,HIT - Front Head Hit (With Fall Backward),1
+99,18,279,HIT - Back Head Hit (falls onto face),1
+104,14,105,"FEN - Fence Ram, Mild Defense",1
+106,14,107,"FEN - Fence Ram, Violent Defense",1
+109,14,292,HIT - Front Head Hit (With Fall Backward),1
+113,14,292,HIT - Front Head Hit (With Fall Backward),1
+116,14,292,HIT - Front Head Hit (With Fall Backward),1
+117,14,301,HIT - Front Stomach Hit Violent (on back),1
+117,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+121,14,300,HIT - Front Stomach Hit (Falls onto face),1
+125,14,292,HIT - Front Head Hit (With Fall Backward),1
+128,14,292,HIT - Front Head Hit (With Fall Backward),1
+129,14,301,HIT - Front Stomach Hit Violent (on back),1
+129,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+133,14,300,HIT - Front Stomach Hit (Falls onto face),1
+137,14,292,HIT - Front Head Hit (With Fall Backward),1
+139,14,292,HIT - Front Head Hit (With Fall Backward),1
+140,14,301,HIT - Front Stomach Hit Violent (on back),1
+140,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+144,14,300,HIT - Front Stomach Hit (Falls onto face),1
+148,14,149,GR - Ankle Lock - D,0
+150,14,151,GR - Backbreaker - D,0
+152,14,153,GR - Belly to Belly Suplex - D,0
+154,14,155,GR - Body Slam - D,0
+156,14,157,GR - Chartbuster - D,0
+158,14,159,GR - Chokeslam - D,0
+160,14,161,GR - Claw Hold - D,0
+162,14,163,GR - Cocky Punches - D,0
+164,14,165,GR - Coffin Nail Suplex - D,0
+166,14,167,GR - Crucifix Powerbomb - D,0
+168,14,169,GR - DDT - D,0
+170,14,171,GR - Death Valley Driver - D,0
+172,14,173,GR - Diamond Cutter - D,0
+174,14,175,GR - Double Chicken Wing - D,0
+176,14,177,GR - Double Leg Slam - D,0
+178,14,179,GR - Drop Toe Hold - D,0
+180,14,181,GR - Elbow Smash - D,0
+182,14,183,GR - Face Driver - D,0
+184,14,185,GR - Fisherman Suplex - D,0
+186,14,187,GR - Flair Chop - D,0
+188,14,189,GR - Flatliner - D,0
+190,14,191,GR - Front Face Lock - D,0
+192,14,193,GR - Front Suplex - D,0
+194,14,195,GR - Gorilla Press - D,0
+196,14,197,GR - Gutbuster - D,0
+198,14,199,GR - Hair Biel - D,0
+200,14,201,GR - Hair Snapmare - D,0
+202,14,203,GR - Hair Wrench - D,0
+204,14,205,GR - Hiptoss - D,0
+206,14,207,GR - Hurricarana - D,0
+208,14,209,GR - Inverted Atomic Drop - D,0
+210,14,211,GR - Jackhammer - D,0
+212,14,213,GR - Jaw Claw - D,0
+214,14,215,GR - Knees to Head - D,0
+216,14,217,GR - Lady Like Groin Kick - D,0
+218,14,219,GR - Low Blow - D,0
+220,14,221,GR - Meltdown - D,0
+222,14,223,GR - Military Press Slam - D,0
+224,14,225,GR - Neckbreaker - D,0
+226,14,227,GR - One Arm DDT - D,0
+228,14,229,GR - Piledriver - D,0
+230,14,231,GR - Powerbomb - D,0
+232,14,233,GR - Powerslam - D,0
+234,14,235,GR - Pumphandle Suplex - D,0
+236,14,237,GR - Rocker Dropper - D,0
+238,14,239,GR - Roll Through Attack - D,0
+240,14,241,GR - Running Powerslam - D,0
+242,14,243,GR - Russian Leg Sweep - D,0
+244,14,245,GR - Short Arm Clothesline - D,0
+246,14,247,GR - Shoulderbreaker - D,0
+248,14,249,GR - Shoulderbutt - D,0
+250,14,251,GR - Sidewalk Slam - D,0
+252,14,253,GR - Skullcracker - D,0
+254,14,255,GR - Snap Mare - D,0
+256,14,257,GR - Snap Suplex - D,0
+258,14,259,GR - Spike Slam - D,0
+260,14,261,GR - Spinning Clothesline - D,0
+262,14,263,GR - Superkick - D,0
+264,14,265,GR - Suplex Piledriver - D,0
+266,14,267,GR - The Stroke - D,0
+268,14,269,GR - Thunder Slam - D,0
+270,14,271,GR - Tombstone Piledriver - D,0
+272,14,273,GR - Tongan Death Grip - D,0
+274,14,275,GR - Underhook Powerbomb - D,0
+276,14,277,GR - Vertical Suplex - D,0
+285,14,286,HIT - Back Leg Hit Violent,1
+291,14,293,HIT - Front Head Hit LiT standing (with stagger),1
+306,14,294,"HIT - Front Head Hit Reaction, Mild",1
+306,16,290,HIT - Front Head Hit (Medium),1
+306,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+306,20,300,HIT - Front Stomach Hit (Falls onto face),1
+307,14,294,"HIT - Front Head Hit Reaction, Mild",1
+307,16,290,HIT - Front Head Hit (Medium),1
+307,18,279,HIT - Back Head Hit (falls onto face),1
+307,20,292,HIT - Front Head Hit (With Fall Backward),1
+308,14,294,"HIT - Front Head Hit Reaction, Mild",1
+308,16,290,HIT - Front Head Hit (Medium),1
+308,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+308,20,297,HIT - Front Head hit with Back Stagger,1
+309,14,294,"HIT - Front Head Hit Reaction, Mild",1
+309,16,290,HIT - Front Head Hit (Medium),1
+309,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+309,20,297,HIT - Front Head hit with Back Stagger,1
+310,14,294,"HIT - Front Head Hit Reaction, Mild",1
+310,16,290,HIT - Front Head Hit (Medium),1
+310,18,279,HIT - Back Head Hit (falls onto face),1
+310,20,292,HIT - Front Head Hit (With Fall Backward),1
+311,14,294,"HIT - Front Head Hit Reaction, Mild",1
+311,16,290,HIT - Front Head Hit (Medium),1
+311,18,279,HIT - Back Head Hit (falls onto face),1
+311,20,292,HIT - Front Head Hit (With Fall Backward),1
+312,14,290,HIT - Front Head Hit (Medium),1
+312,16,290,HIT - Front Head Hit (Medium),1
+312,18,279,HIT - Back Head Hit (falls onto face),1
+312,20,292,HIT - Front Head Hit (With Fall Backward),1
+313,14,294,"HIT - Front Head Hit Reaction, Mild",1
+313,16,290,HIT - Front Head Hit (Medium),1
+313,18,279,HIT - Back Head Hit (falls onto face),1
+313,20,292,HIT - Front Head Hit (With Fall Backward),1
+314,14,301,HIT - Front Stomach Hit Violent (on back),1
+314,18,282,HIT - Back Hit (Lower Back - Face Down),1
+315,14,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+315,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+316,14,301,HIT - Front Stomach Hit Violent (on back),1
+316,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+317,14,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+317,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+318,14,301,HIT - Front Stomach Hit Violent (on back),1
+318,18,282,HIT - Back Hit (Lower Back - Face Down),1
+319,14,301,HIT - Front Stomach Hit Violent (on back),1
+319,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+320,14,301,HIT - Front Stomach Hit Violent (on back),1
+320,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+321,14,301,HIT - Front Stomach Hit Violent (on back),1
+321,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+322,14,301,HIT - Front Stomach Hit Violent (on back),1
+322,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+323,14,301,HIT - Front Stomach Hit Violent (on back),1
+323,18,283,HIT - Back Hit Violent (Lower back - Face Down),1
+324,14,292,HIT - Front Head Hit (With Fall Backward),1
+324,18,279,HIT - Back Head Hit (falls onto face),1
+325,14,292,HIT - Front Head Hit (With Fall Backward),1
+325,18,279,HIT - Back Head Hit (falls onto face),1
+326,14,292,HIT - Front Head Hit (With Fall Backward),1
+326,18,279,HIT - Back Head Hit (falls onto face),1
+327,14,292,HIT - Front Head Hit (With Fall Backward),1
+327,18,279,HIT - Back Head Hit (falls onto face),1
+328,14,292,HIT - Front Head Hit (With Fall Backward),1
+328,18,279,HIT - Back Head Hit (falls onto face),1
+329,14,292,HIT - Front Head Hit (With Fall Backward),1
+329,18,279,HIT - Back Head Hit (falls onto face),1
+330,14,331,ODFD - Armbreaker - D,0
+332,14,278,HIT - Back Head Hit (Face Down Stomp),1
+332,16,286,HIT - Back Leg Hit Violent,1
+332,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+333,14,334,ODFD - Boston Crab - D,0
+335,14,336,ODFD - Bow and Arrow - D,0
+337,14,338,ODFD - Camel Clutch - D,0
+339,14,340,ODFD - Crossface - D,0
+341,14,342,ODFD - Crossface Strikes - D,0
+343,14,283,HIT - Back Hit Violent (Lower back - Face Down),1
+343,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+343,18,278,HIT - Back Head Hit (Face Down Stomp),1
+344,14,283,HIT - Back Hit Violent (Lower back - Face Down),1
+344,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+344,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+345,14,282,HIT - Back Hit (Lower Back - Face Down),1
+345,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+345,18,278,HIT - Back Head Hit (Face Down Stomp),1
+346,14,347,ODFD - Head Strikes - D,0
+348,14,349,ODFD - Indian Leg Lock - D,0
+350,14,282,HIT - Back Hit (Lower Back - Face Down),1
+350,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+350,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+351,14,282,HIT - Back Hit (Lower Back - Face Down),1
+351,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+351,18,278,HIT - Back Head Hit (Face Down Stomp),1
+352,14,282,HIT - Back Hit (Lower Back - Face Down),1
+352,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+352,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+353,14,354,ODFD - Power Stomps to Head - D,0
+355,14,283,HIT - Back Hit Violent (Lower back - Face Down),1
+355,16,286,HIT - Back Leg Hit Violent,1
+355,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+356,14,357,ODFD - STF - D,0
+358,14,283,HIT - Back Hit Violent (Lower back - Face Down),1
+358,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+358,18,280,HIT - Back Head Hit Violent (Already Face Down),1
+359,14,282,HIT - Back Hit (Lower Back - Face Down),1
+359,16,285,HIT - Back Leg Hit (Face Down to left leg),1
+359,18,278,HIT - Back Head Hit (Face Down Stomp),1
+360,14,361,ODFD - Surfboard - D,0
+362,14,301,HIT - Front Stomach Hit Violent (on back),1
+362,16,301,HIT - Front Stomach Hit Violent (on back),1
+362,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+363,14,364,ODFU - Boston Crab - D,0
+365,14,366,ODFU - Chin Lock - D,0
+367,14,368,ODFU - Cocky Elbow Drop - D,0
+369,14,370,ODFU - Double Arm Bar - D,0
+371,14,291,HIT - Front Head Hit (Stomp - Man on Back),1
+371,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+371,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+372,14,373,ODFU - Elbow Drop to Thigh - D,0
+374,14,301,HIT - Front Stomach Hit Violent (on back),1
+374,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+374,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+375,14,376,ODFU - Figure Four Leg Lock  - D,0
+377,14,301,HIT - Front Stomach Hit Violent (on back),1
+377,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+377,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+378,14,379,ODFU - Head Butt to Groin - D,0
+380,14,381,ODFU - Kick to Groin - D,0
+382,14,301,HIT - Front Stomach Hit Violent (on back),1
+382,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+382,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+383,14,301,HIT - Front Stomach Hit Violent (on back),1
+383,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+383,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+384,14,301,HIT - Front Stomach Hit Violent (on back),1
+384,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+384,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+385,14,386,ODFU - Liontamer - D,0
+387,14,388,ODFU - Mounted Punches - D,0
+389,14,390,ODFU - Punch to Groin - D,0
+391,14,301,HIT - Front Stomach Hit Violent (on back),1
+391,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+391,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+392,14,393,ODFU - Scorpion Deathlock - D,0
+394,14,301,HIT - Front Stomach Hit Violent (on back),1
+394,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+394,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+395,14,396,ODFU - Spinning Toe Hold - D,0
+397,14,301,HIT - Front Stomach Hit Violent (on back),1
+397,16,299,HIT - Front Leg Hit (Stomp on right leg),1
+397,18,295,HIT - Front Head Hit Violent (Stomp - On Back),1
+398,14,399,ODFU - Tequila Sunrise - D,0
+400,14,401,ODFU - Texas Cloverleaf - D,0
+402,14,294,"HIT - Front Head Hit Reaction, Mild",1
+402,16,290,HIT - Front Head Hit (Medium),1
+402,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+402,20,297,HIT - Front Head hit with Back Stagger,1
+403,14,294,"HIT - Front Head Hit Reaction, Mild",1
+403,16,290,HIT - Front Head Hit (Medium),1
+403,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+403,20,292,HIT - Front Head Hit (With Fall Backward),1
+404,14,294,"HIT - Front Head Hit Reaction, Mild",1
+404,16,297,HIT - Front Head hit with Back Stagger,1
+404,18,281,HIT - Back Head hit with forward,1
+404,20,292,HIT - Front Head Hit (With Fall Backward),1
+405,14,294,"HIT - Front Head Hit Reaction, Mild",1
+405,16,290,HIT - Front Head Hit (Medium),1
+405,18,281,HIT - Back Head hit with forward,1
+405,20,297,HIT - Front Head hit with Back Stagger,1
+406,14,294,"HIT - Front Head Hit Reaction, Mild",1
+406,16,290,HIT - Front Head Hit (Medium),1
+406,18,284,HIT - Back Hit With Forwad Stagger (lower back),1
+406,20,297,HIT - Front Head hit with Back Stagger,1
+407,14,294,"HIT - Front Head Hit Reaction, Mild",1
+407,16,290,HIT - Front Head Hit (Medium),1
+407,18,281,HIT - Back Head hit with forward,1
+407,20,292,HIT - Front Head Hit (With Fall Backward),1
+408,14,294,"HIT - Front Head Hit Reaction, Mild",1
+408,16,290,HIT - Front Head Hit (Medium),1
+408,18,281,HIT - Back Head hit with forward,1
+408,20,297,HIT - Front Head hit with Back Stagger,1
+409,14,294,"HIT - Front Head Hit Reaction, Mild",1
+409,16,290,HIT - Front Head Hit (Medium),1
+409,18,281,HIT - Back Head hit with forward,1
+409,20,292,HIT - Front Head Hit (With Fall Backward),1
+410,14,294,"HIT - Front Head Hit Reaction, Mild",1
+410,16,290,HIT - Front Head Hit (Medium),1
+410,18,281,HIT - Back Head hit with forward,1
+410,20,297,HIT - Front Head hit with Back Stagger,1
+411,14,294,"HIT - Front Head Hit Reaction, Mild",1
+411,16,290,HIT - Front Head Hit (Medium),1
+411,18,281,HIT - Back Head hit with forward,1
+411,20,292,HIT - Front Head Hit (With Fall Backward),1
+412,14,292,HIT - Front Head Hit (With Fall Backward),1
+412,18,279,HIT - Back Head Hit (falls onto face),1
+413,14,292,HIT - Front Head Hit (With Fall Backward),1
+413,18,279,HIT - Back Head Hit (falls onto face),1
+414,14,415,RA - Flying Head Scissors - D,0
+416,14,292,HIT - Front Head Hit (With Fall Backward),1
+416,18,279,HIT - Back Head Hit (falls onto face),1
+417,14,292,HIT - Front Head Hit (With Fall Backward),1
+417,18,279,HIT - Back Head Hit (falls onto face),1
+418,14,419,RA - Knee Clip - D,0
+420,14,292,HIT - Front Head Hit (With Fall Backward),1
+420,18,279,HIT - Back Head Hit (falls onto face),1
+421,14,292,HIT - Front Head Hit (With Fall Backward),1
+421,18,279,HIT - Back Head Hit (falls onto face),1
+423,14,422,REV - SET1 Back Drop Reversal - D,1
+425,14,424,REV - SET1 Grapple Hammer Back Reversal - D,0
+427,14,426,REV - SET1 Kick Reversal - D,1
+429,14,428,REV - SET1 Punch Reversal - D,1
+430,14,431,RG - Abdominal Stretch - D,0
+433,14,432,RG - Atomic Drop - D,0
+434,14,435,RG - Atomic Throw - D,0
+437,14,436,RG - Back Rake - D,0
+438,14,439,RG - Belly to Back Suplex - D,0
+440,14,441,RG - Bulldog - D,0
+442,14,443,RG - Full Nelson Slam - D,0
+444,14,445,RG - German Suplex - D,0
+446,14,447,RG - Hurricarana - D,0
+448,14,449,RG - Inverted DDT - D,0
+451,14,450,RG - Knee Breaker - D,0
+452,14,453,RG - Low Blow - D,0
+454,14,455,RG - Nerve Hold - D,0
+456,14,457,RG - Pumphandle - D,0
+458,14,459,RG - Rear Choke - D,0
+460,14,461,RG - Rear Clothesline - D,0
+463,14,462,RG - Rear Double Axe Handle - D,0
+465,14,464,RG - Rear Forearm Smash - D,0
+467,14,466,RG - Rear Head Butt - D,0
+468,14,469,RG - Side Slam - D,0
+470,14,471,RG - Torture Rack - D,0
+472,14,473,RG - Triple German Suplex - D,0
+475,14,474,RRA - Back Drop - D,0
+476,14,477,RRA - Bearhug - D,0
+478,14,479,RRA - Belly to Belly Suplex - D,0
+480,14,481,RRA - Choke Slam - D,0
+482,14,483,RRA - Face Slam - D,0
+484,14,485,RRA - Goldberg Spear - D,0
+486,14,487,RRA - Gorilla Press - D,0
+488,14,489,RRA - Gutbuster - D,0
+490,14,292,HIT - Front Head Hit (With Fall Backward),1
+490,18,279,HIT - Back Head Hit (falls onto face),1
+490,20,292,HIT - Front Head Hit (With Fall Backward),1
+491,14,492,RRA - Knee to the Gut - D,0
+493,14,292,HIT - Front Head Hit (With Fall Backward),1
+493,18,279,HIT - Back Head Hit (falls onto face),1
+494,14,495,RRA - Spinebuster - D,0
+496,14,497,RRA - Throat Lift - D,0
+498,14,499,RRA - Tilt-a-Whirl Gutbuster - D,0
+500,14,501,TA - Stand and Punch - D,0
+502,14,503,TA - Super Belly to Belly - D,0
+504,14,505,TA - Super Fireman Gutbuster - D,0
+507,14,506,TA - Super Hurricarana - D,0
+508,14,509,TA - Superplex - D,0
