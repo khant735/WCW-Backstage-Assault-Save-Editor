@@ -31,7 +31,11 @@ public:
     }
     void enter(std::size_t index){if(index>=current().children.size())throw std::runtime_error("Asset index");location.push_back(index);}
     bool up(){if(location.empty())return false;location.pop_back();return true;}
-    Image preview(unsigned index=0,unsigned palette=0)const{return asset_preview(current().original,index,palette);}
+    Image preview(unsigned index=0,unsigned palette=0)const{
+        const auto& node=current();
+        if(node.shpp_offset)return shpp_texture(node.original).preview(node.original);
+        return asset_preview(node.original,index,palette);
+    }
     std::string path()const{
         if(!root)return {};auto p=&*root;std::string out=p->name;
         for(auto i:location){p=&p->children.at(i);out+="/["+std::to_string(i)+"] "+p->name;}return out;

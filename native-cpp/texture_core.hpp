@@ -47,29 +47,72 @@ inline Image decode_tim(std::span<const std::uint8_t> b,unsigned palette=0){
         else im.pixels.push_back({b[q+3*x],b[q+3*x+1],b[q+3*x+2],255});
     }return im;
 }
-inline Image decode_shpp(std::span<const std::uint8_t> b,unsigned index=0){
+inline std::vector<std::size_t> shpp_offsets(std::span<const std::uint8_t> b){
     if(b.size()<16||tex_le(b,0,4)!=0x50504853||tex_le(b,4,4)!=b.size())throw std::runtime_error("SHPP header");
-    auto count=tex_le(b,8,4);if(index>=count||count>(b.size()-16)/8)throw std::runtime_error("SHPP directory");
+    auto count=tex_le(b,8,4);
+    if(!count||count>(b.size()-16)/24)throw std::runtime_error("SHPP directory");
     std::vector<std::size_t> offsets;
     for(unsigned i=0;i<count;++i)offsets.push_back(tex_le(b,20+8*i,4));
     offsets.push_back(b.size());
     if(offsets[0]<16+8*count)throw std::runtime_error("SHPP offset");
     for(unsigned i=0;i<count;++i)if(offsets[i+1]<offsets[i]||offsets[i+1]-offsets[i]<16)throw std::runtime_error("SHPP offset");
-    auto off=offsets[index],end=offsets[index+1];
-    auto header=tex_le(b,off,4),w=tex_le(b,off+4,2),h=tex_le(b,off+6,2),mode=header&255,extent=header>>8;
+    return offsets;
+}
+
+struct ShppTexture {
+    unsigned mode,width,height,bpp,stride,colors;
+    std::size_t extent,consumed,tail;
+    Bytes pixels;
+    Image preview(std::span<const std::uint8_t> record)const{
+        if(!colors)return raw_texture(pixels,width,height,stride,0,16);
+        auto plane=pixels;
+        auto clut=record.subspan(extent+16,colors*2);
+        plane.insert(plane.end(),clut.begin(),clut.end());
+        return raw_texture(plane,width,height,stride,0,bpp,pixels.size());
+    }
+};
+
+inline ShppTexture shpp_texture(std::span<const std::uint8_t> b){
+    if(b.size()<16)throw std::runtime_error("Short SHPP record");
+    auto header=tex_le(b,0,4),mode=header&255,w=tex_le(b,4,2),h=tex_le(b,6,2);
     if(!w||!h||w>2048||h>2048)throw std::runtime_error("SHPP dimensions");
-    if(mode==0x42){auto n=16+w*h*2;if((extent&&extent!=n)||n>end-off)throw std::runtime_error("SHPP direct extent");return raw_texture(b,w,h,w*2,off+16,16);}
-    if(mode!=0x40&&mode!=0x41&&mode!=0xc0&&mode!=0xc1)throw std::runtime_error("SHPP mode");
-    unsigned bpp=mode&1?8:4,colors=1u<<bpp;auto p=off+extent;
-    if(extent<16||p>end||end-p<16+colors*2||b[p]!=0x23)throw std::runtime_error("SHPP palette extent");
-    std::array<unsigned,5> expected{colors,1,colors,0,0};
-    for(unsigned i=0;i<5;++i)if(tex_le(b,p+4+i*2,2)!=expected[i])throw std::runtime_error("SHPP palette header");
-    auto src=b.subspan(off+16,extent-16);
-    std::vector<std::uint8_t> plane(src.begin(),src.end());
-    if(mode&128)plane=decode_refpack(plane).bytes;
-    unsigned stride=((w*bpp+7)/8+1)/2*2,required=stride*h;
-    if(plane.size()!=required&&plane.size()!=(required+7)/8*8&&plane.size()!=(required+15)/16*16)throw std::runtime_error("SHPP plane size");
-    auto palette=plane.size();plane.insert(plane.end(),b.begin()+p+16,b.begin()+p+16+colors*2);
-    return raw_texture(plane,w,h,stride,0,bpp,palette);
+    if(mode!=0x42&&mode!=0x40&&mode!=0x41&&mode!=0xc0&&mode!=0xc1)throw std::runtime_error("SHPP mode");
+    unsigned depth=mode==0x42?16:(mode&1?8:4);
+    unsigned stride=((w*depth+15)/16)*2,required=stride*h;
+    ShppTexture t{mode,w,h,depth,stride,depth==16?0u:1u<<depth,header>>8,0,0,{}};
+    if(!t.colors){
+        if(!t.extent)t.extent=16+required;
+        if(t.extent!=16+required||t.extent>b.size())throw std::runtime_error("SHPP direct extent");
+        t.tail=t.extent;
+    }else{
+        auto p=t.extent;
+        if(p<16||p>b.size()||b.size()-p<16+t.colors*2)throw std::runtime_error("SHPP palette extent");
+        auto tag=tex_le(b,p,4),flags=tex_le(b,p+14,2);
+        if((tag!=0x23&&tag!=0x21023)||(flags&&flags!=0xf0))throw std::runtime_error("SHPP palette tag");
+        std::array<unsigned,5> expected{t.colors,1,t.colors,0,0};
+        for(unsigned i=0;i<5;++i)if(tex_le(b,p+4+i*2,2)!=expected[i])throw std::runtime_error("SHPP palette header");
+        t.tail=p+16+t.colors*2;
+        if((tag==0x21023)!=(b.size()!=t.tail))throw std::runtime_error("SHPP palette link");
+    }
+    if(b.size()!=t.tail&&(b.size()-t.tail!=16||tex_le(b,t.tail,4)!=0x70))
+        throw std::runtime_error("Unknown SHPP suffix");
+    auto src=b.subspan(16,t.extent-16);
+    if(mode&128){
+        auto result=decode_refpack(src);
+        t.pixels=std::move(result.bytes);
+        t.consumed=result.consumed;
+    }else{
+        t.pixels.assign(src.begin(),src.end());
+        t.consumed=src.size();
+    }
+    auto n=t.pixels.size();
+    if(n!=required&&n!=(required+7)/8*8&&n!=(required+15)/16*16)throw std::runtime_error("SHPP plane size");
+    return t;
+}
+inline Image decode_shpp(std::span<const std::uint8_t> b,unsigned index=0){
+    auto offsets=shpp_offsets(b);
+    if(index>=offsets.size()-1)throw std::runtime_error("SHPP index");
+    auto record=b.subspan(offsets[index],offsets[index+1]-offsets[index]);
+    return shpp_texture(record).preview(record);
 }
 }
