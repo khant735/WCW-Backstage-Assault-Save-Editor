@@ -1,5 +1,6 @@
 # WCW Backstage Assault · USA unlock database
 
+Download [WCW_Unlock_Viewer.html](WCW_Unlock_Viewer.html) using the GitHub download button and open the file locally in a modern browser with gzip DecompressionStream support. The viewer includes a compressed snapshot of the tables. It can inspect an extracted USA .sav offline, checking only its size and SC header. It never modifies the save. The database builder below regenerates SQLite and CSV files only.
 Run `python tools/unlock_database.py /path/to/extracted/files output` from the repository root with Python 3.10+. Supply original DATA.BIG, FLUFF.OVR and GAME.OVR from SLUS-01274. The tool verifies file hashes, reads the repository's menu and preset tables, then creates WCW_Unlocks.sqlite and eight CSV files. No save or disc files are changed.
 
 Offsets are hexadecimal byte positions in an extracted 16 KiB save. A set bit means locked for the named move, permanent arena and costume flags. Blank fields mean no mapping established here. The evidence is static disc analysis. Individual rewards have not all been reproduced in gameplay.
