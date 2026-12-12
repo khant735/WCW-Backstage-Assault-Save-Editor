@@ -332,7 +332,7 @@ void select_roster_archive(PreviewState& s){
     if(!s.clips)return;
     auto name=s.clips->roster_archive(selection(s.wrestler));
     auto it=std::find(s.archives.begin(),s.archives.end(),name);
-    if(it!=s.archives.end())SendMessageW(s.cat_archive,CB_SETCURSEL,it-s.archives.begin(),0);
+    SendMessageW(s.cat_archive,CB_SETCURSEL,it!=s.archives.end()?static_cast<WPARAM>(it-s.archives.begin()):static_cast<WPARAM>(-1),0);
     populate_roster_clips(s);
 }
 void load_roster_clips(PreviewState& s){
@@ -418,7 +418,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 if(LOWORD(wp)==8||LOWORD(wp)==13){
                     wcw::ModelSession session;
                     if(LOWORD(wp)==13){
-                        if(!s->clips)throw std::runtime_error("Load CAT catalogue and select a clip");
+                        if(!s->clips)load_roster_clips(*s);
                         int clip=selection(s->cat_clip);
                         if(clip<0||size_t(clip)>=s->clip_indices.size())throw std::runtime_error("Select a CAT clip");
                         size_t index=s->clip_indices[clip];auto cat=s->clips->load(index);
@@ -429,6 +429,8 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                         session.animation_ticks=cat.duration()*2184;
                         auto& ref=s->clips->entries().at(index);
                         session.animation_label=ref.archive+" | ID "+std::to_string(ref.record.id);
+                        auto move_name=s->clips->move_name(ref.record.id);
+                        if(!move_name.empty())session.animation_label+=" | "+move_name;
                         session.pose_vertices=[cat=std::move(cat),trig=builder.trig,base=builder.base,local=std::move(model.local),ids=model.ids](uint32_t tick){
                             auto transforms=wcw::sampleTransforms(cat,(tick/2184)*2184,base,{base[26],{0,0,0}},trig,wcw::originalOffsets);
                             return wcw::roster_pose_vertices(local,ids,transforms);
