@@ -1,0 +1,14 @@
+search_name,identity_status,group_id,category,menu_index,part,pointer,preset_count,wrestlers,status,candidate_files,identical_layers,preset_usage
+Chavo Guerrero Jr.,Existing identity,28,PANTS,77,CHAVO TRUNKS,0x80103f74,0,,Independent lock unverified,pants04D.pup | pants14D.pup,,No preset selection
+Lash LeRoux,Existing identity,38,BOOTS,15,LASH LEROUX,0x801042b4,2,CPL. CAJUN,Independent lock unverified,boots00F.pup,boots00F.pup,Selected
+Lash LeRoux,Existing identity,13,SHIRT,20,CLASSIC LASH,0x80103954,3,CPL. CAJUN | DAVID FLAIR,Independent lock unverified,tshir014.pup | tshir114.pup,tshir014.pup | tshir114.pup,Selected
+Lash LeRoux,Existing identity,28,PANTS,85,CLASSIC LASH,0x80103f94,0,,Independent lock unverified,pants055.pup | pants155.pup,,No preset selection
+Lash LeRoux,Existing identity,30,PANT PATTERN,15,CLASSIC LASH,0x801040e0,0,,Independent lock unverified,pantp00F.pup | pantp10F.pup,,No preset selection
+Arn Anderson,Unverified association,18,SHIRT LOGO,17,HORSEMEN,0x80103b8c,0,,Independent lock unverified,lgoch011.pup,,No preset selection
+Arn Anderson,Unverified association,19,BACK LOGO,18,HORSEMEN,0x80103bec,0,,Independent lock unverified,,,No preset selection
+Steve McMichael,Unverified association,18,SHIRT LOGO,17,HORSEMEN,0x80103b8c,0,,Independent lock unverified,lgoch011.pup,,No preset selection
+Steve McMichael,Unverified association,19,BACK LOGO,18,HORSEMEN,0x80103bec,0,,Independent lock unverified,,,No preset selection
+Hulk Hogan,Existing identity,7,SUNGLASSES,1,NWO HOGAN,0x80103644,1,HULK HOGAN,Independent lock unverified,glass001.pup,glass001.pup,Selected
+Sting,Existing identity,5,MASKS / PAINT,1,B/W STING,0x80103580,1,STING,Independent lock unverified,masks001.pup,,Selected
+Sting,Existing identity,5,MASKS / PAINT,2,WOLFPAC STING,0x80103584,1,STING,Independent lock unverified,masks002.pup,,Selected
+Sting,Existing identity,5,MASKS / PAINT,3,SURFER STING,0x80103588,2,STING,Independent lock unverified,masks003.pup,,Selected

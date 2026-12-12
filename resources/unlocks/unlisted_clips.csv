@@ -1,4 +1,4 @@
-archive,ordinal,move_id,record_offset,payload_bytes,native_format
-g557.cat,0,557,8,1328,5
-g558.cat,0,558,8,3368,5
-g559.cat,0,559,8,3368,5
+archive,ordinal,move_id,record_offset,payload_bytes,native_format,payload_sha256,same_payload_other_ids,matched_moves
+g557.cat,0,557,8,1328,5,2c88d4624a4948c585c317fe59fcd88b4e95bb7fa9f7b6bb3cc2ac812f68a306,555,TAUNT - Wolfpac Howl
+g558.cat,0,558,8,3368,5,2ef57f02202f1c0cf4f00063b705df6facdba6ee9c76ed5f14e7a1db589934c8,556 | 559,TAUNT - Zombie Taunt
+g559.cat,0,559,8,3368,5,2ef57f02202f1c0cf4f00063b705df6facdba6ee9c76ed5f14e7a1db589934c8,556 | 558,TAUNT - Zombie Taunt

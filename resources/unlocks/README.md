@@ -1,5 +1,7 @@
 # WCW Backstage Assault · USA unlock database
 
+**[Missing wrestler research, Mayhem comparison and verification results](ROSTER_RESEARCH.md)**
+
 Download [WCW_Unlock_Viewer.html](WCW_Unlock_Viewer.html) using the GitHub download button and open the file locally in a modern browser with gzip DecompressionStream support. The viewer includes a compressed snapshot of the tables. It can inspect an extracted USA .sav offline, checking only its size and SC header. It never modifies the save. The database builder below regenerates SQLite and CSV files only.
 Run `python tools/unlock_database.py /path/to/extracted/files output` from the repository root with Python 3.10+. Supply original DATA.BIG, FLUFF.OVR and GAME.OVR from SLUS-01274. The tool verifies file hashes, reads the repository's menu and preset tables, then creates WCW_Unlocks.sqlite and corresponding CSV files. No save or disc files are changed.
 
@@ -54,9 +56,9 @@ Open **Personas & templates** and search for Surfer Sting, The Wall, Skye, Holly
 - `media_index` includes WIRE, LOCF, LOCM, femwire.psh, wire.psh and all 11 CAW_test.psh textures. Unassigned graphics have no numerical roster match. The test filename does not prove that the asset was abandoned.
 - Search **CAW parts** for “No preset selection” to see 473 selectors absent from the 256 default outfits. Four length controls are tracked separately. CAW availability remains possible. The UNKNOWN face is selected by La Parka in every slot.
 - `caw_files` lists 1,622 PUPs. Family and hexadecimal selector matches are candidates. `caw_texture_users` checks SHA-256 of stored bytes across archives. Repacking or recolouring can affect this comparison. CHAVO TRUNKS is selector 77 in group 28. Neither candidate file has a byte-identical costume layer.
-- `identity_leads` starts with the RECOMP research/recovered-text/WCW_Roster_Changes.txt comparison list and adds search hypotheses. Codes such as BENOIA can be reused. Only the codes, labels, default assignments and CAT locations are direct observations. ASCII searches use contiguous case-insensitive names and report the first hit per input. Missing strings cannot rule out compressed, abbreviated or renamed content. `unlisted_clips` isolates three CAT records outside IDs 0–556. No extra character, unlock flag or selectable moveset is inferred.
+- `identity_leads` starts with the RECOMP research/recovered-text/WCW_Roster_Changes.txt comparison list and adds search hypotheses. Codes such as BENOIA can be reused. Only the codes, labels, default assignments and CAT locations are direct observations. ASCII searches use contiguous case-insensitive names and aliases of at least three characters and report the first hit per input and term. Missing strings cannot rule out compressed, abbreviated or renamed content. `unlisted_clips` isolates three CAT records outside IDs 0–556. All three match the payloads of existing taunts. No extra character, unlock flag or selectable moveset is inferred.
 
-To reproduce the complete snapshot include FE_MAIN.BIG, FE_PINUP.BIG, MOD3D.BIG, COSTUMES.BIG, CAW_PSX.BIG and SLUS_012.74 alongside the three required inputs. Run the database builder, then `python tools/unlock_viewer.py output/WCW_Unlocks.sqlite output/WCW_Unlock_Viewer.html`. Missing optional archives limit coverage. Use a fresh output folder for a reduced build.
+To reproduce the complete snapshot include CAW_DATA.BIG, FE_MAIN.BIG, FE_PINUP.BIG, MOD3D.BIG, COSTUMES.BIG, CAW_PSX.BIG and SLUS_012.74 alongside the three required inputs. Run the database builder, then `python tools/unlock_viewer.py output/WCW_Unlocks.sqlite output/WCW_Unlock_Viewer.html`. Missing optional archives limit coverage. Use a fresh output folder for a reduced build.
 
 ```sql
 SELECT * FROM persona_outfits WHERE persona='SURFER STING';

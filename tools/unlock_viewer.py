@@ -12,7 +12,7 @@ parser.add_argument('output', type=Path)
 args=parser.parse_args()
 db=sqlite3.connect(args.database.resolve().as_uri()+'?mode=ro',uri=True)
 db.row_factory=sqlite3.Row
-d={k:[dict(r) for r in db.execute('select * from '+k)] for k in ['move_locks','arenas','doors','parts','costume_locks','costumes','moves','roster','persona_outfits','other_names','identity_leads','unlisted_clips']}
+d={k:[dict(r) for r in db.execute('select * from '+k)] for k in ['move_locks','arenas','doors','parts','costume_locks','costumes','moves','roster','persona_outfits','other_names','identity_leads','unlisted_clips','mayhem_comparison','move_inventory','roster_audit','payload_groups']}
 if db.execute("SELECT 1 FROM sqlite_master WHERE name='media_index'").fetchone():
  d['media_index']=[dict(r) for r in db.execute('select * from media_index')]
 if db.execute("SELECT 1 FROM sqlite_master WHERE name='caw_files'").fetchone():
@@ -41,17 +41,32 @@ html="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewpor
 <footer>Offsets refer to the extracted save. Slots start at 0. A set lock bit means locked. A dash means no mapping in this table. Runtime addresses are separate from save offsets. The viewer never writes to your save.</footer></main>
 <script>
 const data=DATAHERE, $=x=>document.querySelector(x);
-const tabs={roster:'Roster',persona_outfits:'Personas & templates',other_names:'Other names',identity_leads:'Wrestler leads',...(data.media_index?{media_index:'Portraits & test assets'}:{}),...(data.caw_files?{caw_files:'CAW textures'}:{}),unlisted_clips:'Unlisted clips',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
+const tabs={roster:'Roster',persona_outfits:'Personas & templates',other_names:'Other names',identity_leads:'Wrestler leads',mayhem_comparison:'Mayhem comparison',move_inventory:'Move usage',roster_audit:'Roster checks',payload_groups:'Clip matches',...(data.media_index?{media_index:'Portraits & test assets'}:{}),...(data.caw_files?{caw_files:'CAW textures'}:{}),unlisted_clips:'Unlisted clips',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
 const tips={
+payload_groups:'One row per SHA-256 of nonempty payload bytes. Locations show archive, zero-based ordinal and move ID. Search by motion code, move name, archive or digest.',
 caw_files:'CAW_PSX.BIG inventory. Selector names are inferred. Costume matches use identical SHA-256 of stored bytes when COSTUMES.BIG is supplied. A blank match does not prove a file is unused.',
 persona_outfits:'One row per outfit. Search either roster name, persona, model, part, texture or move. Slots start at zero. Moves belong to the parent roster record. Character and costume flags are separate.',
 other_names:'FLUFF.OVR nickname pointers, resource keys and default scores. Byte 26 is compared numerically with roster IDs. A match does not establish an alias.',
-identity_leads:'Research hypotheses only. The animation codes and CAW labels are on disc. The suggested people are unverified. Blank hits mean no contiguous ASCII match for the search name in the listed files.',
+identity_leads:'Existing identity links the person to a roster row. Associations with individual clues are hypotheses. First ASCII hits include aliases of at least three characters and can be incidental. See README for sources.',
+mayhem_comparison:'Published Mayhem list with separate Sting variants. Hidden applies to Mayhem only. Search No roster match for unresolved names. Historical aliases do not establish an extra selectable outfit.',
+move_inventory:'Search No direct default assignment for moves outside the 155 preset fields. Referenced by lists incoming move links. A clip can be a reaction or shared action. No menu access is implied.',
+roster_audit:'Static checks on the supplied archives. Passing these checks does not test character selection or gameplay.',
 media_index:'Numeric portrait tags and pinup filenames match internal IDs. Unassigned graphics have no numeric link. A test filename alone cannot establish whether the game loads it.',
-unlisted_clips:'CAT IDs beyond the move table. These records have no established character ownership or menu assignment.',
+unlisted_clips:'CAT IDs beyond the move table. Matches compare all payload bytes after the ID and length. A duplicate need not share a menu assignment.',
 roster:'Search a wrestler, move, costume, texture or CAT filename. Save state shows the character bit only. Portrait ordinals use SHPP labels. XA filenames match numerically and remain unverified. A shared preset means identical default assignments.',assigned_moves:'One row per wrestler and distinct assigned move. Fields 0–153 come from the main list. Field 154 is the separate move at +0x1EE. Linked IDs may include reactions. Unique means only one preset uses this move.',animations:'All CAT records, including duplicate IDs and unsupported entries. Search an archive, move name or ID. A format number indicates a native clip header, without guaranteeing playback.',move_locks:'The game checks 11 move IDs, including one taunt. The award routine at 0x800E1A68 scans the bits in order and clears the first set bit. Exact gameplay prerequisites remain unverified.',arenas:'Save status uses the permanent exhibition byte. Alternate mode uses 0x42B. A set progress bit at 0x3BA records progress. Reward masks follow the three rows in the game code.',doors:'16 destination checks use the runtime arena mask. A set bit blocks the transition. Other checks still apply. The 14 negative destinations and one zero object ID are retained for research. No independent door save flags are confirmed.',parts:'Search by wrestler, costume or part. Preset use does not establish an unlock requirement. The list includes placeholders, NONE and length controls. Search “No preset selection” for entries absent from default outfits. File candidates use family and hex index. Identical layers match stored bytes. Independent part flags remain unverified.',costume_locks:'19 costumes share 12 bits. The internal ID selects the lock bit. The roster index selects the costume archive. Two costumes on the same bit unlock together.',costumes:'All 64 roster entries and their four presets. A blank flag means that the costume is absent from the costume lock table.',moves:'All 557 records from wrestler.pch, including base actions, partner animations and the no-move entry. These are not all selectable moves.'};
+for(const g of data.payload_groups)g.moves=g.move_ids.split(' | ').map(id=>data.moves[id]?[id,data.moves[id].name,data.moves[id].animation].join(' '):id+' unlisted').join(' · ');
+const historyByRow={}, leadParts={}, leadMoves={};
+for(const h of data.identity_leads){
+ if(h.roster_index!==null)(historyByRow[h.roster_index]??=new Set()).add([h.search_name,h.aliases].filter(Boolean).join(' / '));
+ if(h.move_id!==null)(leadMoves[h.move_id]??=[]).push(h.search_name);
+ if(h.group_id!==null)(leadParts[h.group_id+'_'+h.menu_index]??=[]).push(h.search_name);
+}
+for(const m of [...data.move_inventory,...data.moves,...data.move_locks])m.research_leads=(leadMoves[m.move_id]||[]).join(' · ');
+for(const p of data.parts)p.research_leads=(leadParts[p.group_id+'_'+p.menu_index]||[]).join(' · ');
+const historyNames=id=>[...(historyByRow[id]||[])].join(' · ');
+for(const r of data.mayhem_comparison)r.clues=data.identity_leads.filter(h=>h.search_name===r.research_name&&h.clue).map(h=>h.clue).join(' · ');
 const aliases=data.persona_outfits.map(i=>[i.short_name,i.persona,i.code].join(' / '));
-const names=data.roster.map(r=>[...new Set(aliases.slice(4*r.roster_index,4*r.roster_index+4))].join(' · '));
+const names=data.roster.map(r=>[...new Set(aliases.slice(4*r.roster_index,4*r.roster_index+4)),historyNames(r.roster_index)].join(' · '));
 const links={};for(const [g,i,n] of data.usage){let c=data.costumes[n];(links[g+'_'+i]??=[]).push(c.wrestler+' / '+c.costume+' / '+aliases[n])}
 for(let p of data.parts){delete p.wrestlers;p.presets=(links[p.group_id+'_'+p.menu_index]||[]).join(' · ')}
 const refs={}, users={}, partNames={}, outfitParts={}, files={};
@@ -78,7 +93,7 @@ for(const r of data.roster){
 }
 for(const i of data.persona_outfits){
  const c=data.costumes[i.roster_index*4+i.slot];
- i.parts=c.parts;i.textures=c.textures;i.moves=data.roster[i.roster_index].moves;
+ i.historical_names=data.mayhem_comparison.filter(r=>r.roster_index===i.roster_index&&r.mayhem_name!=='Wolfpac Sting'&&r.mayhem_name!=='Hollywood Hulk Hogan').map(r=>r.mayhem_name).join(' · ');i.parts=c.parts;i.textures=c.textures;i.moves=data.roster[i.roster_index].moves;
 }
 for(const c of data.costume_locks)c.aliases=aliases[c.roster_index*4+c.slot];
 for(const m of data.media_index||[])m.aliases=data.roster.find(r=>r.internal_id===m.internal_id)?.aliases||'';
@@ -103,7 +118,7 @@ function render(){
  for(let c of cols){let th=document.createElement('th');th.textContent=c.replaceAll('_',' ').toUpperCase();h.append(th)}
  for(const r of list){let tr=$('tbody').insertRow();for(let c of cols){let td=tr.insertCell(),v=c==='save_state'?states(r):r[c];td.textContent=v==null||v===''?'—':v;
  if(c==='save_state')td.className=v==='Locked'?'locked':v==='Unlocked'?'open':'';
- if(['aliases','clips','presets','moves','costumes','textures','parts','other_users','linked','default_users'].includes(c)&&v){td.className='wrap';let d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show '+c.replaceAll('_',' ');d.append(s,document.createTextNode(v));td.replaceChildren(d)}}}
+ if(['locations','historical_names','first_ascii_hits','roster_archives','other_archives','aliases','clips','presets','moves','costumes','textures','parts','other_users','linked','default_users'].includes(c)&&v){td.className='wrap';let d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show '+c.replaceAll('_',' ');d.append(s,document.createTextNode(v));td.replaceChildren(d)}}}
  $('.grid').scrollTop=0;$('.grid').scrollLeft=0;
 }
 for(let k of ['search','cat','state'])$('#'+k).oninput=render;

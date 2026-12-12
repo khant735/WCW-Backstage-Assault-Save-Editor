@@ -1,0 +1,10 @@
+scope,result,status
+"wrestler.pch magic, record count and stride","(b'KCHR', 64, 508)",Verified
+Roster IDs cover 0 through 63 exactly,True,Verified
+Distinct roster archive names,64,Verified
+Two-letter CAT inventory equals roster,True,Verified
+Costume selector bytes (256 x 246),62976,Verified
+Costume inventory equals roster times four,True,Verified
+wrestler.bin bytes after offset 140 equal presets followed by cawcolor.bin,True,Verified
+FE_MAIN.BIG numeric IDs equal named roster,True,Verified
+FE_PINUP.BIG numeric IDs equal named roster,True,Verified

@@ -57,7 +57,8 @@ def cross_reference(tables,folder,pch,data,presets):
             if fmt:
                 available[archive].add(mid)
             clips.append(dict(archive=archive,ordinal=ordinal,move_id=mid,
-                              record_offset=pos,payload_bytes=size,native_format=fmt))
+                              record_offset=pos,payload_bytes=size,native_format=fmt,
+                              payload_sha256=hashlib.sha256(blob[pos+8:pos+8+size]).hexdigest()))
     fields=tables['move_fields']=[]
     roster=tables['roster']=[]
     by_preset=defaultdict(list)
@@ -244,22 +245,120 @@ def identity_index(tables, folder, pch, f, game):
     sources={'wrestler.pch':pch.upper(),'FLUFF.OVR':f.upper(),'GAME.OVR':game.upper()}
     if (folder/'SLUS_012.74').exists():
         sources['SLUS_012.74']=checked(folder/'SLUS_012.74','95c493bbe03038b6d876ee510c6977dd67041a196d8b50211380749dfff9ca37').upper()
-    watch = {'Randy Savage':[530,545],'Rick Steiner':[528],'Chris Benoit':[523],
-             'Chris Jericho':[532,385],'Eddie Guerrero':[],'Dean Malenko':[],'Raven':[],
-             'Perry Saturn':[],'Arn Anderson':[],'Curt Hennig':[184,185],'Alex Wright':[],
-             'Scott Norton':[],'Juventud Guerrera':[522,531],'Bobby Eaton':[],'Psychosis':[],
-             'Chavo Guerrero':[],'Val Venis':[540],'The Rock':[250,367],'Triple H':[182]}
-    for person,ids in watch.items():
-        needle=person.upper().encode()
-        hits=' | '.join(f'{k} {hex(v.index(needle))}' for k,v in sources.items() if needle in v)
-        for mid in ids or [None]:
+    def reference(name):
+        with (RES/'unlocks'/name).open(encoding='utf-8',newline='') as file:
+            return list(csv.DictReader(file))
+
+    def owner(value):
+        if value == '':
+            return {}
+        if not 0 <= int(value) < len(roster):
+            raise ValueError(value)
+        return roster[int(value)]
+
+    history=reference('history_reference.csv')
+    index={name.casefold():row for row in history
+           for name in [row['research_name'],*row['aliases'].split(' | ')] if name}
+    mayhem=tables['mayhem_comparison']=[]
+    mayhem_rows=reference('mayhem_reference.csv')
+    if len({m['mayhem_name'] for m in mayhem_rows})!=56 or len(mayhem_rows)!=56:
+        raise ValueError('Mayhem reference list')
+    for row in mayhem_rows:
+        person=row['mayhem_name']
+        r=owner(row['roster_index'])
+        h=index.get(person.casefold())
+        if h and h['roster_index']!=row['roster_index']:
+            raise ValueError(person)
+        if not h:
+            h=dict(research_name=person,aliases='',roster_index=row['roster_index'],
+                   context='Mayhem comparison',move_ids='',part_keys='',source='Mayhem')
+            history.append(h)
+        mayhem.append(dict(mayhem_name=person,listed_hidden=int(row['listed_hidden']),
+            status='Existing identity' if r else 'No roster match',wrestler=r.get('wrestler'),
+            roster_index=r.get('roster_index'),internal_id=r.get('internal_id'),
+            archive=r.get('archive'),research_name=h['research_name'],aliases=h['aliases']))
+    parts={(p['group_id'],p['menu_index']):p for p in tables['parts']}
+    for h in history:
+        person=h['research_name']
+        r=owner(h['roster_index'])
+        terms=[person,*h['aliases'].split(' | ')]
+        hits=[]
+        for term in terms:
+            needle=term.upper().encode('ascii')
+            if len(needle)>=3:
+                hits.extend(f'{term} / {k} {hex(v.index(needle))}' for k,v in sources.items() if needle in v)
+        clues=[(int(mid),{}) for mid in h['move_ids'].split()]
+        clues.extend((None,parts[tuple(map(int,key.split('/')))]) for key in h['part_keys'].split())
+        for mid,part in clues or [(None,{})]:
             m=tables['moves'][mid] if mid is not None else {}
-            part=next((p for p in tables['parts'] if p['part']=='CHAVO TRUNKS'),{}) if person=='Chavo Guerrero' else {}
             clips=[c for c in tables['cat_records'] if c['move_id']==mid]
-            leads.append(dict(search_name=person,status='Unverified association' if m or part else 'Watchlist only',
+            status='Existing identity' if r else ('Unverified association' if m or part else 'Watchlist only')
+            leads.append(dict(search_name=person,status=status,wrestler=r.get('wrestler'),
+                roster_index=r.get('roster_index'),internal_id=r.get('internal_id'),aliases=h['aliases'],
                 clue=part.get('part') or m.get('animation'),move_id=mid,move=m.get('name'),
-                default_users=m.get('default_users'),clips=' | '.join(f"{c['archive']} #{c['ordinal']}" for c in clips),
-                candidate_files=part.get('candidate_files'),first_ascii_hits=hits,checked_files=', '.join(sources)))
+                group_id=part.get('group_id'),menu_index=part.get('menu_index'),preset_count=part.get('preset_count'),
+                default_users=m.get('default_users') if m else part.get('wrestlers'),
+                clips=' | '.join(f"{c['archive']} #{c['ordinal']}" for c in clips),
+                candidate_files=part.get('candidate_files'),context=h['context'],source=h['source'],
+                first_ascii_hits=' | '.join(hits),checked_files=', '.join(sources)))
+
+
+def audit_roster(tables, folder, pch, data, presets):
+    audit=tables['roster_audit']=[]
+    def check(scope,observed,expected):
+        if observed!=expected:
+            raise ValueError(f'{scope}: {observed} vs {expected}')
+        audit.append(dict(scope=scope,result=str(observed),status='Verified'))
+    check('wrestler.pch magic, record count and stride',struct.unpack_from('<4sII',pch),(b'KCHR',64,508))
+    check('Roster IDs cover 0 through 63 exactly',sorted(r['internal_id'] for r in tables['roster'])==list(range(64)),True)
+    names={r['archive'] for r in tables['roster']}
+    cats=[n.lower() for _,n,_ in big_members(data) if len(n)==6 and n.lower().endswith('.cat') and n[:2].isalpha()]
+    check('Distinct roster archive names',len(names),64)
+    check('Two-letter CAT inventory equals roster',sorted(cats)==sorted(names),True)
+    check('Costume selector bytes (256 x 246)',len(presets),256*246)
+    if (folder/'COSTUMES.BIG').exists():
+        actual=sorted(n.lower() for _,n,_ in big_members((folder/'COSTUMES.BIG').read_bytes()))
+        check('Costume inventory equals roster times four',actual==sorted(c['archive'] for c in tables['costumes']),True)
+    if (folder/'CAW_DATA.BIG').exists():
+        blob=checked(folder/'CAW_DATA.BIG','f3f3aa6bacedf7b11889838d0743bad7fd2aef3e6ad29e7395928e46c86a702f')
+        assets={n:b for _,n,b in big_members(blob)}
+        colors={n:b for _,n,b in big_members(assets['cawbin.big'])}['cawcolor.bin']
+        check('wrestler.bin bytes after offset 140 equal presets followed by cawcolor.bin',
+              assets['wrestler.bin'][140:]==presets+colors,True)
+    for archive in ['FE_MAIN.BIG','FE_PINUP.BIG']:
+        if (folder/archive).exists():
+            ids=sorted(m['internal_id'] for m in tables['media_index'] if m['archive']==archive and m['internal_id'] is not None)
+            check(archive+' numeric IDs equal named roster',ids==sorted(r['internal_id'] for r in tables['roster']
+                  if not r['wrestler'].startswith('CUSTOM ')),True)
+    # Compare the exact payload, excluding the per-record ID and length header.
+    by_hash=defaultdict(set)
+    for c in tables['cat_records']:
+        if c['payload_bytes']:
+            by_hash[c['payload_sha256']].add(c['move_id'])
+    for c in tables['cat_records']:
+        ids=sorted(by_hash[c['payload_sha256']]-{c['move_id']})
+        c['same_payload_other_ids']=' | '.join(str(i) for i in ids)
+        c['matched_moves']=' | '.join(tables['moves'][i]['name'] for i in ids if i<len(tables['moves']))
+    groups=defaultdict(list)
+    for c in tables['cat_records']:
+        if c['payload_bytes']:
+            groups[c['payload_sha256']].append(c)
+    tables['payload_groups']=[dict(payload_sha256=digest,payload_bytes=records[0]['payload_bytes'],
+        move_ids=' | '.join(map(str,sorted(by_hash[digest]))),copies=len(records),
+        locations=' | '.join(f"{c['archive']}#{c['ordinal']}={c['move_id']}" for c in records))
+        for digest,records in sorted(groups.items())]
+    inventory=tables['move_inventory']=[]
+    for m in tables['moves']:
+        mid=m['move_id']
+        records=[c for c in tables['cat_records'] if c['move_id']==mid]
+        related=sorted({l['move_id'] for l in tables['move_links'] if l['linked_id']==mid})
+        inventory.append(dict(move_id=mid,name=m['name'],animation=m['animation'],
+            assignment='Assigned' if m['default_users'] else 'No direct default assignment',
+            default_users=m['default_users'],referenced_by=' | '.join(map(str,related)),
+            roster_archives=' | '.join(sorted({c['archive'] for c in records if c['archive'] in names})),
+            other_archives=' | '.join(sorted({c['archive'] for c in records if c['archive'] not in names})),
+            distinct_payloads=len({c['payload_sha256'] for c in records if c['payload_bytes']}),
+            lock_index=m['lock_index']))
 
 
 def build(folder):
@@ -354,6 +453,7 @@ def build(folder):
         raise ValueError('Unexpected table sizes')
     cross_reference(tables,folder,pch,data,presets)
     identity_index(tables,folder,pch,f,game)
+    audit_roster(tables,folder,pch,data,presets)
     return tables
 
 
@@ -406,6 +506,15 @@ def write(tables, out):
             CREATE VIEW persona_moves AS
                 SELECT i.persona,i.short_name,i.slot,i.costume,a.* FROM identities i
                 JOIN assigned_moves a USING(roster_index);
+            CREATE VIEW historical_outfits AS
+                SELECT DISTINCT l.search_name,l.aliases,p.* FROM identity_leads l
+                JOIN persona_outfits p USING(roster_index);
+            CREATE VIEW lead_clips AS
+                SELECT l.search_name,l.status,l.clue,l.default_users,c.*
+                FROM identity_leads l JOIN cat_records c USING(move_id);
+            CREATE VIEW lead_parts AS
+                SELECT l.search_name,l.status AS identity_status,p.* FROM identity_leads l
+                JOIN parts p USING(group_id,menu_index);
             CREATE VIEW unlisted_clips AS
                 SELECT c.* FROM cat_records c LEFT JOIN moves m USING(move_id) WHERE m.move_id IS NULL;
             CREATE VIEW moveset_summary AS
