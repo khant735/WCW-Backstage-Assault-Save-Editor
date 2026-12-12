@@ -44,3 +44,24 @@ SELECT * FROM related_clips WHERE move_id=266;
 SELECT * FROM outfit_parts WHERE wrestler='STING' AND slot=3;
 SELECT * FROM texture_users WHERE texture='pants107.pup' COLLATE NOCASE;
 ```
+
+## Personas, placeholders and possible cut content
+
+Open **Personas & templates** and search for Surfer Sting, The Wall, Skye, Hollywood Hogan or Warlock. The 256 rows represent four outfits each for 58 named roster entries and six custom templates. Slots start at zero. The two name pointers in each 508-byte wrestler.pch record can refer to different names. For example, THE WALL and AWOL share row 60. Custom F uses ID 2 and bt.cat. Booker T. uses bx.cat.
+
+- `identities` stores the original labels, three-byte code, record offset and outfit pointer address. Persona and faction categories are editorial search aids. `persona_outfits` keeps the character and costume bits separate. `persona_moves` repeats the parent's default assignments for each slot. Count distinct roster indices when measuring move usage.
+- `other_names` separates 62 nickname entries, 48 resource keys, GENERIC and ten default scores. The score records begin at FLUFF.OVR file offset 0x6A08 and have stride 28. Comparing byte 26 against roster IDs gives possible matches only. BIG MAC is a score label. IDS_NAME numbers have no established roster meaning.
+- `media_index` includes WIRE, LOCF, LOCM, femwire.psh, wire.psh and all 11 CAW_test.psh textures. Unassigned graphics have no numerical roster match. The test filename does not prove that the asset was abandoned.
+- Search **CAW parts** for “No preset selection” to see 473 selectors absent from the 256 default outfits. Four length controls are tracked separately. CAW availability remains possible. The UNKNOWN face is selected by La Parka in every slot.
+- `caw_files` lists 1,622 PUPs. Family and hexadecimal selector matches are candidates. `caw_texture_users` checks SHA-256 of stored bytes across archives. Repacking or recolouring can affect this comparison. CHAVO TRUNKS is selector 77 in group 28. Neither candidate file has a byte-identical costume layer.
+- `identity_leads` starts with the RECOMP research/recovered-text/WCW_Roster_Changes.txt comparison list and adds search hypotheses. Codes such as BENOIA can be reused. Only the codes, labels, default assignments and CAT locations are direct observations. ASCII searches use contiguous case-insensitive names and report the first hit per input. Missing strings cannot rule out compressed, abbreviated or renamed content. `unlisted_clips` isolates three CAT records outside IDs 0–556. No extra character, unlock flag or selectable moveset is inferred.
+
+To reproduce the complete snapshot include FE_MAIN.BIG, FE_PINUP.BIG, MOD3D.BIG, COSTUMES.BIG, CAW_PSX.BIG and SLUS_012.74 alongside the three required inputs. Run the database builder, then `python tools/unlock_viewer.py output/WCW_Unlocks.sqlite output/WCW_Unlock_Viewer.html`. Missing optional archives limit coverage. Use a fresh output folder for a reduced build.
+
+```sql
+SELECT * FROM persona_outfits WHERE persona='SURFER STING';
+SELECT * FROM persona_moves WHERE short_name='THE WALL' AND slot=0;
+SELECT * FROM parts WHERE preset_count=0 ORDER BY category,menu_index;
+SELECT * FROM caw_texture_users WHERE caw_texture='pants04D.pup';
+SELECT * FROM identity_leads WHERE clue='BENOIA';
+```

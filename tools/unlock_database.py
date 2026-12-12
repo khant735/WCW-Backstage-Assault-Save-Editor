@@ -135,6 +135,133 @@ def cross_reference(tables,folder,pch,data,presets):
             raise ValueError('Texture inventory')
 
 
+def identity_index(tables, folder, pch, f, game):
+    roster = tables['roster']
+    by_id = {r['internal_id']: r for r in roster}
+    identities = tables['identities'] = []
+    # The two string pointers describe one record. Costume nicknames are scoped
+    # to an exact slot, even when two outfits share a lock.
+    for i, r in enumerate(roster):
+        pos = 12+508*i
+        short = read_string(pch, 0x7f10+struct.unpack_from('<I', pch, pos)[0])
+        code = pch[pos+503:pos+506].decode('ascii')
+        if code[1:].lower()+'.cat' != r['archive']:
+            raise ValueError(code)
+        custom = short.startswith('CUSTOM ')
+        for c in tables['costumes'][4*i:4*i+4]:
+            slot, title = c['slot'], c['costume']
+            alias, kind, evidence = title, 'Costume', 'FLUFF outfit label'
+            if custom:
+                alias, kind = tables['costumes'][4*i]['costume'], 'Custom template'
+            elif i == 58:
+                alias = ['B/W STING','WOLFPAC STING','SURFER STING','SURFER STING'][slot]
+                kind, evidence = 'Persona', 'Outfit and selected paint or pants'
+            elif i == 29 and slot:
+                alias, kind = ('HOLLYWOOD HOGAN' if slot == 1 else 'CLASSIC HOGAN'), 'Persona'
+            elif i in (10,45,47) and slot >= 2:
+                alias, kind = {10:'CLASSIC LASH',45:'SKYE',47:'CLASSIC REY'}[i], 'Persona'
+            elif title.startswith(('nWo ', 'CREATIVE CONTROL','3 COUNT','TRIPLE THREAT','HARLEM HEAT','OUTSIDERS')):
+                kind = 'Faction attire'
+            elif title in ('BIG SEXY','SLAPNUTS'):
+                kind = 'Nickname attire'
+            identities.append(dict(persona=alias,kind=kind,wrestler=r['wrestler'],short_name=short,
+                roster_index=i,internal_id=r['internal_id'],code=code,slot=slot,costume=title,
+                outfit_archive=c['archive'],animation_archive=r['archive'],evidence=evidence,
+                pch_record=hex(pos),label_pointer=hex(0x80104410+16*r['internal_id']+4*slot)))
+    labels = tables['other_names'] = []
+    for kind, start, count in [('Nickname',0x51460,62),('Resource key',0x51628,48),('Generic',0x516f8,1)]:
+        for off in range(start,start+4*count,4):
+            addr = struct.unpack_from('<I', f, off)[0]
+            labels.append(dict(label=read_string(f,addr-BASE),kind=kind,fluff_offset=hex(off),
+                string_address=hex(addr),score=None,byte_26=None,possible_id_match=None))
+    for i in range(10):
+        off = 0x6a08+28*i
+        score = struct.unpack_from('<I',f,off)[0]
+        value = f[off+26]
+        labels.append(dict(label=read_string(f, off+4),kind='Default score',fluff_offset=hex(off),
+            string_address=hex(BASE+off+4),score=score,byte_26=value,possible_id_match=by_id[value]['wrestler']))
+
+    media = tables['media_index'] = []
+    hashes = {'FE_MAIN':'8b6f0b2a9a652822ed3530dfe34297d19972d2afa82b154b7a640c19673f66df',
+              'FE_PINUP':'929e8259ad4ff940e0660e6550d13644eeee2c505cf3d959c13fdc726b3f03a0',
+              'MOD3D':'b43e5f559290088a0062ba566b6e57a3fa5dbfac65afa0000b8ec018124061bb'}
+    for source,digest in hashes.items():
+        path = folder/(source+'.BIG')
+        if not path.exists():
+            continue
+        for order,name,blob in big_members(checked(path,digest)):
+            if source!='FE_PINUP' and name.lower()!={'FE_MAIN':'portrait.psh','MOD3D':'caw_test.psh'}[source]:
+                continue
+            if blob[:4]!=b'SHPP':
+                raise ValueError(name)
+            for j in range(struct.unpack_from('<I',blob,8)[0]):
+                tag,offset=struct.unpack_from('<4sI',blob,16+8*j)
+                tag=tag.decode('ascii').strip(' \0')
+                key = Path(name).stem if source=='FE_PINUP' else tag
+                ident=int(key) if key.isdigit() and source!='MOD3D' else None
+                row=by_id.get(ident,{})
+                if source=='FE_MAIN' and row and j!=row['portrait_ordinal']:
+                    raise ValueError(tag)
+                kind='Test texture' if source=='MOD3D' else ('Numeric ID' if row else 'Unassigned graphic')
+                media.append(dict(label=key,kind=kind,archive=path.name,file=name,member=order,
+                    ordinal=j,tag=tag,offset=hex(offset),internal_id=ident,wrestler=row.get('wrestler')))
+    if not media:
+        del tables['media_index']
+
+    # Catalogue family hints from native/vulkan/animation/wcw_caw_candidate_families.hpp.
+    families = {"PANTS":"pants0","SHIRT":"tshir0","BOOTS":"boots0","L ARM TATTOO":"tatar0","FACIAL HAIR":"faceh0","MASKS / PAINT":"masks0","BACK TATTOO":"tatba0","TORSO":"abs__0","CHEST TATTOO":"tatch0","L LEG TATTOO":"tatle0","SHIRT LOGO":"lgoch0","HEADGEAR":"headb0","WRIST TAPE":"armmi0","GLOVES":"glove0","PANT PATTERN":"pantp0","NECKTIE":"neckt0","BELT":"belts0","SUNGLASSES":"glass0","JACKET":"jacke0","L KNEEPAD":"kneep0","R KNEEPAD":"kneep1","PIERCING":"earri0","BANGS":"bangs0","BACK OF NECK":"tatne0","ELBOW PADS":"elbwp0","ARM BANDS":"armba0","PANTS LOGO":"lgobu0"}
+    catalog = folder/'CAW_PSX.BIG'
+    files = {}
+    if catalog.exists():
+        for _,name,blob in big_members(checked(catalog,'cee52f3f72df8d7f6d20d2d10abfb88a728864449038e0a6c9b505d5e24bb297')):
+            files[name.lower()] = (name,hashlib.sha256(blob).hexdigest())
+    stored = defaultdict(set)
+    for t in tables.get('texture_layers',[]):
+        stored[t['stored_sha256']].add(t['texture'])
+    hints = defaultdict(list)
+    for p in tables['parts']:
+        prefix = families.get(p['category'])
+        idx = p['menu_index']
+        candidates=[]
+        if prefix and idx is not None:
+            banks = [prefix] if prefix.startswith('kneep') else [prefix[:-1]+str(x) for x in range(2)]
+            candidates=[files[b+suffix] for b in banks for suffix in [f'{idx:02x}.pup'] if b+suffix in files]
+        for name,_ in candidates:
+            hints[name].append(f"{p['category']} {idx} / {p['part']}")
+        p['candidate_files']=' | '.join(n for n,_ in candidates)
+        p['identical_layers']=' | '.join(sorted({n for _,digest in candidates for n in stored[digest]}))
+        p['preset_usage']=('Control' if p['preset_count'] is None else
+                           'Selected' if p['preset_count'] else 'No preset selection')
+
+    if files:
+        tables['caw_files'] = [dict(texture=name, candidate_selectors=' | '.join(hints[name]),
+            identical_layers=' | '.join(sorted(stored[digest])),stored_sha256=digest)
+            for name,digest in sorted(files.values()) if name.lower().endswith('.pup')]
+
+    # Historical research watchlist plus additional search leads. Never create a
+    # roster row, character bit or unlock condition from these associations.
+    leads = tables['identity_leads'] = []
+    sources={'wrestler.pch':pch.upper(),'FLUFF.OVR':f.upper(),'GAME.OVR':game.upper()}
+    if (folder/'SLUS_012.74').exists():
+        sources['SLUS_012.74']=checked(folder/'SLUS_012.74','95c493bbe03038b6d876ee510c6977dd67041a196d8b50211380749dfff9ca37').upper()
+    watch = {'Randy Savage':[530,545],'Rick Steiner':[528],'Chris Benoit':[523],
+             'Chris Jericho':[532,385],'Eddie Guerrero':[],'Dean Malenko':[],'Raven':[],
+             'Perry Saturn':[],'Arn Anderson':[],'Curt Hennig':[184,185],'Alex Wright':[],
+             'Scott Norton':[],'Juventud Guerrera':[522,531],'Bobby Eaton':[],'Psychosis':[],
+             'Chavo Guerrero':[],'Val Venis':[540],'The Rock':[250,367],'Triple H':[182]}
+    for person,ids in watch.items():
+        needle=person.upper().encode()
+        hits=' | '.join(f'{k} {hex(v.index(needle))}' for k,v in sources.items() if needle in v)
+        for mid in ids or [None]:
+            m=tables['moves'][mid] if mid is not None else {}
+            part=next((p for p in tables['parts'] if p['part']=='CHAVO TRUNKS'),{}) if person=='Chavo Guerrero' else {}
+            clips=[c for c in tables['cat_records'] if c['move_id']==mid]
+            leads.append(dict(search_name=person,status='Unverified association' if m or part else 'Watchlist only',
+                clue=part.get('part') or m.get('animation'),move_id=mid,move=m.get('name'),
+                default_users=m.get('default_users'),clips=' | '.join(f"{c['archive']} #{c['ordinal']}" for c in clips),
+                candidate_files=part.get('candidate_files'),first_ascii_hits=hits,checked_files=', '.join(sources)))
+
+
 def build(folder):
     f = checked(folder/'FLUFF.OVR', 'cd6406052aab017f1d5ee3b3b980809d8c2a56f71f5e39b095cd22a4c2d434fd')
     game = checked(folder/'GAME.OVR', '7b934b6e2f7b92691879c7f46e6a8b5ef1f3633ca871c28b35ace0820a243d25')
@@ -226,6 +353,7 @@ def build(folder):
     if any(len(tables[k])!=v for k,v in expected.items()) or len({r['internal_id'] for r in costumes})!=64:
         raise ValueError('Unexpected table sizes')
     cross_reference(tables,folder,pch,data,presets)
+    identity_index(tables,folder,pch,f,game)
     return tables
 
 
@@ -269,6 +397,17 @@ def write(tables, out):
                 JOIN parts p USING(group_id,menu_index);
         """)
         db.executescript("""
+            CREATE UNIQUE INDEX identity_slot ON identities(roster_index,slot);
+            CREATE VIEW persona_outfits AS
+                SELECT i.*,c.body,c.hair,c.palette,c.skin_bank,c.save_offset AS costume_offset,
+                       c.mask AS costume_mask,r.save_offset AS character_offset,r.mask AS character_mask,
+                       r.portrait_ordinal,r.same_number_xa,r.preset_group
+                FROM identities i JOIN costumes c USING(roster_index,slot) JOIN roster r USING(roster_index);
+            CREATE VIEW persona_moves AS
+                SELECT i.persona,i.short_name,i.slot,i.costume,a.* FROM identities i
+                JOIN assigned_moves a USING(roster_index);
+            CREATE VIEW unlisted_clips AS
+                SELECT c.* FROM cat_records c LEFT JOIN moves m USING(move_id) WHERE m.move_id IS NULL;
             CREATE VIEW moveset_summary AS
                 SELECT a.roster_index,a.wrestler,a.move_id,a.name,a.animation,a.archive,a.ordinal,
                        group_concat(a.field) AS fields,
@@ -277,6 +416,12 @@ def write(tables, out):
             CREATE INDEX fields_by_move ON move_fields(move_id);
         """)
         if 'texture_layers' in tables:
+            if 'caw_files' in tables:
+                db.execute('''CREATE VIEW caw_texture_users AS
+                    SELECT f.texture AS caw_texture,f.candidate_selectors,t.texture AS costume_texture,
+                           i.roster_index,i.wrestler,i.persona,i.slot,i.costume,i.outfit_archive
+                    FROM caw_files f LEFT JOIN texture_layers t USING(stored_sha256)
+                    LEFT JOIN identities i USING(roster_index,slot)''')
             db.execute('CREATE INDEX texture_match ON texture_layers(stored_sha256)')
             db.execute("""CREATE VIEW texture_users AS
                 SELECT t.texture,t.stored_sha256,t.ordinal,c.roster_index,c.wrestler,c.slot,c.costume,c.archive

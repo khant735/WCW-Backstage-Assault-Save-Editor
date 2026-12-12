@@ -1,0 +1,133 @@
+label,kind,archive,file,member,ordinal,tag,offset,internal_id,wrestler
+WIRE,Unassigned graphic,FE_MAIN.BIG,portrait.psh,68,0,WIRE,0x200,,
+9,Numeric ID,FE_MAIN.BIG,portrait.psh,68,1,9,0xae0,9,DAVID FLAIR
+1,Numeric ID,FE_MAIN.BIG,portrait.psh,68,2,1,0x1450,1,BAM BAM BIGELOW
+10,Numeric ID,FE_MAIN.BIG,portrait.psh,68,3,10,0x1d70,10,DDP
+11,Numeric ID,FE_MAIN.BIG,portrait.psh,68,4,11,0x2740,11,DISCO INFERNO
+12,Numeric ID,FE_MAIN.BIG,portrait.psh,68,5,12,0x3020,12,DON HARRIS
+13,Numeric ID,FE_MAIN.BIG,portrait.psh,68,6,13,0x39c0,13,DOUG DELLINGER
+14,Numeric ID,FE_MAIN.BIG,portrait.psh,68,7,14,0x4390,14,ELIZABETH
+15,Numeric ID,FE_MAIN.BIG,portrait.psh,68,8,15,0x4ce0,15,ERIC BISCHOFF
+16,Numeric ID,FE_MAIN.BIG,portrait.psh,68,9,16,0x55f0,16,EVAN KARAGIAS
+17,Numeric ID,FE_MAIN.BIG,portrait.psh,68,10,17,0x5f70,17,GOLDBERG
+18,Numeric ID,FE_MAIN.BIG,portrait.psh,68,11,18,0x6980,18,HULK HOGAN
+19,Numeric ID,FE_MAIN.BIG,portrait.psh,68,12,19,0x71f0,19,JEFF JARRETT
+20,Numeric ID,FE_MAIN.BIG,portrait.psh,68,13,20,0x7a10,20,JIMMY HART
+21,Numeric ID,FE_MAIN.BIG,portrait.psh,68,14,21,0x8390,21,JOHNNY THE BULL
+22,Numeric ID,FE_MAIN.BIG,portrait.psh,68,15,22,0x8be0,22,KANYON
+23,Numeric ID,FE_MAIN.BIG,portrait.psh,68,16,23,0x9400,23,KEVIN NASH
+24,Numeric ID,FE_MAIN.BIG,portrait.psh,68,17,24,0x9d30,24,BILLY KIDMAN
+25,Numeric ID,FE_MAIN.BIG,portrait.psh,68,18,25,0xa600,25,KIMBERLY
+26,Numeric ID,FE_MAIN.BIG,portrait.psh,68,19,26,0xaf40,26,KONNAN
+27,Numeric ID,FE_MAIN.BIG,portrait.psh,68,20,27,0xb8f0,27,LA PARKA
+28,Numeric ID,FE_MAIN.BIG,portrait.psh,68,21,28,0xc1b0,28,BRIAN ADAMS
+29,Numeric ID,FE_MAIN.BIG,portrait.psh,68,22,29,0xcb10,29,CPL. CAJUN
+3,Numeric ID,FE_MAIN.BIG,portrait.psh,68,23,3,0xd4b0,3,BIG VITO
+30,Numeric ID,FE_MAIN.BIG,portrait.psh,68,24,30,0xde20,30,TOTAL PACKAGE
+31,Numeric ID,FE_MAIN.BIG,portrait.psh,68,25,31,0xe790,31,MADUSA
+32,Numeric ID,FE_MAIN.BIG,portrait.psh,68,26,32,0xf1b0,32,MIKE AWESOME
+33,Numeric ID,FE_MAIN.BIG,portrait.psh,68,27,33,0xfba0,33,MONA
+34,Numeric ID,FE_MAIN.BIG,portrait.psh,68,28,34,0x105b0,34,MS. HANCOCK
+35,Numeric ID,FE_MAIN.BIG,portrait.psh,68,29,35,0x10ef0,35,NORMAN SMILEY
+36,Numeric ID,FE_MAIN.BIG,portrait.psh,68,30,36,0x117f0,36,BRYAN CLARK
+37,Numeric ID,FE_MAIN.BIG,portrait.psh,68,31,37,0x12140,37,REY MYSTERIO JR.
+38,Numeric ID,FE_MAIN.BIG,portrait.psh,68,32,38,0x12a30,38,RIC FLAIR
+39,Numeric ID,FE_MAIN.BIG,portrait.psh,68,33,39,0x133e0,39,RON HARRIS
+40,Numeric ID,FE_MAIN.BIG,portrait.psh,68,34,40,0x13da0,40,SCOTT HALL
+41,Numeric ID,FE_MAIN.BIG,portrait.psh,68,35,41,0x14750,41,SCOTT STEINER
+42,Numeric ID,FE_MAIN.BIG,portrait.psh,68,36,42,0x15060,42,SARGE
+43,Numeric ID,FE_MAIN.BIG,portrait.psh,68,37,43,0x159a0,43,THE FRANCHISE
+45,Numeric ID,FE_MAIN.BIG,portrait.psh,68,38,45,0x16360,45,SHANNON MOORE
+44,Numeric ID,FE_MAIN.BIG,portrait.psh,68,39,44,0x16c60,44,SHANE HELMS
+46,Numeric ID,FE_MAIN.BIG,portrait.psh,68,40,46,0x17580,46,SID VICIOUS
+47,Numeric ID,FE_MAIN.BIG,portrait.psh,68,41,47,0x17ec0,47,STEVIE RAY
+48,Numeric ID,FE_MAIN.BIG,portrait.psh,68,42,48,0x18780,48,STING
+49,Numeric ID,FE_MAIN.BIG,portrait.psh,68,43,49,0x190a0,49,TANK ABBOTT
+5,Numeric ID,FE_MAIN.BIG,portrait.psh,68,44,5,0x199c0,5,BRET HART
+50,Numeric ID,FE_MAIN.BIG,portrait.psh,68,45,50,0x1a360,50,AWOL
+51,Numeric ID,FE_MAIN.BIG,portrait.psh,68,46,51,0x1ad10,51,TORRIE WILSON
+52,Numeric ID,FE_MAIN.BIG,portrait.psh,68,47,52,0x1b6f0,52,VAMPIRO
+53,Numeric ID,FE_MAIN.BIG,portrait.psh,68,48,53,0x1c0a0,53,VINCE RUSSO
+6,Numeric ID,FE_MAIN.BIG,portrait.psh,68,49,6,0x1c9d0,6,BUFF BAGWELL
+7,Numeric ID,FE_MAIN.BIG,portrait.psh,68,50,7,0x1d270,7,CHRIS CANDIDO
+8,Numeric ID,FE_MAIN.BIG,portrait.psh,68,51,8,0x1dbf0,8,CROWBAR
+0,Numeric ID,FE_MAIN.BIG,portrait.psh,68,52,0,0x1e540,0,ASYA
+LOCF,Unassigned graphic,FE_MAIN.BIG,portrait.psh,68,53,LOCF,0x1ef70,,
+LOCM,Unassigned graphic,FE_MAIN.BIG,portrait.psh,68,54,LOCM,0x1f4d0,,
+4,Numeric ID,FE_MAIN.BIG,portrait.psh,68,55,4,0x1fb10,4,BOOKER T.
+58,Numeric ID,FE_MAIN.BIG,portrait.psh,68,56,58,0x20430,58,MAJOR GUNNS
+54,Numeric ID,FE_MAIN.BIG,portrait.psh,68,57,54,0x20e00,54,DAFFNEY
+56,Numeric ID,FE_MAIN.BIG,portrait.psh,68,58,56,0x21780,56,LANCE STORM
+57,Numeric ID,FE_MAIN.BIG,portrait.psh,68,59,57,0x220d0,57,LT. LOCO
+55,Numeric ID,FE_MAIN.BIG,portrait.psh,68,60,55,0x22a60,55,GENERAL RECTION
+0,Numeric ID,FE_PINUP.BIG,0.psh,0,0,0000,0x20,0,ASYA
+1,Numeric ID,FE_PINUP.BIG,1.psh,1,0,Bam_,0x20,1,BAM BAM BIGELOW
+10,Numeric ID,FE_PINUP.BIG,10.psh,2,0,ddp,0x20,10,DDP
+11,Numeric ID,FE_PINUP.BIG,11.psh,3,0,disc,0x20,11,DISCO INFERNO
+12,Numeric ID,FE_PINUP.BIG,12.psh,4,0,don_,0x20,12,DON HARRIS
+13,Numeric ID,FE_PINUP.BIG,13.psh,5,0,0000,0x20,13,DOUG DELLINGER
+14,Numeric ID,FE_PINUP.BIG,14.psh,6,0,eliz,0x20,14,ELIZABETH
+15,Numeric ID,FE_PINUP.BIG,15.psh,7,0,Eric,0x20,15,ERIC BISCHOFF
+16,Numeric ID,FE_PINUP.BIG,16.psh,8,0,evan,0x20,16,EVAN KARAGIAS
+17,Numeric ID,FE_PINUP.BIG,17.psh,9,0,Gold,0x20,17,GOLDBERG
+18,Numeric ID,FE_PINUP.BIG,18.psh,10,0,hoga,0x20,18,HULK HOGAN
+19,Numeric ID,FE_PINUP.BIG,19.psh,11,0,jeff,0x20,19,JEFF JARRETT
+20,Numeric ID,FE_PINUP.BIG,20.psh,12,0,jimm,0x20,20,JIMMY HART
+21,Numeric ID,FE_PINUP.BIG,21.psh,13,0,John,0x20,21,JOHNNY THE BULL
+22,Numeric ID,FE_PINUP.BIG,22.psh,14,0,kany,0x20,22,KANYON
+23,Numeric ID,FE_PINUP.BIG,23.psh,15,0,Kevi,0x20,23,KEVIN NASH
+24,Numeric ID,FE_PINUP.BIG,24.psh,16,0,bill,0x20,24,BILLY KIDMAN
+25,Numeric ID,FE_PINUP.BIG,25.psh,17,0,kimb,0x20,25,KIMBERLY
+26,Numeric ID,FE_PINUP.BIG,26.psh,18,0,konn,0x20,26,KONNAN
+27,Numeric ID,FE_PINUP.BIG,27.psh,19,0,La_p,0x20,27,LA PARKA
+28,Numeric ID,FE_PINUP.BIG,28.psh,20,0,bria,0x20,28,BRIAN ADAMS
+29,Numeric ID,FE_PINUP.BIG,29.psh,21,0,corp,0x20,29,CPL. CAJUN
+3,Numeric ID,FE_PINUP.BIG,3.psh,22,0,Big_,0x20,3,BIG VITO
+30,Numeric ID,FE_PINUP.BIG,30.psh,23,0,tota,0x20,30,TOTAL PACKAGE
+31,Numeric ID,FE_PINUP.BIG,31.psh,24,0,madu,0x20,31,MADUSA
+32,Numeric ID,FE_PINUP.BIG,32.psh,25,0,Mike,0x20,32,MIKE AWESOME
+33,Numeric ID,FE_PINUP.BIG,33.psh,26,0,mona,0x20,33,MONA
+34,Numeric ID,FE_PINUP.BIG,34.psh,27,0,miss,0x20,34,MS. HANCOCK
+35,Numeric ID,FE_PINUP.BIG,35.psh,28,0,norm,0x20,35,NORMAN SMILEY
+36,Numeric ID,FE_PINUP.BIG,36.psh,29,0,bria,0x20,36,BRYAN CLARK
+37,Numeric ID,FE_PINUP.BIG,37.psh,30,0,rey_,0x20,37,REY MYSTERIO JR.
+38,Numeric ID,FE_PINUP.BIG,38.psh,31,0,ric_,0x20,38,RIC FLAIR
+39,Numeric ID,FE_PINUP.BIG,39.psh,32,0,ron_,0x20,39,RON HARRIS
+4,Numeric ID,FE_PINUP.BIG,4.psh,33,0,Book,0x20,4,BOOKER T.
+40,Numeric ID,FE_PINUP.BIG,40.psh,34,0,scot,0x20,40,SCOTT HALL
+41,Numeric ID,FE_PINUP.BIG,41.psh,35,0,scot,0x20,41,SCOTT STEINER
+42,Numeric ID,FE_PINUP.BIG,42.psh,36,0,sarg,0x20,42,SARGE
+43,Numeric ID,FE_PINUP.BIG,43.psh,37,0,shan,0x20,43,THE FRANCHISE
+44,Numeric ID,FE_PINUP.BIG,44.psh,38,0,shan,0x20,44,SHANE HELMS
+45,Numeric ID,FE_PINUP.BIG,45.psh,39,0,Shan,0x20,45,SHANNON MOORE
+46,Numeric ID,FE_PINUP.BIG,46.psh,40,0,sid_,0x20,46,SID VICIOUS
+47,Numeric ID,FE_PINUP.BIG,47.psh,41,0,Stev,0x20,47,STEVIE RAY
+48,Numeric ID,FE_PINUP.BIG,48.psh,42,0,Stin,0x20,48,STING
+49,Numeric ID,FE_PINUP.BIG,49.psh,43,0,tank,0x20,49,TANK ABBOTT
+5,Numeric ID,FE_PINUP.BIG,5.psh,44,0,bret,0x20,5,BRET HART
+50,Numeric ID,FE_PINUP.BIG,50.psh,45,0,the_,0x20,50,AWOL
+51,Numeric ID,FE_PINUP.BIG,51.psh,46,0,torr,0x20,51,TORRIE WILSON
+52,Numeric ID,FE_PINUP.BIG,52.psh,47,0,Vamp,0x20,52,VAMPIRO
+53,Numeric ID,FE_PINUP.BIG,53.psh,48,0,vinc,0x20,53,VINCE RUSSO
+54,Numeric ID,FE_PINUP.BIG,54.psh,49,0,daff,0x20,54,DAFFNEY
+55,Numeric ID,FE_PINUP.BIG,55.psh,50,0,gene,0x20,55,GENERAL RECTION
+56,Numeric ID,FE_PINUP.BIG,56.psh,51,0,lanc,0x20,56,LANCE STORM
+57,Numeric ID,FE_PINUP.BIG,57.psh,52,0,lt_l,0x20,57,LT. LOCO
+58,Numeric ID,FE_PINUP.BIG,58.psh,53,0,majo,0x20,58,MAJOR GUNNS
+6,Numeric ID,FE_PINUP.BIG,6.psh,54,0,Buff,0x20,6,BUFF BAGWELL
+7,Numeric ID,FE_PINUP.BIG,7.psh,55,0,chri,0x20,7,CHRIS CANDIDO
+8,Numeric ID,FE_PINUP.BIG,8.psh,56,0,crow,0x20,8,CROWBAR
+9,Numeric ID,FE_PINUP.BIG,9.psh,57,0,davi,0x20,9,DAVID FLAIR
+femwire,Unassigned graphic,FE_PINUP.BIG,femwire.psh,58,0,femw,0x20,,
+wire,Unassigned graphic,FE_PINUP.BIG,wire.psh,59,0,0000,0x20,,
+head,Test texture,MOD3D.BIG,CAW_test.psh,35,0,head,0x70,,
+ches,Test texture,MOD3D.BIG,CAW_test.psh,35,1,ches,0xbb0,,
+hdh5,Test texture,MOD3D.BIG,CAW_test.psh,35,2,hdh5,0x17d0,,
+boot,Test texture,MOD3D.BIG,CAW_test.psh,35,3,boot,0x2380,,
+back,Test texture,MOD3D.BIG,CAW_test.psh,35,4,back,0x2d60,,
+legb,Test texture,MOD3D.BIG,CAW_test.psh,35,5,legb,0x36e0,,
+legf,Test texture,MOD3D.BIG,CAW_test.psh,35,6,legf,0x44b0,,
+a_ur,Test texture,MOD3D.BIG,CAW_test.psh,35,7,a_ur,0x51b0,,
+a_dr,Test texture,MOD3D.BIG,CAW_test.psh,35,8,a_dr,0x5c80,,
+a_ul,Test texture,MOD3D.BIG,CAW_test.psh,35,9,a_ul,0x66c0,,
+a_dl,Test texture,MOD3D.BIG,CAW_test.psh,35,10,a_dl,0x7190,,

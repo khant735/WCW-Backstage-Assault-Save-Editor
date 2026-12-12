@@ -12,7 +12,11 @@ parser.add_argument('output', type=Path)
 args=parser.parse_args()
 db=sqlite3.connect(args.database.resolve().as_uri()+'?mode=ro',uri=True)
 db.row_factory=sqlite3.Row
-d={k:[dict(r) for r in db.execute('select * from '+k)] for k in ['move_locks','arenas','doors','parts','costume_locks','costumes','moves','roster']}
+d={k:[dict(r) for r in db.execute('select * from '+k)] for k in ['move_locks','arenas','doors','parts','costume_locks','costumes','moves','roster','persona_outfits','other_names','identity_leads','unlisted_clips']}
+if db.execute("SELECT 1 FROM sqlite_master WHERE name='media_index'").fetchone():
+ d['media_index']=[dict(r) for r in db.execute('select * from media_index')]
+if db.execute("SELECT 1 FROM sqlite_master WHERE name='caw_files'").fetchone():
+ d['caw_files']=[dict(r) for r in db.execute('select texture,candidate_selectors,identical_layers from caw_files')]
 d['usage']=[list(r) for r in db.execute('select group_id,menu_index,roster_index*4+slot from preset_links')]
 for k,sql in {
  'assigned':'select roster_index,move_id,group_concat(field),ordinal from assigned_moves group by roster_index,move_id,ordinal',
@@ -37,9 +41,18 @@ html="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewpor
 <footer>Offsets refer to the extracted save. Slots start at 0. A set lock bit means locked. A dash means no mapping in this table. Runtime addresses are separate from save offsets. The viewer never writes to your save.</footer></main>
 <script>
 const data=DATAHERE, $=x=>document.querySelector(x);
-const tabs={roster:'Roster',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
-const tips={roster:'Search a wrestler, move, costume, texture or CAT filename. Save state shows the character bit only. Portrait ordinals use SHPP labels. XA filenames match numerically and remain unverified. A shared preset means identical default assignments.',assigned_moves:'One row per wrestler and distinct assigned move. Fields 0–153 come from the main list. Field 154 is the separate move at +0x1EE. Linked IDs may include reactions. Unique means only one preset uses this move.',animations:'All CAT records, including duplicate IDs and unsupported entries. Search an archive, move name or ID. A format number indicates a native clip header, without guaranteeing playback.',move_locks:'The game checks 11 move IDs, including one taunt. The award routine at 0x800E1A68 scans the bits in order and clears the first set bit. Exact gameplay prerequisites remain unverified.',arenas:'Save status uses the permanent exhibition byte. Alternate mode uses 0x42B. A set progress bit at 0x3BA records progress. Reward masks follow the three rows in the game code.',doors:'16 destination checks use the runtime arena mask. A set bit blocks the transition. Other checks still apply. The 14 negative destinations and one zero object ID are retained for research. No independent door save flags are confirmed.',parts:'Search by wrestler, costume or part. Preset use does not establish an unlock requirement. The list includes placeholders, NONE and length controls. Independent part flags remain unverified.',costume_locks:'19 costumes share 12 bits. The internal ID selects the lock bit. The roster index selects the costume archive. Two costumes on the same bit unlock together.',costumes:'All 64 roster entries and their four presets. A blank flag means that the costume is absent from the costume lock table.',moves:'All 557 records from wrestler.pch, including base actions, partner animations and the no-move entry. These are not all selectable moves.'};
-const links={};for(const [g,i,n] of data.usage){let c=data.costumes[n];(links[g+'_'+i]??=[]).push(c.wrestler+' / '+c.costume)}
+const tabs={roster:'Roster',persona_outfits:'Personas & templates',other_names:'Other names',identity_leads:'Wrestler leads',...(data.media_index?{media_index:'Portraits & test assets'}:{}),...(data.caw_files?{caw_files:'CAW textures'}:{}),unlisted_clips:'Unlisted clips',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
+const tips={
+caw_files:'CAW_PSX.BIG inventory. Selector names are inferred. Costume matches use identical SHA-256 of stored bytes when COSTUMES.BIG is supplied. A blank match does not prove a file is unused.',
+persona_outfits:'One row per outfit. Search either roster name, persona, model, part, texture or move. Slots start at zero. Moves belong to the parent roster record. Character and costume flags are separate.',
+other_names:'FLUFF.OVR nickname pointers, resource keys and default scores. Byte 26 is compared numerically with roster IDs. A match does not establish an alias.',
+identity_leads:'Research hypotheses only. The animation codes and CAW labels are on disc. The suggested people are unverified. Blank hits mean no contiguous ASCII match for the search name in the listed files.',
+media_index:'Numeric portrait tags and pinup filenames match internal IDs. Unassigned graphics have no numeric link. A test filename alone cannot establish whether the game loads it.',
+unlisted_clips:'CAT IDs beyond the move table. These records have no established character ownership or menu assignment.',
+roster:'Search a wrestler, move, costume, texture or CAT filename. Save state shows the character bit only. Portrait ordinals use SHPP labels. XA filenames match numerically and remain unverified. A shared preset means identical default assignments.',assigned_moves:'One row per wrestler and distinct assigned move. Fields 0–153 come from the main list. Field 154 is the separate move at +0x1EE. Linked IDs may include reactions. Unique means only one preset uses this move.',animations:'All CAT records, including duplicate IDs and unsupported entries. Search an archive, move name or ID. A format number indicates a native clip header, without guaranteeing playback.',move_locks:'The game checks 11 move IDs, including one taunt. The award routine at 0x800E1A68 scans the bits in order and clears the first set bit. Exact gameplay prerequisites remain unverified.',arenas:'Save status uses the permanent exhibition byte. Alternate mode uses 0x42B. A set progress bit at 0x3BA records progress. Reward masks follow the three rows in the game code.',doors:'16 destination checks use the runtime arena mask. A set bit blocks the transition. Other checks still apply. The 14 negative destinations and one zero object ID are retained for research. No independent door save flags are confirmed.',parts:'Search by wrestler, costume or part. Preset use does not establish an unlock requirement. The list includes placeholders, NONE and length controls. Search “No preset selection” for entries absent from default outfits. File candidates use family and hex index. Identical layers match stored bytes. Independent part flags remain unverified.',costume_locks:'19 costumes share 12 bits. The internal ID selects the lock bit. The roster index selects the costume archive. Two costumes on the same bit unlock together.',costumes:'All 64 roster entries and their four presets. A blank flag means that the costume is absent from the costume lock table.',moves:'All 557 records from wrestler.pch, including base actions, partner animations and the no-move entry. These are not all selectable moves.'};
+const aliases=data.persona_outfits.map(i=>[i.short_name,i.persona,i.code].join(' / '));
+const names=data.roster.map(r=>[...new Set(aliases.slice(4*r.roster_index,4*r.roster_index+4))].join(' · '));
+const links={};for(const [g,i,n] of data.usage){let c=data.costumes[n];(links[g+'_'+i]??=[]).push(c.wrestler+' / '+c.costume+' / '+aliases[n])}
 for(let p of data.parts){delete p.wrestlers;p.presets=(links[p.group_id+'_'+p.menu_index]||[]).join(' · ')}
 const refs={}, users={}, partNames={}, outfitParts={}, files={};
 for(const p of data.parts)partNames[p.group_id+'_'+p.menu_index]=p.category+' / '+p.part;
@@ -49,19 +62,29 @@ for(const [a,b] of data.partners)(refs[a]??=[]).push(b+' '+data.moves[b].name);
 for(const [w,id] of data.assigned)(users[id]??=[]).push(w);
 data.assigned_moves=data.assigned.map(([w,id,fields,entry])=>{
  let r=data.roster[w],m=data.moves[id];
- return {wrestler:r.wrestler,move_id:id,name:m.name,animation:m.animation,archive:r.archive,entry,fields,usage:users[id].length===1?'Unique':'Shared',linked:(refs[id]||[]).join(' · '),other_users:users[id].filter(i=>i!==w).map(i=>data.roster[i].wrestler).join(' · ')}
+ return {wrestler:r.wrestler,aliases:names[w],move_id:id,name:m.name,animation:m.animation,archive:r.archive,entry,fields,usage:users[id].length===1?'Unique':'Shared',linked:(refs[id]||[]).join(' · '),other_users:users[id].filter(i=>i!==w).map(i=>data.roster[i].wrestler).join(' · ')}
 });
 data.animations=data.clips.map(([archive,entry,move_id,format])=>({archive,entry,move_id,name:data.moves[move_id]?.name,animation:data.moves[move_id]?.animation,format}));
 for(const c of data.costumes){
- const n=c.roster_index*4+c.slot;c.textures=(files[n]||[]).join(' · ');c.parts=(outfitParts[n]||[]).join(' · ');
+ const n=c.roster_index*4+c.slot;c.aliases=aliases[n];c.textures=(files[n]||[]).join(' · ');c.parts=(outfitParts[n]||[]).join(' · ');
 }
 for(const r of data.roster){
  const outfits=data.costumes.filter(c=>c.roster_index===r.roster_index), moves=data.assigned_moves.filter(m=>m.wrestler===r.wrestler);
+ r.aliases=names[r.roster_index];
  r.costumes=outfits.map(c=>c.costume+' / '+c.archive+' / '+c.body+' / '+c.hair+' / '+c.palette).join(' · ');
  r.moves=moves.map(m=>m.move_id+' '+m.name+' ('+m.animation+')').join(' · ');
  r.textures=[...new Set(outfits.flatMap(c=>c.textures.split(' · ')))].join(' · ');
  r.parts=[...new Set(outfits.flatMap(c=>c.parts.split(' · ')))].join(' · ');
 }
+for(const i of data.persona_outfits){
+ const c=data.costumes[i.roster_index*4+i.slot];
+ i.parts=c.parts;i.textures=c.textures;i.moves=data.roster[i.roster_index].moves;
+}
+for(const c of data.costume_locks)c.aliases=aliases[c.roster_index*4+c.slot];
+for(const m of data.media_index||[])m.aliases=data.roster.find(r=>r.internal_id===m.internal_id)?.aliases||'';
+const layerOwners={};
+for(const [n,texture] of data.layers)(layerOwners[texture]??=new Set()).add(data.costumes[n].wrestler+' / '+data.costumes[n].costume+' / '+aliases[n]);
+for(const t of data.caw_files||[])t.presets=[...new Set(t.identical_layers.split(' | ').flatMap(k=>[...(layerOwners[k]||[])]))].join(' · ');
 let key='roster',save=null;
 const states=r=>!save||!r.mask?'—':(save[Number(r.save_offset)]&Number(r.mask))?'Locked':'Unlocked';
 for(const [k,title] of Object.entries(tabs)){let b=document.createElement('button');b.textContent=title;b.onclick=()=>{key=k;$('#search').value='';$('#cat').value='';$('#state').selectedIndex=0;render()};b.dataset.key=k;$('nav').append(b)}
@@ -80,7 +103,7 @@ function render(){
  for(let c of cols){let th=document.createElement('th');th.textContent=c.replaceAll('_',' ').toUpperCase();h.append(th)}
  for(const r of list){let tr=$('tbody').insertRow();for(let c of cols){let td=tr.insertCell(),v=c==='save_state'?states(r):r[c];td.textContent=v==null||v===''?'—':v;
  if(c==='save_state')td.className=v==='Locked'?'locked':v==='Unlocked'?'open':'';
- if(['presets','moves','costumes','textures','parts','other_users','linked','default_users'].includes(c)&&v){td.className='wrap';let d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show '+c.replaceAll('_',' ');d.append(s,document.createTextNode(v));td.replaceChildren(d)}}}
+ if(['aliases','clips','presets','moves','costumes','textures','parts','other_users','linked','default_users'].includes(c)&&v){td.className='wrap';let d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show '+c.replaceAll('_',' ');d.append(s,document.createTextNode(v));td.replaceChildren(d)}}}
  $('.grid').scrollTop=0;$('.grid').scrollLeft=0;
 }
 for(let k of ['search','cat','state'])$('#'+k).oninput=render;
