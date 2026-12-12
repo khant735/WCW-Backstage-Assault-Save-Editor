@@ -351,7 +351,10 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 SendMessageW(s->region,CB_RESETCONTENT,0,0);
                 for(auto& r:s->regions){std::wstring n(r.name.begin(),r.name.end());SendMessageW(s->region,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n.c_str()));}
                 SendMessageW(s->region,CB_SETCURSEL,0,0);SendMessageW(s->mirror,BM_SETCHECK,BST_UNCHECKED,0);
-                std::wstring info(skin.palette_name.begin(),skin.palette_name.end());SetWindowTextW(s->info,info.c_str());
+                auto ids=c.appearance_ids();
+                 std::wstring info(skin.palette_name.begin(),skin.palette_name.end());
+                 info+=L" | Menu size "+std::to_wstring(c.preset[0])+L" | Native body "+std::to_wstring(ids.body)+L" | Native hair "+std::to_wstring(ids.hair);
+                 SetWindowTextW(s->info,info.c_str());
             }else if(LOWORD(wp)==6&&HIWORD(wp)==BN_CLICKED){
                 int i=selection(s->region);if(i<0||std::size_t(i)>=s->regions.size())throw std::runtime_error("Select a texture");
                 export_png_dialog(w,wcw::preview_region(s->regions[i],SendMessageW(s->mirror,BM_GETCHECK,0,0)==BST_CHECKED));

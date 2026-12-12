@@ -1,10 +1,16 @@
 #pragma once
 #include "roster_layers.hpp"
+#include "native_appearance_ids.hpp"
 #include "psx_disc.hpp"
 #include <iomanip>
 namespace wcw {
 struct RosterResource {std::string name,path;std::vector<std::uint8_t> data;};
-struct CostumeResources {std::vector<RosterResource> textures;std::vector<std::uint8_t> preset;};
+struct CostumeResources {
+    std::vector<RosterResource> textures;std::vector<std::uint8_t> preset;
+    NativeAppearanceIds appearance_ids(std::uint32_t flags=0) const {
+        return resolve_native_appearance(preset,flags);
+    }
+};
 struct SkinResources {std::string palette_name;std::vector<std::uint8_t> palette;std::vector<RosterResource> layers;};
 class RosterResources {
     const PSXDisc& disc;
