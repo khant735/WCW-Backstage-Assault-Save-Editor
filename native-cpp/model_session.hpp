@@ -12,6 +12,7 @@ struct ModelSession {
     uint32_t animation_ticks{};
     std::optional<std::array<std::array<double,3>,2>> animation_bounds;
     std::string animation_label;
+    std::function<std::wstring(uint32_t)> animation_diagnostic;
 };
 inline ModelSession load_model_session(const std::filesystem::path& path){
     ModelSession session;session.mesh=load_obj(path);

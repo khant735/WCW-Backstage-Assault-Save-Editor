@@ -93,8 +93,40 @@ to the beginning. It loops using a monotonic clock and a persistent
 host-visible off-screen Vulkan vertex buffer. Original UVs, triangle indices
 and atlas are retained; no renderer or texture recreation per animation
 frame. Direct presentation remains available for static previews only.
-CAT event data, root motion, exact PS1 screen-space link rendering, runtime offsets, collision,
-and original paired-opponent positioning remain to be reconstructed.
+CAT event data, applying root translation in match space, exact PS1
+screen-space link rendering, runtime offsets, collision, and original
+paired-opponent positioning remain to be reconstructed.
+
+### Root translation track
+
+All 4,753 native clips have exactly three mode-1 channels: group 26, axes
+0, 1 and 2. The other skeletal channels use separate rotation sampling.
+SLUS_012.74 80047F38–80047F40 stores the arithmetic (sample >> 5) and
+80048B20–80048B70 multiplies by 0xA1999, shifts right by 16, and stores
+signed halfwords. The viewer exposes those three decoded original numeric
+coordinates for each active clip in the animation window title. The
+source/root decoding is separate from the fixed in-place candidate pose.
+
+The complete-track audit verified 4,710 full root tracks, 388,845 readable
+frame samples and 247 out-of-bounds frames in 43 mode-1 axis-2 streams that
+request bits beyond the native clip's declared length in the final
+frames. For example, JJ.CAT entry 489 has a native extent of 1,974
+bytes and its Z stream needs 1,976 bytes for all 59 frames. Those
+extra bytes belong to the following payload area, which is not
+established as skeletal key data. The preview reports the root
+coordinate as unavailable at any affected frame without stopping
+valid rotation playback or interpreting trailing event bytes as
+translation keys.
+
+The converted GAME.OVR code calls 80047454 at 800B4CE4, 800C8DBC,
+and 800D7C54. The latter two callers use the decoded translation in
+opponent-relative calculations; 800D7C70 rotates the output by the
+opponent's orientation before the following position adjustment.
+This confirms the root track's use in relative placement, but the
+complete role dispatch, coordinate conventions, facing, state transitions,
+and application rules still need runtime verification. The comparison
+therefore displays both root tracks and retains a deliberate side-by-side
+layout instead of claiming authentic contact placement.
 
 ## Verification
 

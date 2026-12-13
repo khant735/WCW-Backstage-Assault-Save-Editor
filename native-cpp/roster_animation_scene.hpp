@@ -2,6 +2,8 @@
 #include "roster_model.hpp"
 #include "roster_cat_archive.hpp"
 #include <functional>
+#include <memory>
+#include "../native/vulkan/animation/wcw_cat_root.hpp"
 namespace wcw {
 using RosterVertices=std::vector<std::array<double,3>>;
 struct RosterBounds {
@@ -22,6 +24,7 @@ struct RosterPlayback {
     Mesh mesh;
     std::map<std::string,Image> textures;
     std::function<RosterVertices(uint32_t)> pose;
+    std::function<std::vector<std::optional<CatRootPosition>>(uint32_t)> root_positions;
     uint32_t ticks{};
     RosterBounds bounds;
 };
@@ -30,10 +33,19 @@ struct RosterPlayback {
 inline RosterPlayback roster_playback(RosterModel model,CatNative cat,const RosterModelBuilder& builder){
     RosterPlayback out;
     out.ticks=cat.duration()*2184u;
-    auto pose=[cat=std::move(cat),trig=builder.trig,base=builder.base,
+    auto clip=std::make_shared<const CatNative>(std::move(cat));
+    auto root_channels=cat_root_channels(*clip);
+    out.root_positions=[clip,root_channels,ticks=out.ticks](uint32_t tick){
+        tick=std::min((tick/2184)*2184,ticks-2184);
+        // Some original root streams extend past the declared native clip
+        // length at the final frames. Never read trailing event data as keys.
+        try{return std::vector<std::optional<CatRootPosition>>{sample_cat_root(*clip,root_channels,tick)};}
+        catch(const std::runtime_error&){return std::vector<std::optional<CatRootPosition>>{std::nullopt};}
+    };
+    auto pose=[clip,trig=builder.trig,base=builder.base,
         local=std::move(model.local),links=std::move(model.links),ids=model.ids,ticks=out.ticks](uint32_t tick){
         tick=std::min((tick/2184)*2184,ticks-2184);
-        auto transforms=sampleTransforms(cat,tick,base,{base[26],{0,0,0}},trig,originalOffsets);
+        auto transforms=sampleTransforms(*clip,tick,base,{base[26],{0,0,0}},trig,originalOffsets);
         return roster_pose_vertices(local,ids,transforms,links);
     };
     for(uint32_t t=0;t<out.ticks;t+=2184)out.bounds.include(pose(t));
@@ -63,6 +75,12 @@ inline RosterPlayback compare_roster_playback(RosterPlayback a,RosterPlayback b)
     b.bounds.shift_x(shift);
     out.bounds=a.bounds;out.bounds.include(b.bounds);
     out.ticks=std::max(a.ticks,b.ticks);
+    out.root_positions=[ra=std::move(a.root_positions),rb=std::move(b.root_positions)](uint32_t tick){
+        std::vector<std::optional<CatRootPosition>> out;
+        if(ra)out=ra(tick);
+        if(rb){auto x=rb(tick);out.insert(out.end(),x.begin(),x.end());}
+        return out;
+    };
     out.pose=[pa=std::move(a.pose),pb=std::move(b.pose),ta=a.ticks,tb=b.ticks,shift](uint32_t tick){
         auto va=pa(std::min(tick,ta-2184)),vb=pb(std::min(tick,tb-2184));
         va.reserve(va.size()+vb.size());for(auto v:vb){v[0]+=shift;va.push_back(v);}return va;

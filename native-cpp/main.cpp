@@ -489,6 +489,18 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                         session.animation_ticks=playback.ticks;
                         session.pose_vertices=std::move(playback.pose);
                         session.animation_bounds=std::array{playback.bounds.lo,playback.bounds.hi};
+                        session.animation_diagnostic=[roots=std::move(playback.root_positions)](uint32_t tick){
+                            std::wstring text;
+                            auto positions=roots(tick);
+                            for(size_t i=0;i<positions.size();++i){
+                                auto p=positions[i];
+                                if(i)text+=L" / ";
+                                text+=L"Root "+std::to_wstring(i+1);
+                                if(p)text+=L" ("+std::to_wstring((*p)[0])+L", "+std::to_wstring((*p)[1])+L", "+std::to_wstring((*p)[2])+L")";
+                                else text+=L" unavailable";
+                            }
+                            return text;
+                        };
                     }else{
                         session.mesh=std::move(model.mesh);
                         session.textures.emplace("roster",std::move(model.atlas));

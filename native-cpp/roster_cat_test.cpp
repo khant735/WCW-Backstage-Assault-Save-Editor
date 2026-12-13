@@ -20,6 +20,17 @@ static void synthetic(){
     auto c=roster_cat_clip(b,r[0]);check(c.duration()==2&&c.channels().size()==1&&c.sample(0,2184)==42,"CAT constant channel");
     bool rejected=false;try{roster_cat_clip(b,r[1]);}catch(const std::runtime_error&){rejected=true;}check(rejected,"non-animation record");
     b[8]=1;rejected=false;try{roster_cat_records(b);}catch(const std::runtime_error&){rejected=true;}check(rejected,"overlapping records");
+    check(cat_root_component(0)==0&&cat_root_component(31)==0&&cat_root_component(32)==10&&cat_root_component(-1)==-11,"root fixed-point rounding");
+    // Three constant mode-1 root channels with distinct axes.
+    Bytes root(40);root[1]=6;root[4]=8;root[8]=40;root[10]=3;root[14]=2;
+    for(unsigned i=0;i<3;++i){
+        uint32_t word=(26u<<27)|(i<<25)|(1u<<23);
+        for(unsigned j=0;j<4;++j)root[16+i*8+j]=uint8_t(word>>(j*8));
+        uint16_t raw=uint16_t(int16_t(32*(int(i)-1)));
+        root[20+i*8]=uint8_t(raw);root[21+i*8]=uint8_t(raw>>8);
+    }
+    CatNative root_clip(root);
+    check(sample_cat_root(root_clip,cat_root_channels(root_clip),0)==CatRootPosition{-11,0,10},"root track axes");
     // Minimal valid wrestler.pch layout with explicit duplicate assignment,
     // extra field, move name and link. No game data required for this test.
     constexpr size_t pool=0xd344,table=0x9654;
@@ -116,6 +127,22 @@ static void disc_test(const char* path){
     auto links=catalog.linked_clips(jj[0]);
     check(std::any_of(links.begin(),links.end(),[](auto l){return l.id==267&&l.field==14;}),"Stroke linked defense");
     auto link=*std::find_if(links.begin(),links.end(),[](auto l){return l.id==267&&l.field==14;});
+    // Real native seam blend must alter only linked source vertices.
+    auto seam=builder.build(30,0);auto stroke=catalog.load(jj[0]);
+    auto tr=sampleTransforms(stroke,(stroke.duration()/2)*2184,builder.base,{builder.base[26],{0,0,0}},builder.trig,originalOffsets);
+    auto raw=roster_pose_vertices(seam.local,seam.ids,tr);
+    auto adjusted=roster_pose_vertices(seam.local,seam.ids,tr,seam.links);
+    std::set<size_t> linked_sources;size_t modified=0;
+    for(auto l:seam.links){linked_sources.insert(l.source);if(l.weight==128)check(raw[l.source]==adjusted[l.source],"original full source weight");}
+    for(size_t i=0;i<raw.size();++i)if(raw[i]!=adjusted[i]){check(linked_sources.contains(i),"unexpected seam change");++modified;}
+    check(modified>0,"real animation seam motion");
+    // A partial root track must not abort an otherwise supported animation.
+    auto partial_indices=catalog.find("jj.cat",489);
+    check(partial_indices.size()==1,"partial root reference");
+    auto partial=roster_playback(builder.build(30,0),catalog.load(partial_indices[0]),builder);
+    check(partial.root_positions(0).at(0).has_value(),"initial root readable");
+    check(!partial.root_positions(partial.ticks-2184).at(0).has_value(),"final root unavailable");
+    check(partial.pose(partial.ticks-2184).size()==partial.mesh.vertices.size(),"partial root rotation still playable");
     auto a=roster_playback(builder.build(30,0),catalog.load(jj[0]),builder);
     auto b=roster_playback(builder.build(1,1,0,1),catalog.load(link.index),builder);
     auto na=a.mesh.vertices.size(),nb=b.mesh.vertices.size();
@@ -124,6 +151,7 @@ static void disc_test(const char* path){
     auto pair=compare_roster_playback(std::move(a),std::move(b));
     check(pair.mesh.vertices.size()==na+nb&&pair.mesh.faces.size()==nfaces&&pair.ticks==ticks&&pair.textures.size()==2,"comparison scene");
     check(pair.pose(0)==pair.mesh.vertices,"initial comparison frame");
+    check(pair.root_positions(0).size()==2,"two independent root tracks");
     for(uint32_t tick=0;tick<ticks;tick+=2184){
         auto vertices=pair.pose(tick);
         check(vertices.size()==na+nb,"comparison vertex count");
@@ -139,8 +167,22 @@ static void disc_test(const char* path){
     std::cout<<"Jarrett Stroke / linked defense: synchronized comparison and separate 256x256 textures verified\n";
     auto model=builder.build(0,0);unsigned good=0,motion=0;uint64_t frames=0;
     std::set<std::pair<std::string,uint32_t>> unsupported;
+    unsigned root_tracks=0,partial_roots=0;uint64_t root_frames=0,missing_root_frames=0;
     check(catalog.entries().size()==4753,"original CAT catalogue size");
     for(size_t i=0;i<catalog.entries().size();++i){
+        // Root translations are separate from pose channels, including the
+        // nine clips that currently have unsupported rotation timing maps.
+        auto rootcat=catalog.load(i);auto channels=cat_root_channels(rootcat);
+        bool partial=false;
+        for(unsigned f=0;f<rootcat.duration();++f){
+            try{(void)sample_cat_root(rootcat,channels,f*2184);++root_frames;}
+            catch(const std::runtime_error& e){
+                check(std::string(e.what())=="CAT bounds","unexpected root decoder error");
+                partial=true;++missing_root_frames;
+            }
+        }
+        if(partial)++partial_roots;
+        ++root_tracks;
         try{
             auto cat=catalog.load(i);builder.sample(model,cat,0);auto initial=model.mesh.vertices;
             bool moves=false;
@@ -150,6 +192,8 @@ static void disc_test(const char* path){
             const auto& r=catalog.entries()[i];unsupported.emplace(r.archive,r.record.id);
         }
     }
+    check(root_tracks==4753&&partial_roots==43&&root_frames==388845&&missing_root_frames==247,"root track coverage");
+    std::cout<<root_tracks<<" root tracks, "<<root_tracks-partial_roots<<" complete; "<<root_frames<<" readable frame samples, "<<missing_root_frames<<" out-of-bounds frames in "<<partial_roots<<" tracks\n";
     const std::set<std::pair<std::string,uint32_t>> expected={
         {"base.cat",37},{"base.cat",44},{"base.cat",111},{"base.cat",113},{"base.cat",120},
         {"base.cat",122},{"base.cat",131},{"base.cat",142},{"idle.cat",37}};
