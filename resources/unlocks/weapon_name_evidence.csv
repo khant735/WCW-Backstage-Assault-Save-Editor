@@ -1,0 +1,10 @@
+name,context,source,source_offset,source_address,object_id,save_offset
+Sink,Environmental clue,FLUFF.OVR,0x3408,0x800B4F28,,
+Briefcase,Weapon hint,FLUFF.OVR,0x3434,0x800B4F54,,
+Chair,Weapon hint (wordplay),FLUFF.OVR,0x345C,0x800B4F7C,,
+Fire,Environmental hazard,FLUFF.OVR,0x34A0,0x800B4FC0,,
+Television,Weapon hint,FLUFF.OVR,0x34D4,0x800B4FF4,,
+Table,Breakable object hint,FLUFF.OVR,0x3564,0x800B5084,,
+Forklift,Arena tagline,FLUFF.OVR,0x3940,0x800B5460,,
+Weapon diversity,Statistics label,FLUFF.OVR,0x4584,0x800B60A4,,
+New weapon used,Statistics message,FLUFF.OVR,0x7008,0x800B8B28,,

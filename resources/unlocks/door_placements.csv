@@ -1,0 +1,31 @@
+arena_id,arena,room_index,ordinal,placement_address,object_id,model_id,animation_class,animation_family,object_kind,interactive,raw_01,x,y,z,raw_08,raw_0a,raw_0c,bse_ordinals,linked_door_id,door_destination,door_status,row_id,destination_raw,destination_arena_id,runtime_address,runtime_mask
+0,TRUCK ARENA,0,4,0x800EEC08,32,0,0,None,1,0,0,90,-6,254,0,0,0,,63,LOADING BAY,"Destination gate, set blocks transition",28,4,5,0x80095E3C,0x20
+0,TRUCK ARENA,0,5,0x800EEC16,31,137,0,None,1,0,0,-50,-6,254,0,0,0,,125,LOCKER ROOMS,"Destination gate, set blocks transition",0,5,4,0x80095E3C,0x10
+1,BATHROOMS,0,8,0x800EEF34,39,146,0,None,1,0,0,-260,-4,-107,0,0,0,,43,,No arena destination,2,-1,,,
+1,BATHROOMS,0,9,0x800EEF42,38,145,0,None,1,0,0,136,-4,124,0,0,0,,121,LOCKER ROOMS,"Destination gate, set blocks transition",1,5,4,0x80095E3C,0x10
+1,BATHROOMS,1,8,0x800EF008,41,148,0,None,1,0,0,-179,-4,-54,0,0,0,,78,MEDIA CENTER,"Destination gate, set blocks transition",4,3,3,0x80095E3C,0x08
+1,BATHROOMS,1,9,0x800EF016,40,147,0,None,1,0,0,-106,-7,125,0,0,0,,42,,No arena destination,3,-1,,,
+1,BATHROOMS,2,3,0x800EF04E,43,150,0,None,1,0,0,-152,-8,-53,0,0,0,,39,,No arena destination,6,-1,,,
+1,BATHROOMS,2,4,0x800EF05C,42,149,0,None,1,0,0,27,-3,124,0,0,0,,40,,No arena destination,5,-1,,,
+2,BLOCK,0,7,0x800EF12E,61,165,0,None,1,0,0,-177,-4,152,0,0,0,,104,LOADING BAY,"Destination gate, set blocks transition",8,4,5,0x80095E3C,0x20
+2,BLOCK,0,8,0x800EF13C,60,164,0,None,1,0,0,183,-4,152,0,0,0,,62,,No arena destination,7,-1,,,
+2,BLOCK,1,8,0x800EF2FC,62,166,0,None,1,0,0,-151,-7,104,0,0,0,,60,,No arena destination,9,-1,,,
+2,BLOCK,1,9,0x800EF30A,63,167,0,None,1,0,0,151,-6,104,0,0,0,,153,PARKING GARAGE,"Destination gate, set blocks transition",10,6,6,0x80095E3C,0x40
+3,MEDIA CENTER,0,11,0x800EF3CE,79,181,0,None,1,0,0,259,-7,165,0,0,0,,80,,No arena destination,12,-1,,,
+3,MEDIA CENTER,0,12,0x800EF3DC,78,180,0,None,1,0,0,-260,-7,165,0,0,0,,41,BATHROOMS,"Destination gate, set blocks transition",11,1,1,0x80095E3C,0x02
+3,MEDIA CENTER,1,14,0x800EF564,81,183,0,None,1,0,0,-259,-5,-109,0,0,0,,150,PARKING GARAGE,"Destination gate, set blocks transition",14,6,6,0x80095E3C,0x40
+3,MEDIA CENTER,1,15,0x800EF572,80,182,0,None,1,0,0,259,-5,-109,0,0,0,,79,,No arena destination,13,-1,,,
+4,LOCKER ROOMS,0,9,0x800EF67E,103,195,0,None,1,0,0,260,-7,134,0,0,0,,105,,No arena destination,16,-1,,,
+4,LOCKER ROOMS,0,10,0x800EF68C,102,194,0,None,1,0,0,-260,-7,84,0,0,0,,32,TRUCK ARENA,"Destination gate, set blocks transition",15,0,0,0x80095E3C,0x01
+4,LOCKER ROOMS,1,5,0x800EF7DE,106,197,0,None,1,0,0,97,-5,-3,0,0,0,,32,LOCKER ROOMS,"Destination gate, set blocks transition",29,5,4,0x80095E3C,0x10
+4,LOCKER ROOMS,1,6,0x800EF7EC,105,197,0,None,1,0,0,26,-6,124,0,0,0,,103,,No arena destination,18,-1,,,
+4,LOCKER ROOMS,1,7,0x800EF7FA,104,196,0,None,1,0,0,-97,-3,4,0,0,0,,61,BLOCK,"Destination gate, set blocks transition",17,2,2,0x80095E3C,0x04
+5,LOADING BAY,0,2,0x800EF86C,122,206,0,None,1,0,0,205,-4,28,0,0,0,,123,,No arena destination,20,-1,,,
+5,LOADING BAY,0,3,0x800EF87A,121,205,0,None,1,0,0,-205,-4,28,0,0,0,,38,BATHROOMS,"Destination gate, set blocks transition",19,1,1,0x80095E3C,0x02
+5,LOADING BAY,1,4,0x800EF994,125,209,0,None,1,0,0,-136,-5,-151,0,0,0,,124,TRUCK ARENA,"Destination gate, set blocks transition",23,0,0,0x80095E3C,0x01
+5,LOADING BAY,1,5,0x800EF9A2,124,208,0,None,1,0,0,132,-5,-151,0,0,0,,106,LOADING BAY,"Destination gate, set blocks transition",22,4,5,0x80095E3C,0x20
+5,LOADING BAY,1,6,0x800EF9B0,123,207,0,None,1,0,0,205,-7,77,0,0,0,,122,,No arena destination,21,-1,,,
+6,PARKING GARAGE,0,11,0x800EFB46,151,224,0,None,1,0,0,-259,-10,-80,0,0,0,,81,,No arena destination,25,-1,,,
+6,PARKING GARAGE,0,12,0x800EFB54,150,223,0,None,1,0,0,0,-13,151,0,0,0,,31,MEDIA CENTER,"Destination gate, set blocks transition",24,3,3,0x80095E3C,0x08
+6,PARKING GARAGE,1,12,0x800EFC7C,153,226,0,None,1,0,0,-151,-6,27,0,0,0,,151,BLOCK,"Destination gate, set blocks transition",27,2,2,0x80095E3C,0x04
+6,PARKING GARAGE,1,13,0x800EFC8A,152,225,0,None,1,0,0,23,-6,-97,0,0,0,,152,,No arena destination,26,-1,,,

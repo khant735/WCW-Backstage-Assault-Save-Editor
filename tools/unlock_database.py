@@ -454,6 +454,10 @@ def build(folder):
     cross_reference(tables,folder,pch,data,presets)
     identity_index(tables,folder,pch,f,game)
     audit_roster(tables,folder,pch,data,presets)
+    from arena_objects import decode
+    model_members = big_members(checked(folder/'MOD3D.BIG',
+        'b43e5f559290088a0062ba566b6e57a3fa5dbfac65afa0000b8ec018124061bb')) if (folder/'MOD3D.BIG').exists() else None
+    decode(tables, game, model_members, f)
     return tables
 
 
@@ -474,6 +478,20 @@ def write(tables, out):
         db.execute('CREATE UNIQUE INDEX outfit ON costumes(roster_index,slot)')
         db.execute('CREATE INDEX part_usage ON preset_links(group_id,menu_index)')
         db.executescript("""
+            CREATE UNIQUE INDEX object_key ON arena_objects(object_id);
+            CREATE UNIQUE INDEX room_key ON arena_rooms(arena_id,room_index);
+            CREATE UNIQUE INDEX placement_key ON arena_placements(arena_id,room_index,ordinal);
+            CREATE INDEX placement_object ON arena_placements(object_id);
+            CREATE VIEW weapon_placements AS
+                SELECT p.*,o.linked_object_id,o.multiplier_27,o.field_0b
+                FROM arena_placements p JOIN arena_objects o USING(object_id)
+                WHERE o.interactive=1 AND o.animation_class<>0;
+            CREATE VIEW weapon_moves AS
+                SELECT o.object_id,o.model_id,o.animation_family,o.placements,d.action,d.move_id,d.move_name,d.animation
+                FROM weapon_objects o JOIN weapon_animation_dispatch d USING(animation_class);
+            CREATE VIEW door_placements AS
+                SELECT p.*,d.row_id,d.destination_raw,d.arena_id AS destination_arena_id,d.runtime_address,d.runtime_mask
+                FROM arena_placements p JOIN doors d USING(object_id) WHERE d.object_id<>0;
             CREATE UNIQUE INDEX roster_row ON roster(roster_index);
             CREATE UNIQUE INDEX character_id ON roster(internal_id);
             CREATE UNIQUE INDEX move_key ON moves(move_id);
@@ -539,6 +557,14 @@ def write(tables, out):
             raise ValueError('Unresolved animation reference')
         if db.execute('SELECT count(*) FROM related_clips WHERE archive IS NULL').fetchone()[0]:
             raise ValueError('Unresolved linked clip')
+        for name,order in [('weapon_placements','arena_id,room_index,ordinal'),
+                           ('weapon_moves','object_id,move_id,action'),
+                           ('door_placements','arena_id,room_index,ordinal')]:
+            cursor=db.execute(f'SELECT * FROM {name} ORDER BY {order}')
+            with (out/(name+'.csv')).open('w',newline='',encoding='utf-8') as target:
+                writer=csv.writer(target,lineterminator='\n')
+                writer.writerow([field[0] for field in cursor.description])
+                writer.writerows(cursor)
         db.commit()
         with sqlite3.connect(path) as disk:
             db.backup(disk)

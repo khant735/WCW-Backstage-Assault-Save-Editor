@@ -31,6 +31,26 @@ def check(path):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='caw_texture_users'").fetchone():
         expect("SELECT count(*),count(wrestler) FROM caw_texture_users WHERE candidate_selectors LIKE '%CHAVO%'",
                [(2,0)])
+    expect('SELECT count(*),count(DISTINCT object_id) FROM arena_objects',[(170,170)])
+    expect('SELECT count(*),count(DISTINCT arena_id) FROM arena_rooms',[(14,7)])
+    expect('SELECT count(*),count(DISTINCT object_id) FROM arena_placements',[(306,143)])
+    expect('SELECT count(*),count(DISTINCT model_id) FROM weapon_objects',[(60,57)])
+    expect('SELECT count(*),count(DISTINCT object_id),count(DISTINCT model_id) FROM weapon_placements',
+           [(99,52,50)])
+    expect('SELECT animation_family,count(*),count(DISTINCT object_id) FROM weapon_placements GROUP BY animation_family ORDER BY animation_family',
+           [('Bat',18,11),('Box',72,36),('Chair',9,5)])
+    expect('SELECT count(*),count(DISTINCT object_id) FROM door_placements',[(30,30)])
+    expect("SELECT move_id FROM weapon_animation_dispatch WHERE action='Pick up' ORDER BY animation_class",
+           [(37,),(118,),(141,),(130,)])
+    expect("SELECT move_id FROM weapon_animation_dispatch WHERE action='Wall pickup' ORDER BY animation_class",
+           [(37,),(115,),(127,),(127,)])
+    expect('SELECT count(*) FROM weapon_moves',[(780,)])
+    expect('SELECT count(*) FROM weapon_name_evidence WHERE object_id IS NOT NULL OR save_offset IS NOT NULL',[(0,)])
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='arena_bse_models'").fetchone():
+        expect('SELECT count(*),count(DISTINCT model_id),count(base_ordinal) FROM arena_bse_models',[(363,132,151)])
+        expect("SELECT count(*) FROM weapon_placements WHERE bse_ordinals IS NULL OR bse_ordinals=''",[(0,)])
+    else:
+        expect('SELECT count(bse_ordinals) FROM arena_placements',[(0,)])
     db.close()
     print('Verified',path)
 

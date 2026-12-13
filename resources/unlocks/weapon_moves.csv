@@ -1,0 +1,781 @@
+object_id,model_id,animation_family,placements,action,move_id,move_name,animation
+18,79,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+18,79,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+18,79,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+18,79,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+18,79,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+18,79,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+18,79,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+18,79,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+18,79,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+18,79,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+18,79,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+18,79,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+18,79,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+19,10,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+19,10,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+19,10,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+19,10,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+19,10,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+19,10,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+19,10,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+19,10,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+19,10,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+19,10,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+19,10,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+19,10,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+19,10,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+20,5,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+20,5,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+20,5,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+20,5,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+20,5,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+20,5,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+20,5,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+20,5,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+20,5,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+20,5,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+20,5,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+20,5,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+20,5,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+21,4,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+21,4,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+21,4,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+21,4,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+21,4,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+21,4,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+21,4,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+21,4,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+21,4,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+21,4,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+21,4,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+21,4,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+21,4,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+22,3,Chair,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+22,3,Chair,1,Side swing,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+22,3,Chair,1,Drop,138,FO - Chair Drop - C,CHRDRP
+22,3,Chair,1,Overhead,139,FO - Chair Over Head - C,CHR2HEDA
+22,3,Chair,1,Overhead (downed opponent),140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+22,3,Chair,1,Pick up,141,FO - Chair Pick Up - C,CHRPCKUP
+22,3,Chair,1,Movement lookup A,142,FO - Chair Run - C,CHR2RUN
+22,3,Chair,1,Movement lookup B,142,FO - Chair Run - C,CHR2RUN
+22,3,Chair,1,Shuffle,143,FO - Chair Shuffle - C,CHRSHUF
+22,3,Chair,1,Stab,144,FO - Chair Stab - C,CHR2STAB
+22,3,Chair,1,Ready stance,145,FO - Chair Stance - C,CHAIR
+22,3,Chair,1,Walk backward,146,FO - Chair Walk Backward - C,CHRBACK
+22,3,Chair,1,Walk forward,147,FO - Chair Walk Forward - C,CHRWLK
+23,24,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+23,24,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+23,24,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+23,24,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+23,24,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+23,24,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+23,24,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+23,24,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+23,24,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+23,24,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+23,24,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+23,24,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+23,24,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+24,9,Bat,1,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+24,9,Bat,1,Drop,114,FO - Bat Drop - B,BATDROP
+24,9,Bat,1,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+24,9,Bat,1,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+24,9,Bat,1,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+24,9,Bat,1,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+24,9,Bat,1,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+24,9,Bat,1,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+24,9,Bat,1,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+24,9,Bat,1,Stab,121,FO - Bat Stab - B,BAT2STAB
+24,9,Bat,1,Ready stance,122,FO - Bat Stance - B,BAT
+24,9,Bat,1,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+24,9,Bat,1,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+25,81,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+25,81,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+25,81,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+25,81,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+25,81,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+25,81,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+25,81,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+25,81,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+25,81,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+25,81,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+25,81,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+25,81,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+25,81,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+26,7,Box,6,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+26,7,Box,6,Drop,126,FO - Box Drop - BX,BOXDROP
+26,7,Box,6,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+26,7,Box,6,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+26,7,Box,6,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+26,7,Box,6,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+26,7,Box,6,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+26,7,Box,6,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+26,7,Box,6,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+26,7,Box,6,Stab,133,FO - Box Stab - BX,BOXSTAB
+26,7,Box,6,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+26,7,Box,6,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+26,7,Box,6,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+27,34,Bat,1,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+27,34,Bat,1,Drop,114,FO - Bat Drop - B,BATDROP
+27,34,Bat,1,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+27,34,Bat,1,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+27,34,Bat,1,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+27,34,Bat,1,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+27,34,Bat,1,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+27,34,Bat,1,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+27,34,Bat,1,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+27,34,Bat,1,Stab,121,FO - Bat Stab - B,BAT2STAB
+27,34,Bat,1,Ready stance,122,FO - Bat Stance - B,BAT
+27,34,Bat,1,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+27,34,Bat,1,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+28,20,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+28,20,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+28,20,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+28,20,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+28,20,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+28,20,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+28,20,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+28,20,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+28,20,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+28,20,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+28,20,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+28,20,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+28,20,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+29,12,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+29,12,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+29,12,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+29,12,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+29,12,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+29,12,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+29,12,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+29,12,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+29,12,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+29,12,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+29,12,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+29,12,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+29,12,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+30,80,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+30,80,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+30,80,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+30,80,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+30,80,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+30,80,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+30,80,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+30,80,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+30,80,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+30,80,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+30,80,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+30,80,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+30,80,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+33,142,Chair,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+33,142,Chair,4,Side swing,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+33,142,Chair,4,Drop,138,FO - Chair Drop - C,CHRDRP
+33,142,Chair,4,Overhead,139,FO - Chair Over Head - C,CHR2HEDA
+33,142,Chair,4,Overhead (downed opponent),140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+33,142,Chair,4,Pick up,141,FO - Chair Pick Up - C,CHRPCKUP
+33,142,Chair,4,Movement lookup A,142,FO - Chair Run - C,CHR2RUN
+33,142,Chair,4,Movement lookup B,142,FO - Chair Run - C,CHR2RUN
+33,142,Chair,4,Shuffle,143,FO - Chair Shuffle - C,CHRSHUF
+33,142,Chair,4,Stab,144,FO - Chair Stab - C,CHR2STAB
+33,142,Chair,4,Ready stance,145,FO - Chair Stance - C,CHAIR
+33,142,Chair,4,Walk backward,146,FO - Chair Walk Backward - C,CHRBACK
+33,142,Chair,4,Walk forward,147,FO - Chair Walk Forward - C,CHRWLK
+34,23,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+34,23,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+34,23,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+34,23,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+34,23,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+34,23,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+34,23,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+34,23,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+34,23,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+34,23,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+34,23,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+34,23,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+34,23,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+35,90,Box,3,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+35,90,Box,3,Drop,126,FO - Box Drop - BX,BOXDROP
+35,90,Box,3,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+35,90,Box,3,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+35,90,Box,3,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+35,90,Box,3,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+35,90,Box,3,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+35,90,Box,3,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+35,90,Box,3,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+35,90,Box,3,Stab,133,FO - Box Stab - BX,BOXSTAB
+35,90,Box,3,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+35,90,Box,3,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+35,90,Box,3,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+45,14,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+45,14,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+45,14,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+45,14,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+45,14,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+45,14,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+45,14,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+45,14,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+45,14,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+45,14,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+45,14,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+45,14,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+45,14,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+48,59,Bat,0,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+48,59,Bat,0,Drop,114,FO - Bat Drop - B,BATDROP
+48,59,Bat,0,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+48,59,Bat,0,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+48,59,Bat,0,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+48,59,Bat,0,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+48,59,Bat,0,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+48,59,Bat,0,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+48,59,Bat,0,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+48,59,Bat,0,Stab,121,FO - Bat Stab - B,BAT2STAB
+48,59,Bat,0,Ready stance,122,FO - Bat Stance - B,BAT
+48,59,Bat,0,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+48,59,Bat,0,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+49,61,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+49,61,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+49,61,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+49,61,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+49,61,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+49,61,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+49,61,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+49,61,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+49,61,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+49,61,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+49,61,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+49,61,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+49,61,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+52,62,Box,4,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+52,62,Box,4,Drop,126,FO - Box Drop - BX,BOXDROP
+52,62,Box,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+52,62,Box,4,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+52,62,Box,4,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+52,62,Box,4,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+52,62,Box,4,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+52,62,Box,4,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+52,62,Box,4,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+52,62,Box,4,Stab,133,FO - Box Stab - BX,BOXSTAB
+52,62,Box,4,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+52,62,Box,4,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+52,62,Box,4,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+53,70,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+53,70,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+53,70,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+53,70,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+53,70,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+53,70,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+53,70,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+53,70,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+53,70,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+53,70,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+53,70,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+53,70,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+53,70,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+54,86,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+54,86,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+54,86,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+54,86,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+54,86,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+54,86,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+54,86,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+54,86,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+54,86,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+54,86,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+54,86,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+54,86,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+54,86,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+73,107,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+73,107,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+73,107,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+73,107,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+73,107,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+73,107,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+73,107,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+73,107,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+73,107,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+73,107,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+73,107,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+73,107,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+73,107,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+74,4,Box,3,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+74,4,Box,3,Drop,126,FO - Box Drop - BX,BOXDROP
+74,4,Box,3,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+74,4,Box,3,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+74,4,Box,3,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+74,4,Box,3,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+74,4,Box,3,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+74,4,Box,3,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+74,4,Box,3,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+74,4,Box,3,Stab,133,FO - Box Stab - BX,BOXSTAB
+74,4,Box,3,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+74,4,Box,3,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+74,4,Box,3,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+75,108,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+75,108,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+75,108,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+75,108,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+75,108,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+75,108,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+75,108,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+75,108,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+75,108,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+75,108,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+75,108,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+75,108,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+75,108,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+76,110,Box,4,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+76,110,Box,4,Drop,126,FO - Box Drop - BX,BOXDROP
+76,110,Box,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+76,110,Box,4,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+76,110,Box,4,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+76,110,Box,4,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+76,110,Box,4,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+76,110,Box,4,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+76,110,Box,4,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+76,110,Box,4,Stab,133,FO - Box Stab - BX,BOXSTAB
+76,110,Box,4,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+76,110,Box,4,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+76,110,Box,4,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+77,11,Chair,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+77,11,Chair,2,Side swing,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+77,11,Chair,2,Drop,138,FO - Chair Drop - C,CHRDRP
+77,11,Chair,2,Overhead,139,FO - Chair Over Head - C,CHR2HEDA
+77,11,Chair,2,Overhead (downed opponent),140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+77,11,Chair,2,Pick up,141,FO - Chair Pick Up - C,CHRPCKUP
+77,11,Chair,2,Movement lookup A,142,FO - Chair Run - C,CHR2RUN
+77,11,Chair,2,Movement lookup B,142,FO - Chair Run - C,CHR2RUN
+77,11,Chair,2,Shuffle,143,FO - Chair Shuffle - C,CHRSHUF
+77,11,Chair,2,Stab,144,FO - Chair Stab - C,CHR2STAB
+77,11,Chair,2,Ready stance,145,FO - Chair Stance - C,CHAIR
+77,11,Chair,2,Walk backward,146,FO - Chair Walk Backward - C,CHRBACK
+77,11,Chair,2,Walk forward,147,FO - Chair Walk Forward - C,CHRWLK
+83,15,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+83,15,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+83,15,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+83,15,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+83,15,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+83,15,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+83,15,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+83,15,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+83,15,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+83,15,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+83,15,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+83,15,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+83,15,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+86,71,Box,4,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+86,71,Box,4,Drop,126,FO - Box Drop - BX,BOXDROP
+86,71,Box,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+86,71,Box,4,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+86,71,Box,4,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+86,71,Box,4,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+86,71,Box,4,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+86,71,Box,4,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+86,71,Box,4,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+86,71,Box,4,Stab,133,FO - Box Stab - BX,BOXSTAB
+86,71,Box,4,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+86,71,Box,4,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+86,71,Box,4,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+87,44,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+87,44,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+87,44,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+87,44,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+87,44,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+87,44,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+87,44,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+87,44,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+87,44,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+87,44,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+87,44,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+87,44,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+87,44,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+91,40,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+91,40,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+91,40,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+91,40,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+91,40,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+91,40,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+91,40,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+91,40,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+91,40,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+91,40,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+91,40,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+91,40,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+91,40,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+92,78,Chair,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+92,78,Chair,1,Side swing,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+92,78,Chair,1,Drop,138,FO - Chair Drop - C,CHRDRP
+92,78,Chair,1,Overhead,139,FO - Chair Over Head - C,CHR2HEDA
+92,78,Chair,1,Overhead (downed opponent),140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+92,78,Chair,1,Pick up,141,FO - Chair Pick Up - C,CHRPCKUP
+92,78,Chair,1,Movement lookup A,142,FO - Chair Run - C,CHR2RUN
+92,78,Chair,1,Movement lookup B,142,FO - Chair Run - C,CHR2RUN
+92,78,Chair,1,Shuffle,143,FO - Chair Shuffle - C,CHRSHUF
+92,78,Chair,1,Stab,144,FO - Chair Stab - C,CHR2STAB
+92,78,Chair,1,Ready stance,145,FO - Chair Stance - C,CHAIR
+92,78,Chair,1,Walk backward,146,FO - Chair Walk Backward - C,CHRBACK
+92,78,Chair,1,Walk forward,147,FO - Chair Walk Forward - C,CHRWLK
+95,6,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+95,6,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+95,6,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+95,6,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+95,6,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+95,6,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+95,6,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+95,6,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+95,6,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+95,6,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+95,6,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+95,6,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+95,6,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+96,18,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+96,18,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+96,18,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+96,18,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+96,18,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+96,18,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+96,18,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+96,18,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+96,18,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+96,18,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+96,18,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+96,18,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+96,18,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+109,13,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+109,13,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+109,13,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+109,13,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+109,13,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+109,13,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+109,13,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+109,13,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+109,13,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+109,13,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+109,13,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+109,13,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+109,13,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+111,73,Box,4,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+111,73,Box,4,Drop,126,FO - Box Drop - BX,BOXDROP
+111,73,Box,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+111,73,Box,4,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+111,73,Box,4,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+111,73,Box,4,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+111,73,Box,4,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+111,73,Box,4,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+111,73,Box,4,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+111,73,Box,4,Stab,133,FO - Box Stab - BX,BOXSTAB
+111,73,Box,4,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+111,73,Box,4,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+111,73,Box,4,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+112,42,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+112,42,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+112,42,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+112,42,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+112,42,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+112,42,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+112,42,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+112,42,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+112,42,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+112,42,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+112,42,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+112,42,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+112,42,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+113,82,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+113,82,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+113,82,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+113,82,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+113,82,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+113,82,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+113,82,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+113,82,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+113,82,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+113,82,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+113,82,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+113,82,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+113,82,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+114,47,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+114,47,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+114,47,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+114,47,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+114,47,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+114,47,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+114,47,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+114,47,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+114,47,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+114,47,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+114,47,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+114,47,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+114,47,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+116,54,Box,3,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+116,54,Box,3,Drop,126,FO - Box Drop - BX,BOXDROP
+116,54,Box,3,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+116,54,Box,3,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+116,54,Box,3,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+116,54,Box,3,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+116,54,Box,3,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+116,54,Box,3,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+116,54,Box,3,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+116,54,Box,3,Stab,133,FO - Box Stab - BX,BOXSTAB
+116,54,Box,3,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+116,54,Box,3,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+116,54,Box,3,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+117,59,Bat,1,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+117,59,Bat,1,Drop,114,FO - Bat Drop - B,BATDROP
+117,59,Bat,1,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+117,59,Bat,1,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+117,59,Bat,1,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+117,59,Bat,1,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+117,59,Bat,1,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+117,59,Bat,1,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+117,59,Bat,1,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+117,59,Bat,1,Stab,121,FO - Bat Stab - B,BAT2STAB
+117,59,Bat,1,Ready stance,122,FO - Bat Stance - B,BAT
+117,59,Bat,1,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+117,59,Bat,1,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+119,1,Bat,1,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+119,1,Bat,1,Drop,114,FO - Bat Drop - B,BATDROP
+119,1,Bat,1,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+119,1,Bat,1,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+119,1,Bat,1,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+119,1,Bat,1,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+119,1,Bat,1,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+119,1,Bat,1,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+119,1,Bat,1,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+119,1,Bat,1,Stab,121,FO - Bat Stab - B,BAT2STAB
+119,1,Bat,1,Ready stance,122,FO - Bat Stance - B,BAT
+119,1,Bat,1,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+119,1,Bat,1,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+120,23,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+120,23,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+120,23,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+120,23,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+120,23,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+120,23,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+120,23,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+120,23,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+120,23,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+120,23,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+120,23,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+120,23,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+120,23,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+130,36,Box,4,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+130,36,Box,4,Drop,126,FO - Box Drop - BX,BOXDROP
+130,36,Box,4,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+130,36,Box,4,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+130,36,Box,4,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+130,36,Box,4,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+130,36,Box,4,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+130,36,Box,4,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+130,36,Box,4,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+130,36,Box,4,Stab,133,FO - Box Stab - BX,BOXSTAB
+130,36,Box,4,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+130,36,Box,4,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+130,36,Box,4,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+132,57,Box,0,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+132,57,Box,0,Drop,126,FO - Box Drop - BX,BOXDROP
+132,57,Box,0,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+132,57,Box,0,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+132,57,Box,0,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+132,57,Box,0,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+132,57,Box,0,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+132,57,Box,0,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+132,57,Box,0,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+132,57,Box,0,Stab,133,FO - Box Stab - BX,BOXSTAB
+132,57,Box,0,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+132,57,Box,0,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+132,57,Box,0,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+133,58,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+133,58,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+133,58,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+133,58,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+133,58,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+133,58,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+133,58,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+133,58,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+133,58,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+133,58,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+133,58,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+133,58,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+133,58,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+135,65,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+135,65,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+135,65,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+135,65,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+135,65,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+135,65,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+135,65,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+135,65,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+135,65,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+135,65,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+135,65,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+135,65,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+135,65,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+136,67,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+136,67,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+136,67,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+136,67,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+136,67,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+136,67,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+136,67,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+136,67,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+136,67,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+136,67,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+136,67,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+136,67,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+136,67,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+137,213,Box,2,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+137,213,Box,2,Drop,126,FO - Box Drop - BX,BOXDROP
+137,213,Box,2,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+137,213,Box,2,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+137,213,Box,2,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+137,213,Box,2,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+137,213,Box,2,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+137,213,Box,2,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+137,213,Box,2,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+137,213,Box,2,Stab,133,FO - Box Stab - BX,BOXSTAB
+137,213,Box,2,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+137,213,Box,2,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+137,213,Box,2,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+142,215,Chair,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+142,215,Chair,1,Side swing,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+142,215,Chair,1,Drop,138,FO - Chair Drop - C,CHRDRP
+142,215,Chair,1,Overhead,139,FO - Chair Over Head - C,CHR2HEDA
+142,215,Chair,1,Overhead (downed opponent),140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+142,215,Chair,1,Pick up,141,FO - Chair Pick Up - C,CHRPCKUP
+142,215,Chair,1,Movement lookup A,142,FO - Chair Run - C,CHR2RUN
+142,215,Chair,1,Movement lookup B,142,FO - Chair Run - C,CHR2RUN
+142,215,Chair,1,Shuffle,143,FO - Chair Shuffle - C,CHRSHUF
+142,215,Chair,1,Stab,144,FO - Chair Stab - C,CHR2STAB
+142,215,Chair,1,Ready stance,145,FO - Chair Stance - C,CHAIR
+142,215,Chair,1,Walk backward,146,FO - Chair Walk Backward - C,CHRBACK
+142,215,Chair,1,Walk forward,147,FO - Chair Walk Forward - C,CHRWLK
+143,32,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+143,32,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+143,32,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+143,32,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+143,32,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+143,32,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+143,32,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+143,32,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+143,32,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+143,32,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+143,32,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+143,32,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+143,32,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+144,84,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+144,84,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+144,84,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+144,84,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+144,84,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+144,84,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+144,84,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+144,84,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+144,84,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+144,84,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+144,84,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+144,84,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+144,84,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+148,2,Bat,2,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+148,2,Bat,2,Drop,114,FO - Bat Drop - B,BATDROP
+148,2,Bat,2,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+148,2,Bat,2,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+148,2,Bat,2,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+148,2,Bat,2,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+148,2,Bat,2,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+148,2,Bat,2,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+148,2,Bat,2,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+148,2,Bat,2,Stab,121,FO - Bat Stab - B,BAT2STAB
+148,2,Bat,2,Ready stance,122,FO - Bat Stance - B,BAT
+148,2,Bat,2,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+148,2,Bat,2,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+149,87,Bat,0,Side swing,113,FO - Baseball Swing - B,BAT2SIDE
+149,87,Bat,0,Drop,114,FO - Bat Drop - B,BATDROP
+149,87,Bat,0,Wall pickup,115,FO - Bat Off Wall,BATPKUPC
+149,87,Bat,0,Overhead,116,FO - Bat Over Head Hit - B,BAT2HEDA
+149,87,Bat,0,Overhead (downed opponent),117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+149,87,Bat,0,Pick up,118,FO - Bat Pick Up - B,BATPKUPD
+149,87,Bat,0,Movement lookup A,119,FO - Bat Run - B,BAT2RUN
+149,87,Bat,0,Movement lookup B,119,FO - Bat Run - B,BAT2RUN
+149,87,Bat,0,Shuffle,120,FO - Bat Shuffle - B,BATSHUF
+149,87,Bat,0,Stab,121,FO - Bat Stab - B,BAT2STAB
+149,87,Bat,0,Ready stance,122,FO - Bat Stance - B,BAT
+149,87,Bat,0,Walk backward,123,FO - Bat Walk Backward - B,BATBACK
+149,87,Bat,0,Walk forward,124,FO - Bat Walk Forward - B,BATWLK
+157,45,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+157,45,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+157,45,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+157,45,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+157,45,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+157,45,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+157,45,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+157,45,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+157,45,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+157,45,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+157,45,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+157,45,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+157,45,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+158,85,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+158,85,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+158,85,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+158,85,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+158,85,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+158,85,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+158,85,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+158,85,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+158,85,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+158,85,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+158,85,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+158,85,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+158,85,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+159,74,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+159,74,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+159,74,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+159,74,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+159,74,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+159,74,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+159,74,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+159,74,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+159,74,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+159,74,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+159,74,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+159,74,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+159,74,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+160,17,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+160,17,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+160,17,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+160,17,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+160,17,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+160,17,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+160,17,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+160,17,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+160,17,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+160,17,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+160,17,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+160,17,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+160,17,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+161,75,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+161,75,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+161,75,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+161,75,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+161,75,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+161,75,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+161,75,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+161,75,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+161,75,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+161,75,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+161,75,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+161,75,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+161,75,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK
+162,88,Box,1,Side swing,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+162,88,Box,1,Drop,126,FO - Box Drop - BX,BOXDROP
+162,88,Box,1,Wall pickup,127,FO - Box Off Wall,BOXPKUPD
+162,88,Box,1,Overhead,128,FO - Box Over Head - BX,BOXHEDA
+162,88,Box,1,Overhead (downed opponent),129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+162,88,Box,1,Pick up,130,FO - Box Pick Up - BX,BOXPKUPA
+162,88,Box,1,Movement lookup A,131,FO - Box Run - BX,BOXRUN
+162,88,Box,1,Movement lookup B,131,FO - Box Run - BX,BOXRUN
+162,88,Box,1,Shuffle,132,FO - Box Shuffle - BX,BOXSHUF
+162,88,Box,1,Stab,133,FO - Box Stab - BX,BOXSTAB
+162,88,Box,1,Ready stance,134,FO - Box Stance - BX,BOXSTNC
+162,88,Box,1,Walk backward,135,FO - Box Walk Backward - BX,BOXBACK
+162,88,Box,1,Walk forward,136,FO - Box Walk Forward - BX,BOXWLK

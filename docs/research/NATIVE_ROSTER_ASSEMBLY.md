@@ -266,3 +266,7 @@ The complete USA disc run still verifies the 4,418 assigned fields,
 4,753, with 4,710 complete root tracks. New tests verify every section
 and its events, the auxiliary section sample coverage, non-overlapping
 key/event bounds, CSV output and timing-reference classifications.
+
+### Weapon object lookup
+
+The three multi-section CAT families are shared by many physical objects. See [arena and weapon object cross-reference](ARENA_WEAPON_OBJECTS.md) for the 170 gameplay definitions, 14 rooms, 52 placed interactive definitions and direct animation dispatch. This static mapping is not yet integrated into the native roster renderer.

@@ -1,0 +1,53 @@
+table_address,action,animation_class,animation_family,move_id,move_name,animation
+0x800E9E90,Walk forward,0,None,66,BASE - Walk Forward,WLKFWD
+0x800E9E90,Walk forward,1,Bat,124,FO - Bat Walk Forward - B,BATWLK
+0x800E9E90,Walk forward,2,Chair,147,FO - Chair Walk Forward - C,CHRWLK
+0x800E9E90,Walk forward,3,Box,136,FO - Box Walk Forward - BX,BOXWLK
+0x800E9E98,Walk backward,0,None,65,BASE - Walk Backward,WLKBWD
+0x800E9E98,Walk backward,1,Bat,123,FO - Bat Walk Backward - B,BATBACK
+0x800E9E98,Walk backward,2,Chair,146,FO - Chair Walk Backward - C,CHRBACK
+0x800E9E98,Walk backward,3,Box,135,FO - Box Walk Backward - BX,BOXBACK
+0x800E9EA0,Shuffle,0,None,54,BASE - Shuffle to the right of facing player,SHFLLFT
+0x800E9EA0,Shuffle,1,Bat,120,FO - Bat Shuffle - B,BATSHUF
+0x800E9EA0,Shuffle,2,Chair,143,FO - Chair Shuffle - C,CHRSHUF
+0x800E9EA0,Shuffle,3,Box,132,FO - Box Shuffle - BX,BOXSHUF
+0x800E9EA8,Movement lookup A,0,None,33,BASE - Medium Wrestler Regular Run,RUNREG_M
+0x800E9EA8,Movement lookup A,1,Bat,119,FO - Bat Run - B,BAT2RUN
+0x800E9EA8,Movement lookup A,2,Chair,142,FO - Chair Run - C,CHR2RUN
+0x800E9EA8,Movement lookup A,3,Box,131,FO - Box Run - BX,BOXRUN
+0x800E9EB0,Movement lookup B,0,None,48,BASE - Run - Female,RUNFST_F
+0x800E9EB0,Movement lookup B,1,Bat,119,FO - Bat Run - B,BAT2RUN
+0x800E9EB0,Movement lookup B,2,Chair,142,FO - Chair Run - C,CHR2RUN
+0x800E9EB0,Movement lookup B,3,Box,131,FO - Box Run - BX,BOXRUN
+0x800E9EB8,Ready stance,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EB8,Ready stance,1,Bat,122,FO - Bat Stance - B,BAT
+0x800E9EB8,Ready stance,2,Chair,145,FO - Chair Stance - C,CHAIR
+0x800E9EB8,Ready stance,3,Box,134,FO - Box Stance - BX,BOXSTNC
+0x800E9EC0,Side swing,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EC0,Side swing,1,Bat,113,FO - Baseball Swing - B,BAT2SIDE
+0x800E9EC0,Side swing,2,Chair,137,FO - Chair Baseball Side Swing - C,CHR2SIDE
+0x800E9EC0,Side swing,3,Box,125,FO - Box Baseball Side Swing - BX,BOXSIDE
+0x800E9EC8,Stab,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EC8,Stab,1,Bat,121,FO - Bat Stab - B,BAT2STAB
+0x800E9EC8,Stab,2,Chair,144,FO - Chair Stab - C,CHR2STAB
+0x800E9EC8,Stab,3,Box,133,FO - Box Stab - BX,BOXSTAB
+0x800E9ED0,Overhead,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9ED0,Overhead,1,Bat,116,FO - Bat Over Head Hit - B,BAT2HEDA
+0x800E9ED0,Overhead,2,Chair,139,FO - Chair Over Head - C,CHR2HEDA
+0x800E9ED0,Overhead,3,Box,128,FO - Box Over Head - BX,BOXHEDA
+0x800E9ED8,Overhead (downed opponent),0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9ED8,Overhead (downed opponent),1,Bat,117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB
+0x800E9ED8,Overhead (downed opponent),2,Chair,140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB
+0x800E9ED8,Overhead (downed opponent),3,Box,129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB
+0x800E9EE0,Drop,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EE0,Drop,1,Bat,114,FO - Bat Drop - B,BATDROP
+0x800E9EE0,Drop,2,Chair,138,FO - Chair Drop - C,CHRDRP
+0x800E9EE0,Drop,3,Box,126,FO - Box Drop - BX,BOXDROP
+0x800E9EE8,Pick up,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EE8,Pick up,1,Bat,118,FO - Bat Pick Up - B,BATPKUPD
+0x800E9EE8,Pick up,2,Chair,141,FO - Chair Pick Up - C,CHRPCKUP
+0x800E9EE8,Pick up,3,Box,130,FO - Box Pick Up - BX,BOXPKUPA
+0x800E9EF0,Wall pickup,0,None,37,BASE - Ready Stance,RDYSTN_M
+0x800E9EF0,Wall pickup,1,Bat,115,FO - Bat Off Wall,BATPKUPC
+0x800E9EF0,Wall pickup,2,Chair,127,FO - Box Off Wall,BOXPKUPD
+0x800E9EF0,Wall pickup,3,Box,127,FO - Box Off Wall,BOXPKUPD

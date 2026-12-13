@@ -17,6 +17,10 @@ if db.execute("SELECT 1 FROM sqlite_master WHERE name='media_index'").fetchone()
  d['media_index']=[dict(r) for r in db.execute('select * from media_index')]
 if db.execute("SELECT 1 FROM sqlite_master WHERE name='caw_files'").fetchone():
  d['caw_files']=[dict(r) for r in db.execute('select texture,candidate_selectors,identical_layers from caw_files')]
+for k in ('arena_objects','arena_rooms','arena_placements','arena_bse_models','weapon_objects',
+          'weapon_placements','weapon_animation_dispatch','door_placements','weapon_name_evidence'):
+ if db.execute('SELECT 1 FROM sqlite_master WHERE name=?',(k,)).fetchone():
+  d[k]=[dict(r) for r in db.execute('SELECT * FROM '+k)]
 d['usage']=[list(r) for r in db.execute('select group_id,menu_index,roster_index*4+slot from preset_links')]
 for k,sql in {
  'assigned':'select roster_index,move_id,group_concat(field),ordinal from assigned_moves group by roster_index,move_id,ordinal',
@@ -41,8 +45,18 @@ html="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewpor
 <footer>Offsets refer to the extracted save. Slots start at 0. A set lock bit means locked. A dash means no mapping in this table. Runtime addresses are separate from save offsets. The viewer never writes to your save.</footer></main>
 <script>
 const data=DATAHERE, $=x=>document.querySelector(x);
-const tabs={roster:'Roster',persona_outfits:'Personas & templates',other_names:'Other names',identity_leads:'Wrestler leads',mayhem_comparison:'Mayhem comparison',move_inventory:'Move usage',roster_audit:'Roster checks',payload_groups:'Clip matches',...(data.media_index?{media_index:'Portraits & test assets'}:{}),...(data.caw_files?{caw_files:'CAW textures'}:{}),unlisted_clips:'Unlisted clips',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
+const tabs={roster:'Roster',persona_outfits:'Personas & templates',other_names:'Other names',identity_leads:'Wrestler leads',mayhem_comparison:'Mayhem comparison',move_inventory:'Move usage',roster_audit:'Roster checks',payload_groups:'Clip matches',...(data.media_index?{media_index:'Portraits & test assets'}:{}),...(data.caw_files?{caw_files:'CAW textures'}:{}),unlisted_clips:'Unlisted clips',assigned_moves:'Movesets',animations:'Animation records',move_locks:'Move locks',arenas:'Arenas',doors:'Arena doors',...(data.arena_objects?{weapon_objects:'Weapon objects',weapon_placements:'Weapon locations',weapon_animation_dispatch:'Weapon animations',weapon_name_evidence:'Weapon clues',arena_rooms:'Rooms',arena_objects:'All object definitions',arena_placements:'Room placements',door_placements:'Door locations'}:{}),...(data.arena_bse_models?{arena_bse_models:'BSE models'}:{}),parts:'CAW parts',costume_locks:'Costume locks',costumes:'All costumes',moves:'All move records'};
 const tips={
+weapon_objects:'60 interactive definitions have a nonzero held-object animation class. 52 are placed in the shipped rooms. Family is an animation style, not the object name; alternate or breakable states can share a model or identity. No independent weapon unlock bit is established.',
+weapon_placements:'99 placed interactive records use a Bat, Chair or Box animation class. Position values are raw game units. BSE ordinals list matching model IDs, not a one-to-one instance allocation.',
+weapon_animation_dispatch:'Direct GAME.OVR lookup rows: four classes per action, with ordinary movement for class 0. Chair wall pickup shares Box move 127.',
+weapon_name_evidence:'Names and environmental clues confirmed in original PS1 front-end strings. Object IDs and save offsets deliberately remain blank until traced.',
+arena_rooms:'14 room descriptors across seven arenas. BSE archive names are proven by the level loader. Room index is zero-based; room labels are not inferred.',
+arena_objects:'All 170 gameplay object definitions, including scenery, alternate states and definitions without a static placement. Raw fields remain uninterpreted unless traced.',
+arena_placements:'306 original 14-byte placement entries. Positions and raw fields are signed stored units. Not all are weapons. Direct BSE matches are by model ID.',
+door_placements:'All 30 nonzero door IDs joined to exact room/placement entries. This does not establish an independent door save bit.',
+arena_bse_models:'363 model directory entries; repeated IDs and one-based references are retained. Span is through the next entry, not necessarily the used mesh length.',
+
 payload_groups:'One row per SHA-256 of nonempty payload bytes. Locations show archive, zero-based ordinal and move ID. Search by motion code, move name, archive or digest.',
 caw_files:'CAW_PSX.BIG inventory. Selector names are inferred. Costume matches use identical SHA-256 of stored bytes when COSTUMES.BIG is supplied. A blank match does not prove a file is unused.',
 persona_outfits:'One row per outfit. Search either roster name, persona, model, part, texture or move. Slots start at zero. Moves belong to the parent roster record. Character and costume flags are separate.',
