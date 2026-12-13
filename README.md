@@ -27,9 +27,17 @@ The project treats this as a suspected false positive, potentially associated wi
 
 The [native-cpp branch](https://github.com/khant735/WCW-Backstage-Assault-Save-Editor/tree/native-cpp) is now the focus of development. The goal is full feature and interface parity with the original editor, using native Win32 controls, C++20, CMake/MSVC and the existing Vulkan rendering technology, without requiring Python, Tkinter or PyInstaller at runtime. The original Python implementation and research remain available for reference. Native compilation does not guarantee that antivirus false positives will never occur.
 
-The screenshots and feature descriptions below document the original Python implementation and serve as a reference for the ongoing native port.
+The screenshots and feature descriptions below document development milestones, including the original Python implementation and ongoing native port.
 
 ## Screenshots
+
+### Animation Move Viewer — first working build (Work in Progress)
+
+![Preliminary Animation Move Viewer — first working build](Screen_Recording.gif)
+
+The animated GIF above demonstrates the first working build of the preliminary **Animation Move Viewer** in the WCW Backstage Assault Save Editor. This marks the beginning of animation playback development, extending the existing 3D model viewer towards previewing wrestler moves and animations outside the original PlayStation game.
+
+This is an early work-in-progress demonstration, not a finished animation viewer. Further development is required to improve animation decoding, skeletal transformations, playback accuracy and compatibility across the full roster, costumes and move sets.
 
 ### Game Assets browser and recursive extraction — 6 December 2026
 
