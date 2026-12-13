@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 #include <stdexcept>
+#include <set>
+#include <algorithm>
 namespace wcw {
 struct V3OVertex {std::array<int16_t,3> local;uint8_t group;};
 struct V3OPacket {
@@ -13,7 +15,12 @@ struct V3OPacket {
  std::array<std::array<uint8_t,3>,4> rgb{};
  uint16_t clut,tpage;
 };
-struct V3OModel {std::vector<V3OVertex> vertices;std::vector<V3OPacket> polygons;};
+struct V3OLink {uint16_t source,companion;uint32_t weight;};
+struct V3OModel {
+ std::vector<V3OVertex> vertices;
+ std::vector<V3OPacket> polygons;
+ std::vector<V3OLink> links;
+};
 inline V3OModel decodeV3O(const std::vector<uint8_t>& d){
  auto require=[](bool ok){if(!ok)throw std::runtime_error("Invalid V3O layout");};
  auto u16=[&](size_t p)->uint16_t{require(p<=d.size()&&d.size()-p>=2);return uint16_t(d[p]|(uint16_t(d[p+1])<<8));};
@@ -52,6 +59,19 @@ inline V3OModel decodeV3O(const std::vector<uint8_t>& d){
  };
  for(size_t i=0;i<nq;++i)packet(i,q1+52*i,4,false);
  for(size_t i=0;i<nt+extra;++i)packet(nq+i,t1+40*i,3,i>=nt);
+ // A link is {source vertex, companion vertex, 32-bit weight / 128}.
+ // SLUS 8001AA08 initializes the companion in its own bind space.
+ // 80044D70 uses both projected points and stores their blend at source.
+ if(nl){
+  require(links<=tail&&tail-links==8*nl);
+  std::set<uint16_t> sources,companions;
+  for(size_t i=0;i<nl;++i){
+   auto p=links+i*8;auto a=u16(p),b=u16(p+2);auto w=u32(p+4);
+   require(a<nv&&b<nv&&a!=b&&w<=128&&sources.insert(a).second&&companions.insert(b).second);
+   out.links.push_back({a,b,w});
+  }
+  for(auto a:sources)require(!companions.contains(a));
+ }
  return out;
 }
 }

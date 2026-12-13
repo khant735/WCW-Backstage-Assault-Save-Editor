@@ -51,13 +51,36 @@ inline Image roster_atlas(const std::vector<CompositedRegion>& regions){
     }
     return atlas;
 }
+struct RosterVertexLink {size_t source,companion;uint32_t weight;};
+// The loader (8001AA08) writes the companion local vertex in its own
+// coordinate frame so it meets the source in bind pose. Use the current
+// candidate bind matrices and the original Q12 integer rotation arithmetic.
+inline void initialize_roster_links(std::vector<V3OVertex>& local,
+    const std::vector<RosterVertexLink>& links,const SkeletonTransforms& bind){
+    for(auto link:links){
+        auto& source=local.at(link.source);auto& companion=local.at(link.companion);
+        auto p=transformVertex(bind.at(source.group),{source.local[0],source.local[1],source.local[2]});
+        const auto& target=bind.at(companion.group);
+        for(unsigned i=0;i<3;++i){
+            int64_t sum=0;for(unsigned j=0;j<3;++j)sum+=int64_t(target.rotation[j][i])*(p[j]-target.translation[j]);
+            companion.local[i]=int16_t(std::clamp<int32_t>(floorQ12(sum),-32768,32767));
+        }
+    }
+}
 inline std::vector<std::array<double,3>> roster_pose_vertices(const std::vector<V3OVertex>& local,
-    NativeAppearanceIds ids,const SkeletonTransforms& transforms){
+    NativeAppearanceIds ids,const SkeletonTransforms& transforms,const std::vector<RosterVertexLink>& links={}){
     std::vector<std::array<double,3>> vertices;vertices.reserve(local.size());
+    const double scale=ids.scale_multiplier_q16/65536.0;
     for(const auto& v:local){
         auto p=transformVertex(transforms.at(v.group),{v.local[0],v.local[1],v.local[2]});
-        const double scale=ids.scale_multiplier_q16/65536.0;
         vertices.push_back({p[0]*scale,p[1]*scale,p[2]*scale});
+    }
+    // The PS1 blends projected screen X/Y (80044D70). Vulkan uses an
+    // orthographic 3D camera, so interpolate world points with the same
+    // weights. This deliberately does not claim pixel-identical GTE depth.
+    for(auto link:links){
+        auto& a=vertices.at(link.source);auto& b=vertices.at(link.companion);
+        for(unsigned i=0;i<3;++i)a[i]+=(b[i]-a[i])*double(128-link.weight)/128.;
     }
     return vertices;
 }
@@ -65,17 +88,19 @@ struct RosterModel {
     RosterMeshNames names;
     NativeAppearanceIds ids{};
     std::vector<V3OVertex> local;
+    std::vector<RosterVertexLink> links;
     Mesh mesh;
     Image atlas;
     size_t secondary_packets{};
     std::array<size_t,2> primary_packets{};
     void pose(const SkeletonTransforms& transforms){
-        mesh.vertices=roster_pose_vertices(local,ids,transforms);
+        mesh.vertices=roster_pose_vertices(local,ids,transforms,links);
     }
 };
 // SLUS 80019FE8 merges body and hair vertices within each of 26 groups.
-// Primary packet connectivity is retained; link-dependent secondary packets
-// are intentionally excluded until the runtime link transform is reproduced.
+// Primary packet connectivity is retained. The raw-index secondary triangles
+// duplicate primary topology in the USA roster assets and are not drawn twice.
+// Link companions are rebased alongside their source vertices.
 inline RosterModel assemble_roster_model(const V3OModel& body,const V3OModel& hair,
     RosterMeshNames names,NativeAppearanceIds ids,unsigned slot,const SkeletonTransforms& bind,Image atlas){
     RosterModel out;out.names=std::move(names);out.ids=ids;out.atlas=std::move(atlas);
@@ -86,6 +111,9 @@ inline RosterModel assemble_roster_model(const V3OModel& body,const V3OModel& ha
         auto v=models[m]->vertices[i];if(v.group>=26)throw std::runtime_error("Invalid V3O group");
         if(v.group==g){remap[m][i]=out.local.size();out.local.push_back(v);}
     }
+    for(unsigned m=0;m<2;++m)for(auto l:models[m]->links)
+        out.links.push_back({remap[m].at(l.source),remap[m].at(l.companion),l.weight});
+    initialize_roster_links(out.local,out.links,bind);
     out.pose(bind);
     for(unsigned m=0;m<2;++m)for(const auto& p:models[m]->polygons){
         if(p.secondary){++out.secondary_packets;continue;}
@@ -144,7 +172,7 @@ inline void export_roster_model(const RosterModel& model,const std::filesystem::
         throw std::runtime_error("Choose a new .obj filename (OBJ/MTL/PNG must not exist)");
     auto filename=[](const std::filesystem::path& p){auto s=p.filename().u8string();return std::string(s.begin(),s.end());};
     std::ostringstream o,m;o.imbue(std::locale::classic());o<<std::setprecision(12);
-    o<<"# Native primary geometry: "<<model.names.body<<" + "<<model.names.hair<<"\n# RGBA candidate; secondary links excluded\nmtllib "<<filename(mtl)<<"\n";
+    o<<"# Native primary geometry: "<<model.names.body<<" + "<<model.names.hair<<"\n# RGBA candidate; duplicate secondary packets omitted, joint links blended\nmtllib "<<filename(mtl)<<"\n";
     for(auto v:model.mesh.vertices)o<<"v "<<v[0]<<" "<<v[1]<<" "<<v[2]<<"\n";
     for(auto uv:model.mesh.uv)o<<"vt "<<uv[0]<<" "<<uv[1]<<"\n";
     std::string group;for(auto& f:model.mesh.faces){

@@ -17,11 +17,28 @@ groups within the combined OBJ.
 - SLUS 80019FE8–8001A350 combines geometry group by group. The preview preserves
   primary triangle/quad connectivity with rebased vertex indices and the original
   26 local skeletal groups, including the actual hair ID 0 model.
-- 8001A020–8001A0FC adjusts matching normals; those normals, the linked secondary
-  packet path at 8001AA08, and runtime character-specific skeletal offsets are
-  not reproduced by this candidate. Secondary packets are counted and omitted,
-  not silently treated as primary faces. Bind pose uses the existing original
-  hierarchy/offset and Q12 trig implementation.
+- 8001A020–8001A0FC adjusts matching normals; the matching normals and
+  character-specific runtime skeletal offsets remain outside the candidate.
+  Bind pose uses the existing original hierarchy/offset and Q12 trig implementation.
+- V3O header +0x0A contains the link count and +0x30 points to its 8-byte
+  records: source vertex LE16, companion vertex LE16, source weight LE32
+  (0–128). All 35 USA CAW body mesh variants have 53–56 links, 1,925
+  records total. No source/companion index overlaps or invalid weights were
+  found. The original loader at 8001A884–8001A8AC calls 8001AA08 to
+  initialize the companion in its own coordinate frame:
+  `Rcompanion^T * (Rsource * Vsource + Tsource - Tcompanion)`.
+- The render path at 80044D70–80044E08 reads both projected points and
+  overwrites the source's screen X/Y with
+  `source + (companion - source) * (128 - weight) / 128`.
+  The original uses fixed-point GTE projection and signed 16-bit coordinates.
+  The native 3D preview now rebases both linked indices, initializes the
+  companion using its candidate bind transforms, and uses the same weights
+  to blend the resulting world-space vertices before orthographic Vulkan
+  projection. This is a seam correction, not pixel-identical PS1 projection.
+- The 185 raw-index secondary triangles per body mesh match primary
+  triangle topology exactly (6,475/6,475 across all 35 variants); they
+  must not be appended as additional faces. The candidate keeps each
+  primary triangle once and retains the secondary packet count for analysis.
 - The model selector honors the verified native appearance and cheat conversion
   when passed a flag word. No new cheat UI or save-file mutation is introduced.
 
@@ -76,7 +93,7 @@ to the beginning. It loops using a monotonic clock and a persistent
 host-visible off-screen Vulkan vertex buffer. Original UVs, triangle indices
 and atlas are retained; no renderer or texture recreation per animation
 frame. Direct presentation remains available for static previews only.
-CAT event data, root motion, joint-link geometry, runtime offsets, collision,
+CAT event data, root motion, exact PS1 screen-space link rendering, runtime offsets, collision,
 and original paired-opponent positioning remain to be reconstructed.
 
 ## Verification
@@ -85,7 +102,10 @@ Portable tests require no game assets: `roster_model_test` and
 `roster_cat_test`. Both also accept a path to a user-owned USA BIN/CUE.
 
 Original USA disc regression:
-- 875 body/hair/slot/detail combinations decoded and assembled.
+- 875 body/hair/slot/detail combinations decoded and assembled. The 35 body
+  variants contain 1,925 validated links and 6,475 duplicate secondary
+  triangles. A synthetic bind and animated link test verifies the source
+  weight and companion initialization.
 - 256/256 roster costumes produced primary geometry, RGBA 256×256 atlas and
   Vulkan mesh payload; OBJ round trip and PNG size checked.
 - 395 CAT containers with 4,757 records: 4,753 native format-5/6 candidates,
@@ -93,6 +113,16 @@ Original USA disc regression:
   with measured vertex motion. Nine unsupported timing references: BASE IDs
   37, 44, 111, 113, 120, 122, 131, 142 and IDLE ID 37. The application reports
   an error on those clips rather than generating invented motion.
+  The original timing resolver at 8004B2A4–8004B3A8 reads a bitmap
+  reference from the header byte (low bit clear, index = byte >> 1).
+  In several affected format-6 clips that index exceeds the 63 declared
+  channels (e.g. BASE 37: channel 44 references 78; BASE 131: channel 53
+  references 103). BASE 122 has an empty referenced key map. These are not
+  correctable merely by clamping the index. A runtime trace is needed to
+  establish whether the game rewrites those records, bypasses the affected
+  channels or uses some other state. None is an assigned wrestler clip or
+  a linked clip of an assigned move. No replacement animation is selected.
+
 - The original preset table provides 4,418 populated assignment fields,
   2,365 distinct wrestler/animation records, and 4,459 direct linked-field
   occurrences. Each linked field resolves to exactly one record in the

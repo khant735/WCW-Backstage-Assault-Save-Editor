@@ -460,7 +460,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 if(wrestler<0||costume<0)throw std::runtime_error("Select wrestler and costume");
                 wcw::RosterModelBuilder builder(*s->disc);
                 auto model=builder.build(unsigned(wrestler),unsigned(costume));
-                auto info=model.names.body+" + "+model.names.hair+" | "+std::to_string(model.mesh.faces.size())+" primary triangles; "+std::to_string(model.secondary_packets)+" linked packets excluded | Candidate RGBA atlas";
+                auto info=model.names.body+" + "+model.names.hair+" | "+std::to_string(model.mesh.faces.size())+" triangles; "+std::to_string(model.links.size())+" joint links; "+std::to_string(model.secondary_packets)+" secondary duplicates | Candidate RGBA atlas";
                 SetWindowTextW(s->info,std::wstring(info.begin(),info.end()).c_str());
                 if(LOWORD(wp)==8||LOWORD(wp)==13||LOWORD(wp)==17){
                     wcw::ModelSession session;

@@ -31,10 +31,10 @@ inline RosterPlayback roster_playback(RosterModel model,CatNative cat,const Rost
     RosterPlayback out;
     out.ticks=cat.duration()*2184u;
     auto pose=[cat=std::move(cat),trig=builder.trig,base=builder.base,
-        local=std::move(model.local),ids=model.ids,ticks=out.ticks](uint32_t tick){
+        local=std::move(model.local),links=std::move(model.links),ids=model.ids,ticks=out.ticks](uint32_t tick){
         tick=std::min((tick/2184)*2184,ticks-2184);
         auto transforms=sampleTransforms(cat,tick,base,{base[26],{0,0,0}},trig,originalOffsets);
-        return roster_pose_vertices(local,ids,transforms);
+        return roster_pose_vertices(local,ids,transforms,links);
     };
     for(uint32_t t=0;t<out.ticks;t+=2184)out.bounds.include(pose(t));
     out.mesh=std::move(model.mesh);out.mesh.vertices=pose(0);

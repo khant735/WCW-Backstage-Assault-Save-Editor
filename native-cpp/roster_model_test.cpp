@@ -38,10 +38,40 @@ static void synthetic(){
     check(m.mesh.vertices[0][0]==old[0][0]+128&&m.mesh.vertices[3]==old[3],"pose group binding");
     m.ids.scale_multiplier_q16=32768;m.pose(bind);
     check(m.mesh.vertices[0][0]==(old[0][0]+128)/2,"tiny scale");
+    // In bind space the companion is initialized to the same world point.
+    // At runtime a 64/128 source weight moves the source halfway toward
+    // the companion's separately transformed point.
+    std::vector<V3OVertex> linked={{{20,4,6},0},{{0,0,0},1}};
+    std::vector<RosterVertexLink> links={{0,1,64}};
+    SkeletonTransforms rest{};
+    for(auto& j:rest)j.rotation={{{4096,0,0},{0,4096,0},{0,0,4096}}};
+    rest[1].translation={10,0,0};
+    initialize_roster_links(linked,links,rest);
+    check(linked[1].local==std::array<int16_t,3>{10,4,6},"companion bind localization");
+    auto verts=roster_pose_vertices(linked,{1,0,65536},rest,links);
+    check(verts[0]==verts[1],"bind seam");
+    rest[1].translation[0]+=100;
+    verts=roster_pose_vertices(linked,{1,0,65536},rest,links);
+    check(verts[0][0]==70&&verts[1][0]==120,"runtime weighted seam");
+    links[0].weight=128;
+    check(roster_pose_vertices(linked,{1,0,65536},rest,links)[0][0]==20,"full source weight");
     std::cout<<"Synthetic native geometry, transfer, UV, pose and scale checks passed\n";
 }
 static void disc_test(const char* path){
     PSXDisc disc(path);RosterModelBuilder b(disc);unsigned count=0;
+    unsigned meshes_with_links=0,duplicate_triangles=0,total_links=0;
+    for(unsigned body=1;body<=7;++body)for(unsigned variant=0;variant<5;++variant){
+        auto& mesh=b.member("caw"+std::to_string(body)+std::to_string(variant)+".v3o");
+        std::set<std::array<uint16_t,3>> primary;
+        auto tri=[](auto& p,unsigned a,unsigned b,unsigned c){std::array<uint16_t,3> t{p.indices[a],p.indices[b],p.indices[c]};std::sort(t.begin(),t.end());return t;};
+        for(auto& p:mesh.polygons)if(!p.secondary){primary.insert(tri(p,0,1,2));if(p.count==4)primary.insert(tri(p,2,1,3));}
+        unsigned found=0;
+        for(auto& p:mesh.polygons)if(p.secondary){check(primary.contains(tri(p,0,1,2)),"secondary not in primary topology");++found;}
+        check(found==185&&!mesh.links.empty(),"native link and duplicate counts");
+        ++meshes_with_links;duplicate_triangles+=found;total_links+=unsigned(mesh.links.size());
+    }
+    check(meshes_with_links==35&&duplicate_triangles==6475&&total_links==1925,"native weld inventory");
+    std::cout<<meshes_with_links<<" linked body models; "<<total_links<<" vertex pairs; "<<duplicate_triangles<<" duplicate secondary triangles verified\n";
     // The archive contains exactly the valid selection combinations.
     for(unsigned body=1;body<=7;++body)for(unsigned hair=0;hair<=29;++hair){
         if(hair>=15&&hair<20)continue;
