@@ -31,7 +31,7 @@ The screenshots and feature descriptions below document development milestones, 
 
 ## Screenshots
 
-### Animation Move Viewer — first working build (Work in Progress)
+### Animation Move Viewer — first working build (Work in Progress) — 13 December 2026
 
 ![Preliminary Animation Move Viewer — first working build](Screen_Recording.gif)
 
