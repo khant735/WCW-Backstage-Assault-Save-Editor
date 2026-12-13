@@ -2,6 +2,8 @@
 #include "roster_core.hpp"
 #include "wrestler_costume_index.hpp"
 #include "roster_cat_archive.hpp"
+#include "roster_cat_csv.hpp"
+#include <sstream>
 #include "roster_animation_scene.hpp"
 #include <iostream>
 #include <set>
@@ -10,19 +12,27 @@ static void check(bool v,const char* why){if(!v)throw std::runtime_error(why);}
 static void synthetic(){
     // Two collection entries: one valid constant-channel format 6 clip,
     // with trailing non-skeletal payload bytes; one empty record.
-    Bytes clip(24);clip[1]=6;clip[4]=8;clip[8]=24;clip[10]=1;clip[14]=2;
+    Bytes clip(24);clip[1]=6;clip[3]=1;clip[4]=8;clip[8]=24;clip[10]=1;clip[12]=1;clip[14]=2;
     clip[20]=42;
-    Bytes b;mesh_u32(b,2);mesh_u32(b,0);mesh_u32(b,36);
-    mesh_u32(b,312);mesh_u32(b,28);b.insert(b.end(),clip.begin(),clip.end());mesh_u32(b,1234);
+    Bytes b;mesh_u32(b,2);mesh_u32(b,0);mesh_u32(b,40);
+    mesh_u32(b,312);mesh_u32(b,32);b.insert(b.end(),clip.begin(),clip.end());mesh_u32(b,1234);mesh_u32(b,5678);
     mesh_u32(b,4);mesh_u32(b,0);
     auto r=roster_cat_records(b);
-    check(r.size()==2&&r[0].id==312&&r[0].bytes==28&&r[0].clip_bytes==24&&!r[1].clip_bytes,"CAT collection boundaries");
+    check(r.size()==2&&r[0].id==312&&r[0].bytes==32&&r[0].clip_bytes==24&&!r[1].clip_bytes,"CAT collection boundaries");
     auto c=roster_cat_clip(b,r[0]);check(c.duration()==2&&c.channels().size()==1&&c.sample(0,2184)==42,"CAT constant channel");
+    check(c.sections().size()==1&&c.sections()[0].events==std::vector<CatEvent>{{1234,0,5678,0}},"CAT event data");
     bool rejected=false;try{roster_cat_clip(b,r[1]);}catch(const std::runtime_error&){rejected=true;}check(rejected,"non-animation record");
     b[8]=1;rejected=false;try{roster_cat_records(b);}catch(const std::runtime_error&){rejected=true;}check(rejected,"overlapping records");
     check(cat_root_component(0)==0&&cat_root_component(31)==0&&cat_root_component(32)==10&&cat_root_component(-1)==-11,"root fixed-point rounding");
+    TrigTable query_trig{};query_trig[0]={0,4096};query_trig[1024]={4096,0};query_trig[3072]={-4096,0};
+    const CatRootPosition actor{100,200,300},root_delta{10,20,30};
+    check(cat_world_position_query(actor,0,0,root_delta,0,query_trig)==actor,"zero-time position query");
+    check(cat_world_position_query(actor,0,0,root_delta,2184,query_trig)==CatRootPosition{90,220,270},"position query signs");
+    check(cat_world_position_query(actor,1024,0,root_delta,2184,query_trig)==CatRootPosition{130,220,290},"position query yaw");
+    check(cat_world_position_query(actor,0,1024,root_delta,2184,query_trig)==CatRootPosition{130,220,290},"position query runtime yaw correction");
+    check(cat_world_position_query(CatRootPosition{32767,32767,-32768},0,0,CatRootPosition{-1,1,1},2184,query_trig)==CatRootPosition{-32768,-32768,32767},"position query signed wrapping");
     // Three constant mode-1 root channels with distinct axes.
-    Bytes root(40);root[1]=6;root[4]=8;root[8]=40;root[10]=3;root[14]=2;
+    Bytes root(40);root[1]=6;root[3]=1;root[4]=8;root[8]=40;root[10]=3;root[14]=2;
     for(unsigned i=0;i<3;++i){
         uint32_t word=(26u<<27)|(i<<25)|(1u<<23);
         for(unsigned j=0;j<4;++j)root[16+i*8+j]=uint8_t(word>>(j*8));
@@ -31,6 +41,35 @@ static void synthetic(){
     }
     CatNative root_clip(root);
     check(sample_cat_root(root_clip,cat_root_channels(root_clip),0)==CatRootPosition{-11,0,10},"root track axes");
+    // Two section headers are contiguous; each key stream is followed by
+    // its own event records. The second section uses its own frame count.
+    Bytes multi(60);multi[1]=6;multi[3]=2;multi[4]=8;multi[6]=24;
+    multi[8]=41;multi[10]=1;multi[12]=1;multi[14]=3;
+    multi[24]=50;multi[26]=1;multi[28]=1;multi[30]=2;
+    auto descriptor=[&](size_t at,unsigned offset){
+        uint32_t word=offset|(1u<<18)|(1u<<23);
+        for(unsigned j=0;j<4;++j)multi[at+j]=uint8_t(word>>(j*8));
+    };
+    descriptor(16,40);descriptor(32,49);multi[40]=5;multi[41]=1;multi[43]=3;
+    multi[49]=2;multi[50]=1;multi[52]=3;multi[58]=multi[59]=0xcd;
+    CatNative two(multi);
+    check(two.sections().size()==2&&two.sections()[1].duration==2,"two CAT sections");
+    check(two.sample(0,0,0)==8&&two.sample(0,0,2184)==0&&two.sample(0,0,4368)==8,"primary samples");
+    check(two.sample(1,0,0)==0&&two.sample(1,0,2184)==8,"secondary samples");
+    check(two.sections()[0].events==two.sections()[1].events,"preserve duplicate events");
+    std::ostringstream csv;auto result=write_cat_csv(csv,{"example.cat",{1,2,0,60,41}},two);
+    check(result.samples==5&&result.events==2&&!result.unavailable,"CAT CSV data counts");
+    check(csv.str().find("event,example.cat,2,1,1,2")!=std::string::npos,"CAT CSV secondary events");
+    // A 16-bit per-frame key stream cannot read the event bytes as its final key.
+    auto truncated=multi;truncated[18]=uint8_t((truncated[18]&3)|(16u<<2)|(1u<<7));
+    CatNative partial_section(truncated);
+    rejected=false;try{(void)partial_section.sample(0,0,2184);}catch(const std::runtime_error&){rejected=true;}
+    check(rejected,"key range cannot consume event");
+    std::ostringstream partial_csv;auto partial_result=write_cat_csv(partial_csv,{"example.cat",{1,2,0,60,41}},partial_section);
+    check(partial_result.events==2&&partial_result.unavailable==3&&partial_csv.str().find("CAT bounds")!=std::string::npos,"CAT CSV unavailable samples");
+    auto bad_sections=multi;bad_sections[6]=8;
+    rejected=false;try{CatNative bad(bad_sections);}catch(const std::runtime_error&){rejected=true;}
+    check(rejected,"overlapping section descriptors");
     // Minimal valid wrestler.pch layout with explicit duplicate assignment,
     // extra field, move name and link. No game data required for this test.
     constexpr size_t pool=0xd344,table=0x9654;
@@ -66,6 +105,7 @@ static void disc_test(const char* path){
     for(auto& e:catalog.entries())by_archive[e.archive].insert(e.record.id);
     unsigned assigned_fields=0,assigned_count=0,linked_count=0,animated_costumes=0;
     size_t sampled_poses=0;
+    std::set<size_t> assigned_records,linked_records;
     for(unsigned row=0;row<64;++row){
         check(ids[row]==unsigned(roster_lock_ids[row]),"character ID mismatch");
         auto bank=catalog.roster_archive(row);
@@ -86,6 +126,7 @@ static void disc_test(const char* path){
             check(r.archive==bank,"wrong wrestler variant");
             actual.insert(r.record.id);
             auto linked=catalog.linked_clips(index);linked_count+=unsigned(linked.size());
+            assigned_records.insert(index);for(auto l:linked)linked_records.insert(l.index);
             // Each original link field must resolve to the corresponding
             // exact record in either the selected bank or BASE.
             unsigned expected=0;
@@ -168,11 +209,39 @@ static void disc_test(const char* path){
     auto model=builder.build(0,0);unsigned good=0,motion=0;uint64_t frames=0;
     std::set<std::pair<std::string,uint32_t>> unsupported;
     unsigned root_tracks=0,partial_roots=0;uint64_t root_frames=0,missing_root_frames=0;
+    unsigned two_section=0,aux_complete=0,aux_bad=0,aux_durations_differ=0;
+    unsigned event_count=0,aux_events=0,header_refs=0,other_refs=0,invalid_refs=0;
+    unsigned anomalous_records=0,anomalous_assigned=0,anomalous_linked=0;
+    std::set<std::pair<std::string,uint32_t>> aux_unsupported;
     check(catalog.entries().size()==4753,"original CAT catalogue size");
     for(size_t i=0;i<catalog.entries().size();++i){
         // Root translations are separate from pose channels, including the
         // nine clips that currently have unsupported rotation timing maps.
         auto rootcat=catalog.load(i);auto channels=cat_root_channels(rootcat);
+        unsigned anomalies=0;
+        for(size_t k=0;k<rootcat.sections().size();++k){
+            const auto& s=rootcat.sections()[k];
+            event_count+=unsigned(s.events.size());
+            for(size_t j=0;j<s.channels.size();++j){
+                auto ref=rootcat.timing_reference(k,j);
+                header_refs+=ref==CatTimingReference::referenced_header;
+                other_refs+=ref==CatTimingReference::referenced_nonbitmap;
+                invalid_refs+=ref==CatTimingReference::invalid_index;
+                anomalies+=ref==CatTimingReference::referenced_header||ref==CatTimingReference::referenced_nonbitmap||ref==CatTimingReference::invalid_index;
+            }
+        }
+        if(anomalies){++anomalous_records;anomalous_assigned+=assigned_records.contains(i);anomalous_linked+=linked_records.contains(i);}
+        if(rootcat.sections().size()==2){
+            ++two_section;const auto& a=rootcat.sections()[1];
+            check(a.channels.size()==6&&a.events==rootcat.sections()[0].events,"auxiliary section structure");
+            aux_events+=unsigned(a.events.size());aux_durations_differ+=a.duration!=rootcat.duration();
+            bool complete=true;
+            for(unsigned f=0;f<a.duration;++f)for(size_t j=0;j<a.channels.size();++j){
+                try{(void)rootcat.sample(1,j,f*2184);}
+                catch(const std::exception&){complete=false;++aux_bad;}
+            }
+            if(complete)++aux_complete;else {auto& r=catalog.entries()[i];aux_unsupported.emplace(r.archive,r.record.id);}
+        }else check(rootcat.sections().size()==1,"CAT section count");
         bool partial=false;
         for(unsigned f=0;f<rootcat.duration();++f){
             try{(void)sample_cat_root(rootcat,channels,f*2184);++root_frames;}
@@ -192,6 +261,10 @@ static void disc_test(const char* path){
             const auto& r=catalog.entries()[i];unsupported.emplace(r.archive,r.record.id);
         }
     }
+    check(two_section==35&&aux_complete==34&&aux_unsupported==std::set<std::pair<std::string,uint32_t>>{{"base.cat",120}}&&aux_events==76&&aux_durations_differ==2&&event_count==25065,"all CAT sections and events");
+    std::cout<<two_section<<" two-section records; "<<aux_complete<<" complete auxiliary tracks, "<<aux_bad<<" unavailable samples; "<<event_count<<" preserved events; "<<header_refs<<" header-backed timing refs; "<<other_refs<<" nonbitmap refs; "<<invalid_refs<<" invalid refs\n";
+    check(header_refs==1092&&other_refs==9&&invalid_refs==10&&anomalous_records==417&&anomalous_assigned==130&&anomalous_linked==157,"timing reference audit");
+    std::cout<<anomalous_records<<" anomalous records; "<<anomalous_assigned<<" assigned and "<<anomalous_linked<<" linked records (overlap possible)\n";
     check(root_tracks==4753&&partial_roots==43&&root_frames==388845&&missing_root_frames==247,"root track coverage");
     std::cout<<root_tracks<<" root tracks, "<<root_tracks-partial_roots<<" complete; "<<root_frames<<" readable frame samples, "<<missing_root_frames<<" out-of-bounds frames in "<<partial_roots<<" tracks\n";
     const std::set<std::pair<std::string,uint32_t>> expected={

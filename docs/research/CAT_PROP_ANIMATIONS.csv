@@ -1,0 +1,36 @@
+move_id,name,animation_code,archive,ordinal,prop,wrestler_frames,prop_frames,wrestler_events,prop_events,prop_channels,prop_decode_status
+113,FO - Baseball Swing - B,BAT2SIDE,base.cat,108,baseball_bat,32,32,6,6,6,all_frames_decodable
+114,FO - Bat Drop - B,BATDROP,base.cat,109,baseball_bat,30,30,0,0,6,all_frames_decodable
+115,FO - Bat Off Wall,BATPKUPC,base.cat,110,baseball_bat,45,45,2,2,6,all_frames_decodable
+116,FO - Bat Over Head Hit - B,BAT2HEDA,base.cat,111,baseball_bat,39,39,5,5,6,all_frames_decodable
+117,FO - Bat Over Head Hit to Opponent on Floor - B,BAT2HEDB,base.cat,112,baseball_bat,43,43,5,5,6,all_frames_decodable
+118,FO - Bat Pick Up - B,BATPKUPD,base.cat,113,baseball_bat,36,36,2,2,6,all_frames_decodable
+119,FO - Bat Run - B,BAT2RUN,base.cat,114,baseball_bat,17,17,0,0,6,all_frames_decodable
+120,FO - Bat Shuffle - B,BATSHUF,base.cat,115,baseball_bat,26,26,0,0,6,invalid_timing_index_6
+121,FO - Bat Stab - B,BAT2STAB,base.cat,116,baseball_bat,27,27,5,5,6,all_frames_decodable
+122,FO - Bat Stance - B,BAT,base.cat,117,baseball_bat,30,30,2,2,6,all_frames_decodable
+123,FO - Bat Walk Backward - B,BATBACK,base.cat,118,baseball_bat,29,29,0,0,6,all_frames_decodable
+124,FO - Bat Walk Forward - B,BATWLK,base.cat,119,baseball_bat,33,33,0,0,6,all_frames_decodable
+125,FO - Box Baseball Side Swing - BX,BOXSIDE,base.cat,120,box,45,45,3,3,6,all_frames_decodable
+126,FO - Box Drop - BX,BOXDROP,base.cat,121,box,55,55,0,0,6,all_frames_decodable
+127,FO - Box Off Wall,BOXPKUPD,base.cat,122,box,39,39,2,2,6,all_frames_decodable
+128,FO - Box Over Head - BX,BOXHEDA,base.cat,123,box,48,48,2,2,6,all_frames_decodable
+129,FO - Box Over Head to Opponent on Floor - BX,BOXHEDB,base.cat,124,box,45,45,7,7,6,all_frames_decodable
+130,FO - Box Pick Up - BX,BOXPKUPA,base.cat,125,box,34,34,2,2,6,all_frames_decodable
+131,FO - Box Run - BX,BOXRUN,base.cat,126,box,16,16,0,0,6,all_frames_decodable
+132,FO - Box Shuffle - BX,BOXSHUF,base.cat,127,box,26,26,0,0,6,all_frames_decodable
+133,FO - Box Stab - BX,BOXSTAB,base.cat,128,box,45,44,6,6,6,all_frames_decodable
+134,FO - Box Stance - BX,BOXSTNC,base.cat,129,box,39,39,0,0,6,all_frames_decodable
+135,FO - Box Walk Backward - BX,BOXBACK,base.cat,130,box,23,23,0,0,6,all_frames_decodable
+136,FO - Box Walk Forward - BX,BOXWLK,base.cat,131,box,26,26,0,0,6,all_frames_decodable
+137,FO - Chair Baseball Side Swing - C,CHR2SIDE,base.cat,132,chair,25,25,6,6,6,all_frames_decodable
+138,FO - Chair Drop - C,CHRDRP,base.cat,133,chair,32,23,0,0,6,all_frames_decodable
+139,FO - Chair Over Head - C,CHR2HEDA,base.cat,134,chair,30,30,6,6,6,all_frames_decodable
+140,FO - Chair Over Head to Opponent on Floor- C,CHR2HEDB,base.cat,135,chair,27,27,6,6,6,all_frames_decodable
+141,FO - Chair Pick Up - C,CHRPCKUP,base.cat,136,chair,35,35,2,2,6,all_frames_decodable
+142,FO - Chair Run - C,CHR2RUN,base.cat,137,chair,16,16,0,0,6,all_frames_decodable
+143,FO - Chair Shuffle - C,CHRSHUF,base.cat,138,chair,26,26,0,0,6,all_frames_decodable
+144,FO - Chair Stab - C,CHR2STAB,base.cat,139,chair,30,30,5,5,6,all_frames_decodable
+145,FO - Chair Stance - C,CHAIR,base.cat,140,chair,33,33,2,2,6,all_frames_decodable
+146,FO - Chair Walk Backward - C,CHRBACK,base.cat,141,chair,20,20,0,0,6,all_frames_decodable
+147,FO - Chair Walk Forward - C,CHRWLK,base.cat,142,chair,26,26,0,0,6,all_frames_decodable

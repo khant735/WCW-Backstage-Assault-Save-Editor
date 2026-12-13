@@ -16,6 +16,7 @@
 #include "roster_composite.hpp"
 #include "roster_model.hpp"
 #include "roster_cat_archive.hpp"
+#include "roster_cat_csv.hpp"
 #include "roster_animation_scene.hpp"
 #include "pup_capture_pages.hpp"
 #include "asset_browser_core.hpp"
@@ -396,6 +397,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->cat_archive=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,120,210,300,11);
         s->cat_clip=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,232,120,300,300,12);
         SendMessageW(s->cat_clip,CB_SETDROPPEDWIDTH,560,0);
+        control(w,L"BUTTON",L"Export CAT CSV...",WS_TABSTOP,538,120,172,28,18);
         control(w,L"STATIC",L"Linked clip:",0,12,157,100,24);
         s->cat_link=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,116,152,594,300,14);
         SendMessageW(s->cat_link,CB_SETDROPPEDWIDTH,600,0);
@@ -454,6 +456,25 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 populate_roster_links(*s);
             }else if(LOWORD(wp)==15&&HIWORD(wp)==CBN_SELCHANGE){
                 populate_named_costumes(s->opponent_costume,selection(s->opponent),s->names);
+            }else if(LOWORD(wp)==18&&HIWORD(wp)==BN_CLICKED){
+                if(!s->clips)load_roster_clips(*s);
+                int clip=selection(s->cat_clip);
+                if(clip<0||size_t(clip)>=s->clip_indices.size())throw std::runtime_error("Select a CAT clip");
+                size_t index=s->clip_indices[clip];
+                const auto& ref=s->clips->entries().at(index);
+                auto cat=s->clips->load(index);
+                std::wstring proposed(ref.archive.begin(),ref.archive.end());
+                proposed+=L"-"+std::to_wstring(ref.record.id)+L"-"+std::to_wstring(ref.record.ordinal)+L".csv";
+                wchar_t path[32768]{};
+                std::copy(proposed.begin(),proposed.end(),path);
+                OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
+                d.lpstrFilter=L"CSV files\0*.csv\0";d.lpstrDefExt=L"csv";d.lpstrFile=path;d.nMaxFile=32768;
+                d.Flags=OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR;
+                if(GetSaveFileNameW(&d)){
+                    auto result=wcw::export_cat_csv(std::filesystem::path(path),ref,cat);
+                    auto info=L"CAT CSV: "+std::to_wstring(cat.sections().size())+L" section(s), "+std::to_wstring(result.samples)+L" samples, "+std::to_wstring(result.events)+L" events; "+std::to_wstring(result.unavailable)+L" unavailable.";
+                    SetWindowTextW(s->info,info.c_str());
+                }
             }else if((LOWORD(wp)==8||LOWORD(wp)==9||LOWORD(wp)==13||LOWORD(wp)==17)&&HIWORD(wp)==BN_CLICKED){
                 if(!s->disc)throw std::runtime_error("Open disc first");
                 int wrestler=selection(s->wrestler),costume=selection(s->costume);
@@ -473,7 +494,15 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                         session.animation_label=ref.archive+" | ID "+std::to_string(ref.record.id);
                         auto move_name=s->clips->move_name(ref.record.id);
                         if(!move_name.empty())session.animation_label+=" | "+move_name;
-                        auto playback=wcw::roster_playback(std::move(model),s->clips->load(index),builder);
+                        auto cat=s->clips->load(index);
+                        session.animation_label+=" | "+std::to_string(cat.sections().size())+" section(s), "+std::to_string(cat.sections()[0].events.size())+" primary events";
+                        size_t timing_warnings=0;
+                        for(size_t j=0;j<cat.channels().size();++j){
+                            auto t=cat.timing_reference(0,j);
+                            timing_warnings+=t==wcw::CatTimingReference::referenced_header||t==wcw::CatTimingReference::referenced_nonbitmap||t==wcw::CatTimingReference::invalid_index;
+                        }
+                        if(timing_warnings)session.animation_label+=" | "+std::to_string(timing_warnings)+" timing warnings";
+                        auto playback=wcw::roster_playback(std::move(model),std::move(cat),builder);
                         if(LOWORD(wp)==17){
                             int li=selection(s->cat_link),op=selection(s->opponent),cs=selection(s->opponent_costume);
                             if(li<0||size_t(li)>=s->link_indices.size()||op<0||cs<0)

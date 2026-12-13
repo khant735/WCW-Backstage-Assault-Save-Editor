@@ -83,8 +83,8 @@ contact offsets, event synchronization or role dispatch.
 
 The files in DATA.BIG are collections: count, count 32-bit relative
 record offsets, then records {ID, payload size, payload}. Native formats 5
-and 6 have their own internal length; trailing payload bytes are excluded
-from the skeletal decoder. All supported clip frames are preflighted for
+and 6 have explicit section boundaries; event bytes are excluded
+from key sampling. See the complete section analysis below. All supported clip frames are preflighted for
 the selected model, yielding a fixed bounding envelope so camera depth and
 initial scale do not change with the animation. The candidate pose updates
 the selected wrestler's actual bound vertices at the native
@@ -169,3 +169,100 @@ The regression checks CPU decoding, geometry, texture placement and Vulkan
 upload payloads. It is not a visual validation against the original game or
 an actual GPU playback benchmark. Windows Vulkan UI compilation is verified
 separately by CI; runtime display still requires a supported physical GPU.
+
+## Complete CAT sections, prop motion and event tables
+
+The earlier primary-only loader omitted a second section of 35 BASE.CAT
+records. The source format-5/6 header byte +3 is the section count (SLUS
+8004D2C4–8004D310); the halfword table at +4 supplies each section offset.
+All 4,753 native payloads have one (4,718) or two (35) sections. Each
+section header is:
+
+| Relative offset | Size | Meaning |
+|---|---:|---|
+| +0 | 2 | Absolute end of compressed keys / start of event words |
+| +2 | 2 | Channel count |
+| +4 | 2 | Event count (accessor 8004C218–8004C280) |
+| +6 | 2 | Frame count |
+| +8 | 8 per channel | Original packed channel descriptor |
+
+Section descriptor headers precede the compressed streams. Event records
+are four little-endian halfwords, 8 bytes apiece. The next section's
+compressed stream begins after the preceding section's event table.
+The final event table reaches the payload end or is followed by two
+bytes of CD CD alignment padding. All 4,753 original records satisfy
+this structure exactly, with 25,065 event records across both sections.
+The parser keeps the full payload and enforces the individual section
+key boundary; no missing root or rotation key is filled from events.
+
+BASE IDs 113–124 (baseball bat), 125–136 (box) and 137–147 (chair)
+are precisely the 35 two-section entries, cross-referenced to
+resources/unlocks/moves.csv. The second section has six channels,
+three mode-1 translations and three mode-0 rotations. SLUS
+8004E1A8–8004E274 explicitly iterates the sections, resolves a linked
+object for section one (zero-based index), and calls the section-aware
+transform sampler 80049C80. This identifies the auxiliary section
+as the prop's animation, not another wrestler skeleton. Correct
+attachment transforms still require the prop object setup path.
+All 35 preserve the same event words in both sections, 76 duplicate
+auxiliary event records in total. IDs 133 and 138 have different
+primary/auxiliary durations; do not assume one common frame count.
+34 prop sections sample successfully throughout their own durations.
+BASE 120 (Bat Shuffle) references channel 6 in a six-channel section,
+so its sixth channel has 26 unavailable samples. See
+[CAT_PROP_ANIMATIONS.csv](CAT_PROP_ANIMATIONS.csv).
+
+The roster window has **Export CAT CSV...**, which works even on records
+that cannot render and requires no GPU. It exports one row per original
+channel/frame and one row per event, retaining section, archive, ID,
+ordinal, raw channel descriptor fields, timing-reference classification,
+tick, integer decoder output, event words and status. Invalid samples are
+blank with the exact decoder error; ambiguous header/nonbitmap references
+are labeled decoded_candidate, rather than asserted to be correct poses.
+Event types, parameter semantics and special event time codes are not
+invented. The two-section data is available for prop-rendering integration,
+but this patch does not yet draw those props.
+
+### Timing-reference audit
+
+The original resolver 8004B368–8004B3A8 reads the referenced channel's
+18-bit offset, including zero offsets into the clip header. Audit flags:
+1,092 header-offset references, nine references to nonbitmap streams,
+and ten references to invalid channel indices, across 417 original
+records (primary and secondary together). 130 directly assigned records
+and 157 linked records have at least one such anomaly (sets can overlap).
+The existing skeletal candidate decoder literally samples those bounded
+header-backed references where possible; we do not yet know whether
+the original runtime rewrites them or uses alternate data. A successful
+sample is not evidence of authentic animation for these cases.
+The roster preview now flags primary timing warnings, and
+[CAT_TIMING_REFERENCE_AUDIT.csv](CAT_TIMING_REFERENCE_AUDIT.csv)
+records every affected archive/ID/ordinal, occurrence counts and preset or
+link membership. Nine primary clips still cannot be sampled throughout;
+the additional invalid secondary reference does not affect the primary
+pose. The 43 partial primary root tracks represent six distinct payloads
+repeated across banks; no alternate correct payload of the same bytes
+was located.
+
+### Root position query
+
+GAME.OVR 800C8D4C–800C8EA8 returns the actor position unchanged at time
+zero. For nonzero time, it samples translation using 80047454, negates
+X and Z as signed halfwords, and rotates by the inverse of
+(actor yaw at +42h + runtime animation-object correction at +0Eh)
+through SLUS 80043E58 / 80057FE0. It then adds actor position
+(+38h/+3Ah/+3Ch), with signed halfword wrapping.
+`cat_world_position_query` implements this isolated Q12 position-query
+path, with synthetic zero-time, yaw, sign and wrapping tests. It is not
+yet called to position linked wrestlers visually: the actual actor
+state, runtime yaw correction, and role/attachment transitions have
+not been reproduced. No arbitrary facing or contact offsets are used.
+
+### Updated regression
+
+The complete USA disc run still verifies the 4,418 assigned fields,
+2,365 distinct wrestler clips, 4,459 linked fields, 256 costumes and
+28,380 pose samples. Primary clip sampling totals remain 4,744 of
+4,753, with 4,710 complete root tracks. New tests verify every section
+and its events, the auxiliary section sample coverage, non-overlapping
+key/event bounds, CSV output and timing-reference classifications.

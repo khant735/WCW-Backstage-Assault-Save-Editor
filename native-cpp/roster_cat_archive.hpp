@@ -6,7 +6,7 @@ namespace wcw {
 struct RosterCatRecord {unsigned ordinal;uint32_t id;size_t offset,bytes,clip_bytes;};
 // DATA.BIG/*.cat: count, count relative 32-bit offsets, then records
 // {move ID, payload length, payload}. A native 5/6 clip's internal data
-// length excludes trailing event/metadata bytes. Preserve that boundary.
+// first-section key end excludes its events and any later section. Preserve both.
 inline std::vector<RosterCatRecord> roster_cat_records(std::span<const uint8_t> b){
     auto u32=[&](size_t p){return uint32_t(tex_le(b,p,4));};
     auto n=u32(0);
@@ -31,9 +31,9 @@ inline std::vector<RosterCatRecord> roster_cat_records(std::span<const uint8_t> 
     return out;
 }
 inline CatNative roster_cat_clip(std::span<const uint8_t> b,const RosterCatRecord& r){
-    if(!r.clip_bytes||r.offset>b.size()||r.clip_bytes>b.size()-r.offset)
+    if(!r.clip_bytes||r.offset>b.size()||r.bytes>b.size()-r.offset||r.clip_bytes>r.bytes)
         throw std::runtime_error("Not a supported native skeletal CAT clip");
-    return CatNative(std::vector<uint8_t>(b.begin()+r.offset,b.begin()+r.offset+r.clip_bytes));
+    return CatNative(std::vector<uint8_t>(b.begin()+r.offset,b.begin()+r.offset+r.bytes));
 }
 struct RosterClipRef {std::string archive;RosterCatRecord record;};
 // USA wrestler.pch. Keep the original sparse assignment fields and four
