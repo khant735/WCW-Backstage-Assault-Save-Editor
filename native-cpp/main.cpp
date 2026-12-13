@@ -16,6 +16,7 @@
 #include "roster_composite.hpp"
 #include "roster_model.hpp"
 #include "roster_cat_archive.hpp"
+#include "roster_animation_scene.hpp"
 #include "pup_capture_pages.hpp"
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
@@ -309,42 +310,68 @@ struct PreviewState {
     std::optional<wcw::CostumeNames> names;
     std::unique_ptr<wcw::PSXDisc> disc;
     std::vector<wcw::CompositedRegion> regions;
-    HWND wrestler{},costume{},region{},mirror{},info{},cat_archive{},cat_clip{};
+    HWND wrestler{},costume{},region{},mirror{},info{},cat_archive{},cat_clip{},cat_link{},opponent{},opponent_costume{},compare{};
     std::unique_ptr<wcw::RosterClipCatalog> clips;
     std::vector<std::string> archives;
     std::vector<size_t> clip_indices;
+    std::vector<wcw::RosterLinkedClip> link_indices;
 };
+void populate_roster_links(PreviewState& s){
+    SendMessageW(s.cat_link,CB_RESETCONTENT,0,0);s.link_indices.clear();
+    int i=selection(s.cat_clip);
+    if(s.clips&&i>=0&&size_t(i)<s.clip_indices.size()){
+        s.link_indices=s.clips->linked_clips(s.clip_indices[i]);
+        for(auto link:s.link_indices){
+            auto name=s.clips->move_name(link.id);auto& archive=s.clips->entries().at(link.index).archive;
+            std::wstring label=std::to_wstring(link.id)+L" | "+std::wstring(name.begin(),name.end())+
+                L" | "+std::wstring(archive.begin(),archive.end())+L" | Link +"+std::to_wstring(link.field);
+            SendMessageW(s.cat_link,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
+        }
+        if(!s.link_indices.empty())SendMessageW(s.cat_link,CB_SETCURSEL,0,0);
+    }
+    if(s.link_indices.empty())SendMessageW(s.cat_link,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"No linked clip"));
+    if(s.link_indices.empty())SendMessageW(s.cat_link,CB_SETCURSEL,0,0);
+    EnableWindow(s.compare,!s.link_indices.empty());
+}
 void populate_roster_clips(PreviewState& s){
     SendMessageW(s.cat_clip,CB_RESETCONTENT,0,0);s.clip_indices.clear();
-    int a=selection(s.cat_archive);
-    if(!s.clips||a<0||size_t(a)>=s.archives.size())return;
+    int a=selection(s.cat_archive),row=selection(s.wrestler);
+    if(!s.clips||a<0||row<0||size_t(a)>=s.archives.size()){populate_roster_links(s);return;}
     auto& entries=s.clips->entries();
-    for(size_t i=0;i<entries.size();++i){
-        if(entries[i].archive!=s.archives[a])continue;
+    if(a==0)s.clip_indices=s.clips->assigned_clips(unsigned(row));
+    else for(size_t i=0;i<entries.size();++i){
+        if(entries[i].archive==s.archives[a])s.clip_indices.push_back(i);
+    }
+    for(auto i:s.clip_indices){
         auto move=s.clips->move_name(entries[i].record.id);
+        auto code=s.clips->move_code(entries[i].record.id);
         auto label=std::to_wstring(entries[i].record.id)+L" | "+std::wstring(move.begin(),move.end())+
+                   L" | "+std::wstring(code.begin(),code.end())+
                    L" | Entry "+std::to_wstring(entries[i].record.ordinal);
-        SendMessageW(s.cat_clip,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));s.clip_indices.push_back(i);
+        SendMessageW(s.cat_clip,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
     }
     if(!s.clip_indices.empty())SendMessageW(s.cat_clip,CB_SETCURSEL,0,0);
+    populate_roster_links(s);
 }
 void select_roster_archive(PreviewState& s){
     if(!s.clips)return;
-    auto name=s.clips->roster_archive(selection(s.wrestler));
-    auto it=std::find(s.archives.begin(),s.archives.end(),name);
-    SendMessageW(s.cat_archive,CB_SETCURSEL,it!=s.archives.end()?static_cast<WPARAM>(it-s.archives.begin()):static_cast<WPARAM>(-1),0);
+    // Default to the exact preset moves, not every record in the bank.
+    SendMessageW(s.cat_archive,CB_SETCURSEL,0,0);
     populate_roster_clips(s);
 }
 void load_roster_clips(PreviewState& s){
     if(!s.disc)throw std::runtime_error("Open disc first");
-    if(s.clips){select_roster_archive(s);return;}
+    if(s.clips)return;
     s.clips=std::make_unique<wcw::RosterClipCatalog>(*s.disc);
     std::set<std::string> names;
     for(auto& e:s.clips->entries())names.insert(e.archive);
-    s.archives.assign(names.begin(),names.end());
+    s.archives={""};s.archives.insert(s.archives.end(),names.begin(),names.end());
     SendMessageW(s.cat_archive,CB_RESETCONTENT,0,0);
-    for(auto& a:s.archives){std::wstring name(a.begin(),a.end());SendMessageW(s.cat_archive,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));}
-    if(!s.archives.empty())SendMessageW(s.cat_archive,CB_SETCURSEL,0,0);
+    SendMessageW(s.cat_archive,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Assigned moves (preset)"));
+    for(size_t i=1;i<s.archives.size();++i){
+        auto& a=s.archives[i];std::wstring name(a.begin(),a.end());
+        SendMessageW(s.cat_archive,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));
+    }
     select_roster_archive(s);
 }
 LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
@@ -369,7 +396,18 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->cat_archive=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,120,210,300,11);
         s->cat_clip=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,232,120,300,300,12);
         SendMessageW(s->cat_clip,CB_SETDROPPEDWIDTH,560,0);
-        s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,155,700,40);
+        control(w,L"STATIC",L"Linked clip:",0,12,157,100,24);
+        s->cat_link=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,116,152,594,300,14);
+        SendMessageW(s->cat_link,CB_SETDROPPEDWIDTH,600,0);
+        control(w,L"STATIC",L"Opponent:",0,12,189,90,24);
+        s->opponent=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,104,184,207,300,15);
+        for(auto n:wcw::roster_names)SendMessageW(s->opponent,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
+        SendMessageW(s->opponent,CB_SETCURSEL,1,0);
+        s->opponent_costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,321,184,207,250,16);
+        populate_named_costumes(s->opponent_costume,1,s->names);
+        s->compare=control(w,L"BUTTON",L"Compare linked clips",WS_TABSTOP,538,184,172,28,17);
+        populate_roster_links(*s);
+        s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,219,700,40);
         return 0;
     }
     if(msg==WM_COMMAND&&s){
@@ -377,12 +415,17 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(LOWORD(wp)==1&&HIWORD(wp)==BN_CLICKED){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
-                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();s->clips.reset();s->archives.clear();s->clip_indices.clear();SendMessageW(s->cat_archive,CB_RESETCONTENT,0,0);SendMessageW(s->cat_clip,CB_RESETCONTENT,0,0);
+                if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();s->clips.reset();s->archives.clear();s->clip_indices.clear();SendMessageW(s->cat_archive,CB_RESETCONTENT,0,0);SendMessageW(s->cat_clip,CB_RESETCONTENT,0,0);populate_roster_links(*s);
                     try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){auto raw=wcw::decodeCostumeNames(s->disc->read(n)); wcw::RosterResources resources(*s->disc); auto pch=wcw::RosterResources::member(resources.archive("DATA.BIG"),"DATA.BIG","wrestler.pch"); auto mapping=wrestler_pch::costume_indices(wcw::RosterResources::decoded(pch.data)); wcw::CostumeNames ordered{}; for(unsigned i=0;i<64;++i) ordered[i]=raw[mapping[i]]; s->names=std::move(ordered); break;}} }catch(const std::exception&) {s->names.reset();}
                     shared_costume_names=s->names;
                     if(preset_costume && IsWindow(preset_costume)) populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
                     populate_named_costumes(s->costume,selection(s->wrestler),s->names);
-                    SendMessageW(s->region,CB_RESETCONTENT,0,0);SetWindowTextW(s->info,s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.");}
+                    populate_named_costumes(s->opponent_costume,selection(s->opponent),s->names);
+                    SendMessageW(s->region,CB_RESETCONTENT,0,0);
+                    std::wstring status=s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.";
+                    try{load_roster_clips(*s);status+=L" "+std::to_wstring(s->clip_indices.size())+L" assigned moves ready.";}
+                    catch(const std::exception& e){std::string error=e.what();status+=L" CAT: "+std::wstring(error.begin(),error.end());}
+                    SetWindowTextW(s->info,status.c_str());}
             }else if(LOWORD(wp)==7&&HIWORD(wp)==CBN_SELCHANGE){
                 populate_named_costumes(s->costume,selection(s->wrestler),s->names);
                 select_roster_archive(*s);
@@ -403,11 +446,15 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                  SetWindowTextW(s->info,info.c_str());
             }else if(LOWORD(wp)==10&&HIWORD(wp)==BN_CLICKED){
                 load_roster_clips(*s);
-                auto status=L"CAT catalogue: "+std::to_wstring(s->clips->entries().size())+L" candidate clips; select archive and move ID.";
+                auto status=L"CAT catalogue: "+std::to_wstring(s->clips->entries().size())+L" candidate clips; choose assigned moves or a raw archive.";
                 SetWindowTextW(s->info,status.c_str());
             }else if(LOWORD(wp)==11&&HIWORD(wp)==CBN_SELCHANGE){
                 populate_roster_clips(*s);
-            }else if((LOWORD(wp)==8||LOWORD(wp)==9||LOWORD(wp)==13)&&HIWORD(wp)==BN_CLICKED){
+            }else if(LOWORD(wp)==12&&HIWORD(wp)==CBN_SELCHANGE){
+                populate_roster_links(*s);
+            }else if(LOWORD(wp)==15&&HIWORD(wp)==CBN_SELCHANGE){
+                populate_named_costumes(s->opponent_costume,selection(s->opponent),s->names);
+            }else if((LOWORD(wp)==8||LOWORD(wp)==9||LOWORD(wp)==13||LOWORD(wp)==17)&&HIWORD(wp)==BN_CLICKED){
                 if(!s->disc)throw std::runtime_error("Open disc first");
                 int wrestler=selection(s->wrestler),costume=selection(s->costume);
                 if(wrestler<0||costume<0)throw std::runtime_error("Select wrestler and costume");
@@ -415,29 +462,37 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 auto model=builder.build(unsigned(wrestler),unsigned(costume));
                 auto info=model.names.body+" + "+model.names.hair+" | "+std::to_string(model.mesh.faces.size())+" primary triangles; "+std::to_string(model.secondary_packets)+" linked packets excluded | Candidate RGBA atlas";
                 SetWindowTextW(s->info,std::wstring(info.begin(),info.end()).c_str());
-                if(LOWORD(wp)==8||LOWORD(wp)==13){
+                if(LOWORD(wp)==8||LOWORD(wp)==13||LOWORD(wp)==17){
                     wcw::ModelSession session;
-                    if(LOWORD(wp)==13){
+                    if(LOWORD(wp)==13||LOWORD(wp)==17){
                         if(!s->clips)load_roster_clips(*s);
                         int clip=selection(s->cat_clip);
                         if(clip<0||size_t(clip)>=s->clip_indices.size())throw std::runtime_error("Select a CAT clip");
-                        size_t index=s->clip_indices[clip];auto cat=s->clips->load(index);
-                        // Verify every frame before opening the window. No fabricated
-                        // poses for unsupported timing references. Native 30 Hz frames.
-                        for(unsigned f=0;f<cat.duration();++f)
-                            (void)wcw::sampleTransforms(cat,f*2184,builder.base,{builder.base[26],{0,0,0}},builder.trig,wcw::originalOffsets);
-                        session.animation_ticks=cat.duration()*2184;
+                        size_t index=s->clip_indices[clip];
                         auto& ref=s->clips->entries().at(index);
                         session.animation_label=ref.archive+" | ID "+std::to_string(ref.record.id);
                         auto move_name=s->clips->move_name(ref.record.id);
                         if(!move_name.empty())session.animation_label+=" | "+move_name;
-                        session.pose_vertices=[cat=std::move(cat),trig=builder.trig,base=builder.base,local=std::move(model.local),ids=model.ids](uint32_t tick){
-                            auto transforms=wcw::sampleTransforms(cat,(tick/2184)*2184,base,{base[26],{0,0,0}},trig,wcw::originalOffsets);
-                            return wcw::roster_pose_vertices(local,ids,transforms);
-                        };
+                        auto playback=wcw::roster_playback(std::move(model),s->clips->load(index),builder);
+                        if(LOWORD(wp)==17){
+                            int li=selection(s->cat_link),op=selection(s->opponent),cs=selection(s->opponent_costume);
+                            if(li<0||size_t(li)>=s->link_indices.size()||op<0||cs<0)
+                                throw std::runtime_error("Select a linked clip and opponent costume");
+                            auto link=s->link_indices[li];
+                            auto other=builder.build(unsigned(op),unsigned(cs),0,1);
+                            auto linked=wcw::roster_playback(std::move(other),s->clips->load(link.index),builder);
+                            playback=wcw::compare_roster_playback(std::move(playback),std::move(linked));
+                            session.animation_label="Linked comparison: "+session.animation_label+" / "+s->clips->move_name(link.id);
+                        }
+                        session.mesh=std::move(playback.mesh);
+                        session.textures=std::move(playback.textures);
+                        session.animation_ticks=playback.ticks;
+                        session.pose_vertices=std::move(playback.pose);
+                        session.animation_bounds=std::array{playback.bounds.lo,playback.bounds.hi};
+                    }else{
+                        session.mesh=std::move(model.mesh);
+                        session.textures.emplace("roster",std::move(model.atlas));
                     }
-                    session.mesh=std::move(model.mesh);
-                    session.textures.emplace("roster",std::move(model.atlas));
                     wcw::open_model_session_window(w,std::move(session));
                 }else{
                     wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
@@ -475,8 +530,8 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             std::vector<std::uint32_t> pixels;pixels.reserve(im.pixels.size());
             for(auto p:im.pixels)pixels.push_back(p[3]?(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2]:0x606060);
             BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=im.width;bi.bmiHeader.biHeight=-static_cast<LONG>(im.height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
-            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((static_cast<int>(rect.right)-24)/static_cast<int>(im.width),(static_cast<int>(rect.bottom)-200)/static_cast<int>(im.height)));
-            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,200,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+            RECT rect{};GetClientRect(w,&rect);int scale=std::max(1,std::min((static_cast<int>(rect.right)-24)/static_cast<int>(im.width),(static_cast<int>(rect.bottom)-264)/static_cast<int>(im.height)));
+            SetStretchBltMode(dc,COLORONCOLOR);StretchDIBits(dc,12,264,im.width*scale,im.height*scale,0,0,im.width,im.height,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
         }}EndPaint(w,&ps);return 0;
     }
     if(msg==WM_SIZE){InvalidateRect(w,nullptr,TRUE);return 0;}

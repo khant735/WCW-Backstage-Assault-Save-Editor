@@ -40,19 +40,44 @@ replaced by fictional artwork.
 
 ## Animation
 
-Use **Load CAT catalogue**, select an archive and move ID/entry, then
-**Preview CAT**. The files in DATA.BIG are collections: count, count 32-bit
-relative record offsets, then records {ID, payload size, payload}. Native
-formats 5 and 6 have their own internal length; trailing payload bytes are
-excluded from the skeletal decoder. All supported clip frames are preflighted.
-The candidate pose updates the selected wrestler's actual bound vertices at
-the native 2184-ticks-per-frame cadence (~30 Hz). Space toggles playback; Home
-returns to the beginning. It loops using a monotonic clock and a persistent
+Opening the disc loads the CAT catalogue automatically; the **Load CAT
+catalogue** button remains available if a retry is needed. **Assigned moves
+(preset)** is the default archive filter. Selecting a wrestler reads their
+actual two-letter CAT bank from their wrestler.pch row and lists their distinct
+assigned move IDs, original move names, animation codes and record ordinals.
+The raw archive filter remains available for shared, unused, unassigned and
+variant clips. Changing costume does not change the preset move bank.
+
+The USA wrestler.pch has a 64-row table (508 bytes per row), 154 LE16 assignment
+fields from row +42 and one extra field at +494. IDs 0 and 65535 do not define
+assigned moves. The 557-entry move table begins at 0x9654, with 28-byte records
+and string pointers relative to 0xD344. The four LE16 link fields at record
++14/+16/+18/+20 are resolved against the currently selected clip bank and
+BASE.CAT. Every matching record is shown, rather than choosing an arbitrary
+payload from a different wrestler's bank.
+
+Choose **Preview CAT** for one wrestler or choose a linked clip, opponent and
+costume and select **Compare linked clips**. This uses the two original clip
+records, independent body/hair models and separate 256×256 source atlases,
+one common playback clock and a fixed side-by-side layout. The shorter clip
+holds its final frame until the comparison restarts. It is explicitly a
+diagnostic comparison, **not** a reconstruction of the original grapple's
+contact offsets, event synchronization or role dispatch.
+
+The files in DATA.BIG are collections: count, count 32-bit relative
+record offsets, then records {ID, payload size, payload}. Native formats 5
+and 6 have their own internal length; trailing payload bytes are excluded
+from the skeletal decoder. All supported clip frames are preflighted for
+the selected model, yielding a fixed bounding envelope so camera depth and
+initial scale do not change with the animation. The candidate pose updates
+the selected wrestler's actual bound vertices at the native
+2184-ticks-per-frame cadence (~30 Hz). Space toggles playback; Home returns
+to the beginning. It loops using a monotonic clock and a persistent
 host-visible off-screen Vulkan vertex buffer. Original UVs, triangle indices
-and atlas are retained; no renderer or texture recreation per animation frame.
-Direct presentation remains available for static previews only. CAT event
-data, root motion, joint-link geometry, runtime offsets, move names, collision,
-and paired-opponent animation are not reconstructed here.
+and atlas are retained; no renderer or texture recreation per animation
+frame. Direct presentation remains available for static previews only.
+CAT event data, root motion, joint-link geometry, runtime offsets, collision,
+and original paired-opponent positioning remain to be reconstructed.
 
 ## Verification
 
@@ -68,7 +93,15 @@ Original USA disc regression:
   with measured vertex motion. Nine unsupported timing references: BASE IDs
   37, 44, 111, 113, 120, 122, 131, 142 and IDLE ID 37. The application reports
   an error on those clips rather than generating invented motion.
-- All nine portable native editor tests recompiled and passed.
+- The original preset table provides 4,418 populated assignment fields,
+  2,365 distinct wrestler/animation records, and 4,459 direct linked-field
+  occurrences. Each linked field resolves to exactly one record in the
+  selected wrestler's bank or BASE.CAT.
+- The expanded regression builds all four costumes per roster entry and
+  samples first, midpoint and last assigned-animation frames (28,380 poses).
+  It also checks the Stroke / Stroke defense link with two different models,
+  distinct source atlases, matched comparison vertex counts, and a Vulkan
+  upload payload. Portable tests exercise the table parser without game data.
 
 The regression checks CPU decoding, geometry, texture placement and Vulkan
 upload payloads. It is not a visual validation against the original game or

@@ -20,7 +20,7 @@ struct ModelWindow {
     bool wire=false,grid=false,axes=false,compass=false,radar=false,textured=true;
     std::filesystem::path flat_mp,flat_ap;
     double posx=0,posy=0,posz=0;
-    std::array<float,16> matrix() const {auto m=camera_matrix(model.mesh.vertices,yaw,pitch,zoom,panx,pany,roll,false,width,height);m[12]+=float((m[0]*posx+m[4]*posy+m[8]*posz)/4096);m[13]+=float((m[1]*posx+m[5]*posy+m[9]*posz)/4096);return m;}
+    std::array<float,16> matrix() const {auto m=camera_matrix(camera_bounds.empty()?model.mesh.vertices:camera_bounds,yaw,pitch,zoom,panx,pany,roll,false,width,height);m[12]+=float((m[0]*posx+m[4]*posy+m[8]*posz)/4096);m[13]+=float((m[1]*posx+m[5]*posy+m[9]*posz)/4096);return m;}
     bool direct=false,vsync=true,linear=false,fullscreen=false; unsigned width=512,height=512; WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)}; LONG_PTR old_style{};
     std::filesystem::path dll,mp,ap;
     using Clock=std::chrono::steady_clock;
@@ -31,6 +31,7 @@ struct ModelWindow {
     std::array<double,3> animation_center{};
     double animation_extent=1;
     std::vector<size_t> animation_corners;
+    std::vector<std::array<double,3>> camera_bounds;
     uint32_t animation_tick()const{
         if(!playing)return paused_tick;
         auto elapsed=std::chrono::duration<double>(Clock::now()-animation_start).count();
@@ -130,9 +131,17 @@ inline void open_model_session_window(HWND owner,ModelSession model){
     auto s=std::make_unique<ModelWindow>();s->model=std::move(model);
     std::array<double,3> lo=s->model.mesh.vertices.front(),hi=lo;
     for(auto v:s->model.mesh.vertices)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],v[i]);hi[i]=std::max(hi[i],v[i]);}
+    if(s->model.animation_bounds){lo=(*s->model.animation_bounds)[0];hi=(*s->model.animation_bounds)[1];}
     double extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});if(!std::isfinite(extent)||extent<=0)throw std::runtime_error("Invalid model extent");
     for(unsigned i=0;i<3;++i)s->animation_center[i]=(lo[i]+hi[i])*.5;
     s->animation_extent=extent;
+    if(s->model.animation_bounds){
+        for(unsigned mask=0;mask<8;++mask){
+            std::array<double,3> v{};
+            for(unsigned i=0;i<3;++i)v[i]=((mask&(1u<<i)?hi[i]:lo[i])-s->animation_center[i])/extent;
+            s->camera_bounds.push_back(v);
+        }
+    }
     if(s->model.pose_vertices){
         if(!s->model.animation_ticks)throw std::runtime_error("Empty CAT duration");
         for(auto& t:triangulate(s->model.mesh))for(auto c:t.corners)s->animation_corners.push_back(c.vertex);

@@ -2,6 +2,7 @@
 #include "mesh_atlas.hpp"
 #include "wic_texture.hpp"
 #include <functional>
+#include <optional>
 namespace wcw {
 struct ModelSession {
     Mesh mesh;
@@ -9,6 +10,7 @@ struct ModelSession {
     std::map<std::string,Image> textures;
     std::function<std::vector<std::array<double,3>>(uint32_t)> pose_vertices;
     uint32_t animation_ticks{};
+    std::optional<std::array<std::array<double,3>,2>> animation_bounds;
     std::string animation_label;
 };
 inline ModelSession load_model_session(const std::filesystem::path& path){
