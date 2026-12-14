@@ -138,6 +138,56 @@ entire original shared CLUT, PS1 lighting, or all descriptor operations.
 The regression validates the final atlas against original PAL words at
 uncovered head and torso texels, including the extra detail index.
 
+### Shared costume colour masks: 14 December 2026
+
+The supplied rear views of Booker T's two yellow/green camouflage costumes
+showed white/grey patches in the preview that were recoloured in-game.
+Both use `pants041.pup` / `pants141.pup` (front / rear), with the same
+25 primary source palette entries. The rear PUP has zeroes in its two
+mask planes at entries 5, 8 and 20–24 that are nonzero in the front PUP.
+Entries 10 and 18 are conversely present only in the rear masks. The
+bright entries 20–24 alone cover 2,227 rear texture pixels. The earlier
+per-PUP recolour both omitted these shades and computed inconsistent
+brightness adjustments for the two sides.
+
+Original processing evidence:
+
+- FLUFF 800EC100–800EC320 remaps the source indices, skips the green
+  transparency entries, compacts the palette and remaps each mask plane.
+  Descriptor byte 2 is the inclusive last source index.
+- FLUFF 800EB844–800EBA78 copies the source colours and mask planes to
+  shared palette state (800EAF80 and 800EB034); subsequent region masks
+  are merged without overwriting existing nonzero entries with zero
+  (800EB07C–800EB0C8).
+- FLUFF 800E82D8 / 800EC510 / 800EC58C select a shared palette bank and
+  descriptor range for the colour operation. 800ECC5C averages the
+  colours selected by the assembled mask before applying the
+  brightness curve and target RGB. The recolour loop operates on the
+  descriptor count of remapped entries; the extra local detail index
+  does not automatically belong to that colour selection.
+
+The preview now prepares colour masks for a whole costume before
+compositing. Sources with the same costume colour selector, range size
+and identical compacted source palette share their nonzero masks and
+brightness calculation; source-local index maps are retained and
+transparent entries are excluded. Separate selectors or incompatible
+palettes are not merged. The same preparation feeds the indexed
+diagnostic resolver. This is a guarded reconstruction of shared
+colour-mask behaviour within the current RGBA atlas path, not yet an
+exact simulation of every native CLUT-bank collision or descriptor mode.
+
+The new regression reproduces the previous failure and verifies both
+Booker T camo atlases against the independently merged original masks,
+including 5,490 visible rear texels previously left without their local
+mask. The original-disc roster audit checks 1,064 recoloured layers;
+239 layers in 104 costumes (286,016 source texels) differ from independent
+per-PUP recolouring. Compatible shared entries agree, source
+transparency is preserved, and all 256 costume geometry/atlas/Vulkan
+payload checks plus the previous skin-tone, hair and knee regressions
+pass. All three texture filters still sample the same corrected atlas.
+PS1 lighting and physical Windows GPU presentation are separate
+verification tasks.
+
 ## Animation
 
 Opening the disc loads the CAT catalogue automatically; the **Load CAT

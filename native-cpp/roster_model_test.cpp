@@ -25,6 +25,26 @@ static void synthetic(){
     check(tex_le(selected,64,2)==0x400&&detail.pixels[5]==psx_color(0x421),"extra skin detail entry");
     check(is_skin_detail("heads0")&&is_skin_detail("abs__0")&&is_skin_detail("abs__1")&&!is_skin_detail("masks0")&&!is_skin_detail("pants0")&&!is_skin_detail("hair_0"),"skin-only palette families");
 
+    // Two local index layouts share the same two opaque CLUT entries.
+    // Each fragment has only one mask entry; the native shared mask union
+    // must recolour both, even when green is in a different local slot.
+    auto a=raw,b=raw;
+    a[0]=b[0]=1;
+    put(a,offset,0x18c6);put(a,offset+2,0x03e0);put(a,offset+4,0x6318);
+    put(b,offset,0x03e0);put(b,offset+2,0x18c6);put(b,offset+4,0x6318);
+    a[16]=255;b[18]=255;
+    auto as=pup_colour_slots(a,2),bs=pup_colour_slots(b,2);
+    check(as.words==bs.words&&as.local==std::vector<std::uint8_t>{0,2}&&bs.local==std::vector<std::uint8_t>{1,2},"shared CLUT remap");
+    auto merged=as;merge_pup_colour_masks(merged,bs);bs.masks=merged.masks;
+    const std::array<Pixel,1> yellow={Pixel{255,255,0,128}};
+    auto ap=render_masked_palette(a,yellow,merged),bp=render_masked_palette(b,yellow,bs);
+    check(tex_le(ap,0,2)==tex_le(bp,2,2)&&tex_le(ap,4,2)==tex_le(bp,4,2),"shared masks across local index maps");
+    check(tex_le(ap,4,2)!=0x6318&&tex_le(bp,2,2)!=0x18c6,"both missing masks inherited");
+    check(tex_le(ap,2,2)==0x03e0&&tex_le(bp,0,2)==0x03e0,"shared mask preserves cutout");
+    auto incompatible=bs;incompatible.words[0]=0x1234;
+    bool rejected_merge=false;try{merge_pup_colour_masks(merged,incompatible);}catch(const std::runtime_error&){rejected_merge=true;}
+    check(rejected_merge,"incompatible shared palette rejected");
+
     auto names=roster_mesh_names({4,6,65536},1,true);
     check(names.body=="caw44.v3o"&&names.hair=="hair61.v3o","native names");
     bool rejected=false;try{roster_mesh_names({1,19,65536});}catch(const std::invalid_argument&){rejected=true;}check(rejected,"invalid hair");
@@ -129,6 +149,86 @@ static unsigned check_skin_details(const CostumeResources& c,const SkinResources
     }
     return checked;
 }
+// Booker T's camo is a single 25-colour garment across both leg pages.
+// The original front and rear files have complementary, incomplete masks.
+// Construct the independent expected merged source and verify the final
+// atlas rather than merely checking that a texture was present.
+static unsigned check_booker_camo(const CostumeResources& c,const Image& atlas){
+    std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+    auto front=std::find(names.begin(),names.end(),"pants041.pup");
+    auto back=std::find(names.begin(),names.end(),"pants141.pup");
+    check(front!=names.end()&&back!=names.end(),"Booker camo source files");
+    auto f=RosterResources::decoded(c.textures[front-names.begin()].data);
+    auto b=RosterResources::decoded(c.textures[back-names.begin()].data);
+    auto fp=pup_pixels(f),bp=pup_pixels(b);
+    check(f[0]==2&&b[0]==2&&std::equal(fp.palette.begin(),fp.palette.begin()+50,bp.palette.begin()),"Booker camo shared palette");
+    for(unsigned m=0;m<2;++m)for(unsigned i=0;i<25;++i)
+        f[16+m*256+i]|=b[16+m*256+i];
+    auto expected=masked_palette(f,colour_parameters(c.preset,28),25);
+    check(!expected.empty(),"Booker camo selected colours");
+    check(tex_le(expected,48,2)!=0x7fff,"bright camo colour must be recoloured");
+    auto spans=partition_costume_layers(names,c.preset);
+    unsigned checked=0;
+    for(unsigned region:{8u,9u}){
+        auto [first,end]=spans[region];
+        auto index=region==8?front-names.begin():back-names.begin();
+        check(index>=first&&index<end,"Booker camo region");
+        auto raw=RosterResources::decoded(c.textures[index].data);
+        auto p=pup_pixels(raw);
+        auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
+        std::vector<bool> covered(p.indices.size());
+        for(auto j=index+1;j<end;++j){
+            auto data=RosterResources::decoded(c.textures[j].data);auto q=pup_pixels(data);
+            check(q.w==p.w&&q.h==p.h,"camo overlay dimensions");
+            bool mirror=roster_layer_mirrored(region,names[j].substr(0,6),specs[j-first]);
+            for(unsigned y=0;y<q.h;++y)for(unsigned x=0;x<q.w;++x)
+                if(!green(tex_le(q.palette,2*q.indices[y*q.w+(mirror?q.w-1-x:x)],2)))covered[y*q.w+x]=true;
+        }
+        auto x0=region==8?64u:0u;
+        for(unsigned y=0;y<p.h;++y)for(unsigned x=0;x<p.w;++x){
+            auto pos=y*p.w+x;auto i=p.indices[pos];
+            if(covered[pos]||i>=25)continue;
+            auto word=tex_le(expected,2*i,2);auto pixel=psx_color(word);pixel[3]=255;
+            check(atlas.pixels.at((128+y)*256+x0+x)==pixel,"Booker camo shared CLUT mismatch");
+            if(region==9&&!raw[16+i]&&!raw[272+i])++checked;
+        }
+    }
+    check(checked>0,"No formerly unmasked rear camouflage pixels verified");
+    return checked;
+}
+// All original compatible fragments must agree on each shared palette
+// slot, even when local transparency indices and masks differ.
+struct SharedColourAudit {unsigned layers{},changed_layers{},changed_costumes{};std::uint64_t changed_texels{};};
+static void audit_shared_colours(const CostumeResources& c,SharedColourAudit& audit){
+    std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+    auto spans=partition_costume_layers(names,c.preset);
+    auto palettes=roster_colour_palettes(c,spans,names);
+    std::map<std::pair<ColourSpec,std::vector<unsigned>>,std::vector<unsigned>> rendered;
+    bool changed=false;
+    for(unsigned region=0;region<spans.size();++region){
+        auto [first,end]=spans[region];
+        auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
+        for(auto i=first;i<end;++i){
+            auto spec=specs[i-first];if(!spec||palettes[i].empty())continue;
+            ++audit.layers;
+            auto raw=RosterResources::decoded(c.textures[i].data);
+            auto slots=pup_colour_slots(raw,spec->second);auto p=pup_pixels(raw);
+            std::vector<unsigned> colours;
+            for(auto local:slots.local)colours.push_back(tex_le(palettes[i],local*2,2));
+            auto [it,inserted]=rendered.try_emplace({*spec,slots.words},colours);
+            check(inserted||it->second==colours,"shared CLUT entries disagree");
+            auto standalone=masked_palette(raw,colour_parameters(c.preset,spec->first),spec->second);
+            unsigned diff=0;
+            for(auto ix:p.indices){
+                auto word=tex_le(palettes[i],ix*2,2);
+                if(green(tex_le(p.palette,ix*2,2)))check(green(word),"shared colour changed a transparent index");
+                diff+=word!=tex_le(standalone,ix*2,2);
+            }
+            if(diff){++audit.changed_layers;audit.changed_texels+=diff;changed=true;}
+        }
+    }
+    audit.changed_costumes+=changed;
+}
 static void disc_test(const char* path){
     PSXDisc disc(path);RosterModelBuilder b(disc);unsigned count=0;
     unsigned meshes_with_links=0,duplicate_triangles=0,total_links=0;
@@ -160,12 +260,14 @@ static void disc_test(const char* path){
     std::cout<<count<<" native body/hair/slot combinations verified\n";
     RosterResources resources(disc);
     unsigned good=0,shared=0,scalps=0,bangs=0;
-    unsigned skin_texels=0;std::set<std::string> skin_palettes;
+    SharedColourAudit colour_audit;unsigned camo_texels=0;unsigned skin_texels=0;std::set<std::string> skin_palettes;
     // Check actual geometry coverage and the source texture selected by each
     // costume, not just whether the Vulkan payload is nonempty.
     for(unsigned w=0;w<64;++w)for(unsigned s=0;s<4;++s){
         auto c=resources.costume(w,s);auto ids=c.appearance_ids();
+        audit_shared_colours(c,colour_audit);
         auto m=b.build(w,s);
+        if(w==4&&s<2)camo_texels+=check_booker_camo(c,m.atlas);
         auto skin=resources.skin(c.preset);skin_palettes.insert(skin.palette_name);
         auto checked=check_skin_details(c,skin,m.atlas);
         check(checked>0,"costume has no checked skin detail texels");
@@ -235,6 +337,9 @@ static void disc_test(const char* path){
         ++good;
     }
     check(good==256,"full roster");
+    check(colour_audit.layers>1000&&colour_audit.changed_costumes>0,"shared palette audit coverage");
+    std::cout<<colour_audit.layers<<" recoloured layers checked; "<<colour_audit.changed_layers<<" layers in "<<colour_audit.changed_costumes<<" costumes / "<<colour_audit.changed_texels<<" source texels changed by sharing\n";
+    std::cout<<camo_texels<<" formerly unmasked visible rear camouflage texels verified\n";
     check(skin_palettes.size()==10&&skin_texels>0,"skin palette inventory");
     std::cout<<skin_texels<<" visible skin-detail atlas texels verified across "<<skin_palettes.size()<<" selected palettes\n";
     std::cout<<good<<" original costume geometry + atlas + Vulkan payload checks passed; "<<shared<<" shared hair and "<<scalps<<" scalp and "<<bangs<<" fringe selections verified\n";

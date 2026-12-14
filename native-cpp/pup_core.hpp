@@ -58,24 +58,65 @@ inline std::array<int,256> inverse_brightness(){
     }return out;
 }
 inline int luminance(unsigned w){return (29*((w&31)<<3)+60*(((w>>5)&31)<<3)+11*(((w>>10)&31)<<3))/100;}
-inline std::vector<std::uint8_t> masked_palette(std::span<const std::uint8_t> b,std::span<const Pixel> params,unsigned count){
-    auto p=pup_pixels(b);if(!count||count>256)throw std::runtime_error("Palette count");
-    auto n=std::min<std::size_t>(params.size(),b[0]);bool active=false;
-    for(std::size_t i=0;i<n;++i)active|=params[i]!=Pixel{};
+// FLUFF 800EC100 remaps the source palette, skipping the green cutout,
+// before building shared masks. The descriptor's last source index is
+// inclusive, but 800ECC5C recolours only 'count' destination entries.
+struct PupColourSlots {
+    std::vector<unsigned> words;
+    std::vector<std::uint8_t> local;
+    std::vector<std::array<std::uint8_t,3>> masks;
+};
+inline PupColourSlots pup_colour_slots(std::span<const std::uint8_t> b,unsigned count){
+    auto p=pup_pixels(b);
+    if(!count||count>256)throw std::runtime_error("Palette count");
+    PupColourSlots out;
+    for(unsigned i=0;i<=std::min(count,255u)&&out.words.size()<count;++i){
+        auto word=tex_le(p.palette,i*2,2);
+        if(green(word))continue;
+        out.local.push_back(static_cast<std::uint8_t>(i));
+        out.words.push_back(near_black(word)?0x421:word);
+        std::array<std::uint8_t,3> m{};
+        for(unsigned j=0;j<b[0];++j)m[j]=b[16+j*256+i];
+        out.masks.push_back(m);
+    }
+    return out;
+}
+// 800EB844 merges masks from subsequent regions using 800EB07C;
+// nonzero incoming entries augment rather than erase the existing mask.
+inline void merge_pup_colour_masks(PupColourSlots& dst,const PupColourSlots& src){
+    if(dst.words!=src.words)throw std::runtime_error("Incompatible shared palette");
+    for(std::size_t i=0;i<dst.words.size();++i)for(unsigned j=0;j<3;++j)
+        if(src.masks[i][j])dst.masks[i][j]=src.masks[i][j];
+}
+inline std::vector<std::uint8_t> render_masked_palette(std::span<const std::uint8_t> b,
+    std::span<const Pixel> params,const PupColourSlots& slots){
+    auto p=pup_pixels(b);
+    auto n=std::min<std::size_t>(params.size(),3);bool active=false;
+    for(std::size_t j=0;j<n;++j)active|=params[j]!=Pixel{};
     if(!active)return {};
-    std::array<unsigned,256> words{};for(unsigned i=0;i<256;++i){auto w=tex_le(p.palette,i*2,2);words[i]=near_black(w)?0x421:w;}
-    auto source=words;static const auto inverse=inverse_brightness();
-    for(std::size_t s=0;s<n;++s){
-        std::vector<unsigned> selected;int sum=0;
-        for(unsigned i=0;i<count;++i)if(b[16+s*256+i]&&!green(source[i])){selected.push_back(i);sum+=luminance(source[i]);}
+    std::array<unsigned,256> words{};for(unsigned i=0;i<256;++i){
+        auto w=tex_le(p.palette,i*2,2);words[i]=near_black(w)?0x421:w;
+    }
+    static const auto inverse=inverse_brightness();
+    for(std::size_t j=0;j<n;++j){
+        std::vector<std::size_t> selected;int sum=0;
+        for(std::size_t i=0;i<slots.words.size();++i)if(slots.masks[i][j]){
+            selected.push_back(i);sum+=luminance(slots.words[i]);
+        }
         if(selected.empty())continue;
         int delta=128-inverse[sum/static_cast<int>(selected.size())];
-        for(auto i:selected){if(params[s]==Pixel{}){words[i]=source[i];continue;}
-            int l=luminance(source[i])+delta;if(l<0||l>255)l=255;unsigned w=0;
-            for(unsigned c=0;c<3;++c)w|=unsigned(native_brightness(params[s][c]*l/255,params[s][3])>>3)<<(c*5);
-            words[i]=w?w:0x421;}
+        for(auto i:selected){
+            auto local=slots.local.at(i);
+            if(params[j]==Pixel{}){words[local]=slots.words[i];continue;}
+            int l=luminance(slots.words[i])+delta;if(l<0||l>255)l=255;unsigned w=0;
+            for(unsigned c=0;c<3;++c)w|=unsigned(native_brightness(params[j][c]*l/255,params[j][3])>>3)<<(c*5);
+            words[local]=w?w:0x421;
+        }
     }
     std::vector<std::uint8_t> out;for(auto w:words){out.push_back(static_cast<std::uint8_t>(w));out.push_back(static_cast<std::uint8_t>(w>>8));}return out;
+}
+inline std::vector<std::uint8_t> masked_palette(std::span<const std::uint8_t> b,std::span<const Pixel> params,unsigned count){
+    return render_masked_palette(b,params,pup_colour_slots(b,count));
 }
 inline std::pair<unsigned,std::string> skin_selection(std::span<const std::uint8_t> preset){
     if(preset.size()!=246||preset[0]>7)throw std::runtime_error("Skin preset");

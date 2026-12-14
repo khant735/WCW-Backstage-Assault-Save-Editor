@@ -36,6 +36,37 @@ inline std::vector<std::optional<ColourSpec>> region_specs(unsigned region,const
             else if(b&&!a)specs[i]=ColourSpec{group+1,count};}
     }return specs;
 }
+// Prepare all colour masks before drawing any part. A costume colour
+// selector plus a matching compacted source CLUT is the sharing key.
+// Distinct palettes (including upper/lower garments with different counts)
+// remain independent; sharing does not depend on the wrestler's identity.
+// Retain each PUP's local index map for rendering its own pixel plane.
+inline std::vector<Bytes> roster_colour_palettes(const CostumeResources& c,
+    const std::vector<LayerSpan>& spans,const std::vector<std::string>& names){
+    using Key=std::pair<ColourSpec,std::vector<unsigned>>;
+    struct Entry {Key key;PupColourSlots slots;Bytes raw;};
+    std::map<Key,PupColourSlots> shared;
+    std::vector<std::optional<Entry>> entries(c.textures.size());
+    for(unsigned region=0;region<spans.size();++region){
+        auto [first,end]=spans[region];
+        auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
+        for(auto i=first;i<end;++i){
+            auto spec=specs[i-first];if(!spec)continue;
+            auto raw=RosterResources::decoded(c.textures[i].data);
+            auto slots=pup_colour_slots(raw,spec->second);
+            Key key{*spec,slots.words};
+            auto [it,inserted]=shared.try_emplace(key,slots);
+            if(!inserted)merge_pup_colour_masks(it->second,slots);
+            entries[i]=Entry{std::move(key),std::move(slots),std::move(raw)};
+        }
+    }
+    std::vector<Bytes> out(entries.size());
+    for(std::size_t i=0;i<entries.size();++i)if(auto& e=entries[i]){
+        e->slots.masks=shared.at(e->key).masks;
+        out[i]=render_masked_palette(e->raw,colour_parameters(c.preset,e->key.first.first),e->slots);
+    }
+    return out;
+}
 // FLUFF descriptors 9/10/11 specify flag 0x80 for the SECOND
 // tattoo/kneepad source. It is not another overlay on the first leg.
 // 800EBC44..800EBC70 copies and horizontally reverses the source.
@@ -56,7 +87,7 @@ inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c
     if(skin.layers.size()!=8)throw std::runtime_error("Skin layer count");
     std::vector<Image> bases;for(auto& r:skin.layers)bases.push_back(render_pup(RosterResources::decoded(r.data),skin.palette));
     std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
-    auto spans=partition_costume_layers(names,c.preset);std::vector<CompositedRegion> out;
+    auto spans=partition_costume_layers(names,c.preset);auto palettes=roster_colour_palettes(c,spans,names);std::vector<CompositedRegion> out;
     for(unsigned region=0;region<spans.size();++region){
         auto [first,end]=spans[region];auto layout=regions_layout[region];
         if(layout.base<0&&first==end)continue;
@@ -66,7 +97,7 @@ inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c
         for(auto i=first;i<end;++i){auto& r=c.textures[i];auto raw=RosterResources::decoded(r.data);std::vector<std::uint8_t> pal;
             const bool detail=is_skin_detail(r.name.substr(0,6));
             if(detail)pal=skin_detail_palette(raw,skin.palette);
-            else if(auto spec=specs[i-first])pal=masked_palette(raw,colour_parameters(c.preset,spec->first),spec->second);
+            else pal=std::move(palettes[i]);
             auto layer=render_pup(raw,pal,true,!detail&&!pal.empty());
             if(roster_layer_mirrored(region,r.name.substr(0,6),specs[i-first]))mirror_roster_layer(layer);
             if(image)composite_overlay(*image,layer);else image=std::move(layer);sources.push_back(r.path);}
