@@ -29,3 +29,11 @@ Both folders contain `Booker T Red.png` and `Booker T White.png`. Back up the or
 ![Face closeups with nasal strip](face-preview-1024.png)
 
 These are standalone texture-mapping verification renders, not screenshots from the native Windows editor.
+
+## Face revision 2
+
+Both costume variants now share the corrected front face tile, repeated in its original three UV slots. The previous thick moustache/goatee was replaced with a narrow moustache ending in short downward turns at the corners of the mouth; the chin and cheeks are clean-shaven. The forehead and cheek shading and chin detail were revised, while retaining the white nasal strip. A pixel comparison confirmed that every texel outside those three front-face slots and the entire alpha channel are identical to revision 1 at both resolutions. The previous version remains in Git history.
+
+Texture artwork cannot change the silhouette of the head, cheeks, chin or hair. A truly longer hairstyle and more accurate physical head proportions would require separate user-created geometry or an appropriate alternate hair mesh. These are still experimental likeness textures, not a completed reconstruction.
+
+Period visual reference: Booker T, May 1999, Timothy Greenfield-Sanders / Getty Images (https://www.gettyimages.co.uk/detail/news-photo/wrestler-booker-t-news-photo/541080818); 2000 promotional photo catalogued at https://pwcatalog.com/products/wcw-promo-photos-2000-wcw-booker-t-signed. The facial corrections are guided by the user's observations; no archival photograph was pasted into the texture.
