@@ -37,3 +37,7 @@ Both costume variants now share the corrected front face tile, repeated in its o
 Texture artwork cannot change the silhouette of the head, cheeks, chin or hair. A truly longer hairstyle and more accurate physical head proportions would require separate user-created geometry or an appropriate alternate hair mesh. These are still experimental likeness textures, not a completed reconstruction.
 
 Period visual reference: Booker T, May 1999, Timothy Greenfield-Sanders / Getty Images (https://www.gettyimages.co.uk/detail/news-photo/wrestler-booker-t-news-photo/541080818); 2000 promotional photo catalogued at https://pwcatalog.com/products/wcw-promo-photos-2000-wcw-booker-t-signed. The facial corrections are guided by the user's observations; no archival photograph was pasted into the texture.
+
+## Face revision 3 — fuller moustache
+
+Thickened and darkened the narrow moustache strip, preserving its downturned ends and the clean-shaven chin. The generated edit was packed only into a localized moustache patch in each of the three repeated front-face slots. Both costumes and both supported atlas resolutions were updated. Alpha masks and all costume texels remain unchanged. Standalone OBJ face renders at 256 and 1024 pixels were inspected; the native editor has not yet been tested.
