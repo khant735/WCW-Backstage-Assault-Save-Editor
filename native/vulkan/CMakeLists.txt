@@ -69,3 +69,7 @@ FetchContent_Declare(meshoptimizer
 FetchContent_MakeAvailable(meshoptimizer)
 target_link_libraries(WCWVulkanRenderer PRIVATE meshoptimizer)
 target_link_libraries(WCWMeshTest PRIVATE meshoptimizer)
+
+add_executable(WCWAnimatedPoseTest animated_pose_test.cpp)
+target_compile_features(WCWAnimatedPoseTest PRIVATE cxx_std_17)
+add_test(NAME WCWAnimatedPoseFrameSlots COMMAND WCWAnimatedPoseTest)

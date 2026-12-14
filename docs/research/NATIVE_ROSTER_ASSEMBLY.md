@@ -361,7 +361,7 @@ discarding settings. Shortcuts also work when an owned panel has focus.
 
 | Shortcut | Window | Controls |
 | --- | --- | --- |
-| F2 | Renderer | Off-screen or Direct Vulkan; CAT playback remains off-screen. |
+| F2 | Renderer | Direct Vulkan (default) or Off-screen for both static previews and CAT playback. |
 | F3 | VSync | On/off, effective in Direct Vulkan only. |
 | F4 | Texture filtering | Original nearest neighbour, bilinear, bicubic. |
 | F5 | Benchmark | Explicit start/stop, ten-second results in the same window. |
@@ -374,3 +374,48 @@ Direct rendering cannot display the GDI overlays; selecting an overlay
 returns to the off-screen path. An unavailable Direct renderer falls back
 to off-screen, reflected in the Renderer window. Escape cancels an active
 benchmark. F5 no longer starts a benchmark automatically.
+
+
+## Direct Vulkan CAT animation — 14 December 2026
+
+Both static models and CAT playback now request Direct Vulkan by default.
+F2 selects either Direct or Off-screen; VSync (F3), live texture filtering
+(F4), benchmark (F5) and the camera/display tools continue to work in both
+paths. Direct presents into the Win32 swapchain instead of copying every
+rendered RGBA image back to the CPU and blitting it with GDI.
+
+The Direct animated session keeps the original triangle-corner vertex
+order, including coincident corners and UV seams; static-only vertex
+deduplication and fetch reordering are disabled for CAT geometry.
+All presentation slots share the mesh index buffer, atlas and pipeline.
+Each in-flight slot has its own host-visible vertex buffer, retaining the
+same material/UV attributes, and receives the newest CPU-decoded pose only when needed, after
+its submit fence has completed. Unchanged poses reuse the uploaded data.
+There is no per-pose queue-idle wait or image readback in Direct mode.
+The editor uses two in-flight slots; the DLL accepts one, two or three.
+
+The additive ABI-1 export `wcw_vk_create_direct_animated_buffered` creates
+the new path, and the existing `wcw_vk_update_positions` updates it.
+Off-screen animation remains supported, including with an older DLL that
+does not export the new constructor. On Direct initialization failure,
+the preview falls back to off-screen and exposes the reason in F2.
+Resize defers rendering until the swapchain is rebuilt; a presentation
+failure triggers one recreation attempt before falling back. Animation
+time, pause state and filter are preserved across rebuilds. Existing GDI
+overlays still require off-screen rendering.
+
+The GPU-independent frame-slot regression exercises every supported
+slot count, independently positioned seam corners, invalid pose rejection,
+latest-pose updates and paused-frame reuse. The optional original-disc `direct_roster_pose_test` checks decoded WCM
+corner order and CAT vertex updates for all 256 costumes and a linked
+two-wrestler comparison. The Windows package build also verifies both new and existing exports without requiring a GPU.
+For a real Windows GPU presentation smoke test, run:
+
+```powershell
+python native/vulkan/direct_animation_smoke_test.py native-package/vulkan/WCWVulkanRenderer.dll
+```
+
+This synthetic test exercises 1–3 slots, VSync on/off, repeated/changed
+poses, all three texture filters and the lack of image readback. It must
+be run on a Windows Vulkan GPU; build and CPU tests alone do not establish
+visual correctness or frame rate on the target machine.

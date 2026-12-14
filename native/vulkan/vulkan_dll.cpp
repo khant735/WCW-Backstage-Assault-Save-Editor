@@ -5,6 +5,7 @@
 #include <windows.h>
 #endif
 #include "candidate_mesh.hpp"
+#include "animated_pose.hpp"
 #include "mesh_optimization.hpp"
 #include "mesh_pipeline.hpp"
 #include "mesh_texture_binding.hpp"
@@ -69,7 +70,10 @@ struct Session {
  Context c;
  std::unique_ptr<Atlas> atlas;
  std::unique_ptr<wcw::MeshBuffers> mesh;
- std::vector<wcw::MeshVertex> animatedVertices;
+ wcw::AnimatedPose animatedPose;
+ // Slot zero uses mesh->vertices. Additional slots have their own
+ // host-visible vertex buffer; indices/atlas/pipeline remain shared.
+ std::array<std::unique_ptr<wcw::MeshBuffer>,2> extraPoseBuffers;
  std::unique_ptr<SwapchainTarget> swapchain;
  std::vector<std::unique_ptr<wcw::OffscreenTarget>> presentTargets;
  std::unique_ptr<wcw::OffscreenTarget> target;
@@ -95,8 +99,10 @@ struct Session {
   bool lineList=false;
   auto m=wcw::loadCandidateMesh(meshPath,&lineList);
   if(lineList&&!window)throw std::runtime_error("Line geometry requires direct presentation");
-  if(animated&&(window||lineList))throw std::runtime_error("Animated preview requires off-screen triangle mesh");
-  if(window){m.deduplicate();wcw::optimizeVertexFetch(m);}
+  if(animated&&lineList)throw std::runtime_error("Animated preview requires a triangle mesh");
+  // CAT pose input is in the original packet-corner order, including
+  // coincident vertices and UV seams. Static-only optimization is safe.
+  if(window&&!animated){m.deduplicate();wcw::optimizeVertexFetch(m);}
   std::ifstream f(atlasPath,std::ios::binary|std::ios::ate);
   auto bytes=f.tellg();uint32_t side=0;
   for(uint32_t n=256;n<=8192;n*=2)if(bytes==std::streamoff(uint64_t(n)*n*4))side=n;
@@ -107,8 +113,10 @@ struct Session {
   if(side>props.limits.maxImageDimension2D)throw std::runtime_error("Atlas exceeds device limits");
   atlas=std::make_unique<Atlas>(c,side);atlas->init();
   if(animated){
-   animatedVertices=m.vertices;
+   animatedPose=wcw::AnimatedPose(m.vertices,window?frameCount:1);
    mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,3);
+   if(window)for(uint32_t slot=1;slot<frameCount;++slot)
+    extraPoseBuffers[slot-1]=std::make_unique<wcw::MeshBuffer>(c.gpu,c.device,m.vertices.data(),VkDeviceSize(m.vertices.size())*sizeof(wcw::MeshVertex),VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
   }else mesh=std::make_unique<wcw::MeshBuffers>(c.gpu,c.device,m,lineList?2:3,c.queue,c.pool);
   if(window){
    swapchain=std::make_unique<SwapchainTarget>(c.gpu,c.device,c.surface,w,h,vsync,true);
@@ -161,27 +169,37 @@ struct Session {
   filter=requested;
  }
  wcw::TextureFilter drawFilter()const{return shaderFiltering?filter:wcw::TextureFilter::Nearest;}
+ void uploadPose(uint32_t slot,wcw::MeshBuffer& vertices){
+  if(!animatedPose.active()||!animatedPose.needsUpload(slot))return;
+  const auto& latest=animatedPose.vertices();
+  vertices.writeHost(latest.data(),latest.size()*sizeof(wcw::MeshVertex));
+  animatedPose.uploaded(slot);
+ }
  void updatePositions(const float* xyz,size_t count){
-  if(animatedVertices.empty()||!xyz||count!=animatedVertices.size())throw std::runtime_error("Animated position count mismatch");
-  for(size_t i=0;i<count*3;++i)if(!std::isfinite(xyz[i]))throw std::runtime_error("Invalid animated position");
-  // Previous off-screen submission is synchronous. Enforce idle before
-  // changing the persistent host-visible buffer, preserving UVs and indices.
-  Context::check(vkQueueWaitIdle(c.queue));
-  for(size_t i=0;i<count;++i)std::memcpy(animatedVertices[i].position,xyz+3*i,12);
-  mesh->vertices.writeHost(animatedVertices.data(),animatedVertices.size()*sizeof(wcw::MeshVertex));
+  animatedPose.update(xyz,count);
+  // Direct mode only stages CPU data here. Present waits for the specific
+  // slot before writing it, so another frame can still execute on the GPU.
+  if(!swapchain){
+   Context::check(vkQueueWaitIdle(c.queue));
+   uploadPose(0,mesh->vertices);
+  }
  }
  void present(const float* matrix){
   if(!swapchain||!matrix)throw std::runtime_error("Invalid presentation session");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
   auto slot=frameSlot;
   auto index=swapchain->acquire(slot);
+  // acquire waits for this slot's submit fence. The corresponding vertex
+  // buffer is now safe to modify, independently of other in-flight slots.
+  auto* vertices=animatedPose.active()&&slot?extraPoseBuffers[slot-1].get():&mesh->vertices;
+  if(animatedPose.active())uploadPose(slot,*vertices);
   auto command=slot?extraCmd[slot-1]:cmd;
   auto& output=*presentTargets.at(index);
   Context::check(vkResetCommandBuffer(command,0));
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   Context::check(vkBeginCommandBuffer(command,&bi));
   output.begin(command,false,true);
-  pipeline->draw(command,*mesh,binding->set,matrix,output.width,output.height,false,drawFilter());
+  pipeline->draw(command,*mesh,binding->set,matrix,output.width,output.height,false,drawFilter(),vertices);
   if(lines)linePipeline->draw(command,*lines,lineBinding->set,matrix,output.width,output.height,false);
   output.end(command);
   Context::check(vkEndCommandBuffer(command));
@@ -230,6 +248,11 @@ WCW_API void* wcw_vk_create_direct_buffered(const char* mesh,const char* atlas,c
  try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0,frames);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
 }
 
+
+// Additive ABI: old static and off-screen entry points remain unchanged.
+WCW_API void* wcw_vk_create_direct_animated_buffered(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear,void* window,int vsync,uint32_t frames){
+ try{last_error.clear();if(!mesh||!atlas||!shaders||!window)throw std::runtime_error("Missing asset path or window");return new Session(mesh,atlas,shaders,w,h,linear,window,vsync!=0,frames,true);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
+}
 
 WCW_API void* wcw_vk_create_animated(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear){
  try{last_error.clear();if(!mesh||!atlas||!shaders)throw std::runtime_error("Missing asset path");return new Session(mesh,atlas,shaders,w,h,linear,nullptr,true,2,true);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}

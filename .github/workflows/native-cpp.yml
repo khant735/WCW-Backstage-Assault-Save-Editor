@@ -37,6 +37,9 @@ jobs:
           foreach ($file in @('WCWSaveEditorNative.exe','vulkan/WCWVulkanRenderer.dll','vulkan/shaders/mesh.vert.spv','vulkan/shaders/mesh.frag.spv','vulkan/shaders/mesh_filter.frag.spv')) {
             if (-not (Test-Path "native-package/$file")) { throw "Missing package file: $file" }
           }
+      - name: Verify packaged Vulkan animation exports
+        if: runner.os == 'Windows'
+        run: python native/vulkan/direct_animation_smoke_test.py native-package/vulkan/WCWVulkanRenderer.dll --exports-only
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:

@@ -28,7 +28,6 @@ public:
     std::string gpu;
     VulkanTransport(const VulkanTransport&)=delete;VulkanTransport& operator=(const VulkanTransport&)=delete;
     VulkanTransport(const std::filesystem::path& dll,const std::filesystem::path& mesh,const std::filesystem::path& atlas,unsigned w,unsigned h,TextureFilter filter=TextureFilter::Nearest,HWND window=nullptr,bool vsync=true,unsigned frames=2,bool animated=false):width(w),height(h),direct(window!=nullptr){
-        if(animated&&direct)throw std::runtime_error("CAT playback requires off-screen mode");
         if(!w||!h||w>8192||h>8192||frames<1||frames>3)throw std::runtime_error("Invalid Vulkan viewport");
         auto full=std::filesystem::absolute(dll);
         module=LoadLibraryExW(full.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -42,8 +41,9 @@ public:
             live_filter=filter_fn&&std::filesystem::is_regular_file(shader_dir/L"mesh_filter.frag.spv");
             const int linear=filter==TextureFilter::Bilinear?1:0;
             if(filter==TextureFilter::Bicubic&&!live_filter)throw std::runtime_error("Bicubic requires the updated Vulkan DLL and shaders");
-            if(direct){present_fn=symbol<Present>("wcw_vk_present");auto create=symbol<void*(__cdecl*)(const char*,const char*,const char*,unsigned,unsigned,int,void*,int,unsigned)>("wcw_vk_create_direct_buffered");handle=create(m.c_str(),a.c_str(),s.c_str(),w,h,linear,window,vsync,frames);}
-            else{render_fn=symbol<Render>("wcw_vk_render");if(animated)update_fn=symbol<Update>("wcw_vk_update_positions");auto create=symbol<void*(__cdecl*)(const char*,const char*,const char*,unsigned,unsigned,int)>(animated?"wcw_vk_create_animated":"wcw_vk_create");handle=create(m.c_str(),a.c_str(),s.c_str(),w,h,linear);}
+            if(animated)update_fn=symbol<Update>("wcw_vk_update_positions");
+            if(direct){present_fn=symbol<Present>("wcw_vk_present");auto create=symbol<void*(__cdecl*)(const char*,const char*,const char*,unsigned,unsigned,int,void*,int,unsigned)>(animated?"wcw_vk_create_direct_animated_buffered":"wcw_vk_create_direct_buffered");handle=create(m.c_str(),a.c_str(),s.c_str(),w,h,linear,window,vsync,frames);}
+            else{render_fn=symbol<Render>("wcw_vk_render");auto create=symbol<void*(__cdecl*)(const char*,const char*,const char*,unsigned,unsigned,int)>(animated?"wcw_vk_create_animated":"wcw_vk_create");handle=create(m.c_str(),a.c_str(),s.c_str(),w,h,linear);}
             if(!handle)throw std::runtime_error(error());
             if(live_filter)set_texture_filter(filter);
             auto name=symbol<const char*(__cdecl*)(void*)>("wcw_vk_device")(handle);if(name)gpu=name;

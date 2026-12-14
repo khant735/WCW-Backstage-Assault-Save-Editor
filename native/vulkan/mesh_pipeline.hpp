@@ -64,14 +64,14 @@ public:
  MeshPipeline(const MeshPipeline&)=delete;
  MeshPipeline& operator=(const MeshPipeline&)=delete;
  // Call inside compatible render pass; caller owns synchronization and descriptor lifetime.
- void draw(VkCommandBuffer cmd,const MeshBuffers& mesh,VkDescriptorSet texture,const float* mvp,uint32_t width,uint32_t height,bool picking=false,TextureFilter filter=TextureFilter::Nearest)const{
+ void draw(VkCommandBuffer cmd,const MeshBuffers& mesh,VkDescriptorSet texture,const float* mvp,uint32_t width,uint32_t height,bool picking=false,TextureFilter filter=TextureFilter::Nearest,const MeshBuffer* vertexOverride=nullptr)const{
   VkViewport vp{0,0,float(width),float(height),0,1};VkRect2D sc{{0,0},{width,height}};
   vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);
   vkCmdSetViewport(cmd,0,1,&vp);vkCmdSetScissor(cmd,0,1,&sc);
   vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&texture,0,nullptr);
   vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,64,mvp);
   uint32_t pick=texture_filter_flags(picking,filter);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,64,4,&pick);
-  mesh.bind(cmd);vkCmdDrawIndexed(cmd,mesh.indexCount,1,0,0,0);
+  mesh.bind(cmd,vertexOverride);vkCmdDrawIndexed(cmd,mesh.indexCount,1,0,0,0);
  }
 };
 }

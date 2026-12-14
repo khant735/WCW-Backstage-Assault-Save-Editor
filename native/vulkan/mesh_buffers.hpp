@@ -53,7 +53,8 @@ public:
  MeshBuffer(const MeshBuffer&)=delete;
  MeshBuffer& operator=(const MeshBuffer&)=delete;
  VkBuffer get()const{return buffer;}
- // Host-visible animated resources only. Caller must ensure GPU is idle.
+ // Host-visible animated resources only. Caller must wait for every GPU use
+ // of this buffer (a frame-slot fence or the off-screen queue) before writing.
  void writeHost(const void* data,VkDeviceSize size){
   if(!hostVisible||!data||size!=capacity)throw std::invalid_argument("Invalid animated vertex buffer write");
   void* mapped=nullptr;
@@ -75,8 +76,8 @@ public:
  vertices(gpu,dev,m.vertices.data(),VkDeviceSize(m.vertices.size())*sizeof(MeshVertex),VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,queue,pool),
  indices(gpu,dev,m.indices.data(),indexBytes(m,primitiveSize),VK_BUFFER_USAGE_INDEX_BUFFER_BIT,queue,pool),
  indexCount(static_cast<uint32_t>(m.indices.size())){}
- void bind(VkCommandBuffer cmd)const{
-  VkBuffer v=vertices.get();VkDeviceSize offset=0;
+ void bind(VkCommandBuffer cmd,const MeshBuffer* vertexOverride=nullptr)const{
+  VkBuffer v=vertexOverride?vertexOverride->get():vertices.get();VkDeviceSize offset=0;
   vkCmdBindVertexBuffers(cmd,0,1,&v,&offset);
   vkCmdBindIndexBuffer(cmd,indices.get(),0,VK_INDEX_TYPE_UINT32);
  }
