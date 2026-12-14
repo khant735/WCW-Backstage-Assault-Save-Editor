@@ -2,17 +2,39 @@
 #include "model_session.hpp"
 #include "vulkan_transport.hpp"
 #include "vulkan_camera.hpp"
+#include "viewer_controls.hpp"
 #include <commdlg.h>
 #include <windowsx.h>
 #include <memory>
 #include <chrono>
 namespace wcw {
+enum class ViewerSettings : unsigned { Renderer, Vsync, Benchmark, Display };
 struct ModelWindow {
     ModelSession model;
     std::unique_ptr<VulkanTransport> renderer;
     double yaw=.4,pitch=.15,zoom=1,roll=0,panx=0,pany=0;
     POINT last{};bool dragging=false;
     HWND panel{},filter_panel{}; std::array<HWND,7> sliders{},labels{};
+    std::array<HWND,4> settings_panels{};
+    std::wstring benchmark_result=L"Ready. Start a 10-second benchmark.";
+    HWND settings_window(ViewerSettings kind)const{return settings_panels[static_cast<unsigned>(kind)];}
+    void sync_settings_panels(){
+        if(auto p=settings_window(ViewerSettings::Renderer)){
+            CheckRadioButton(p,500,501,direct?501:500);
+            EnableWindow(GetDlgItem(p,501),!model.pose_vertices);
+        }
+        if(auto p=settings_window(ViewerSettings::Vsync)){
+            CheckRadioButton(p,510,511,vsync?510:511);
+        }
+        if(auto p=settings_window(ViewerSettings::Benchmark)){
+            EnableWindow(GetDlgItem(p,520),!benchmark&&bool(renderer));
+            EnableWindow(GetDlgItem(p,521),benchmark);
+            SetDlgItemTextW(p,522,benchmark_result.c_str());
+        }
+        if(auto p=settings_window(ViewerSettings::Display)){
+            CheckRadioButton(p,530,531,fullscreen?531:530);
+        }
+    }
     TextureFilter filter=TextureFilter::Nearest;
     void sync_filter_panel(){if(filter_panel)CheckRadioButton(filter_panel,400,402,400+static_cast<int>(filter));}
     void set_filter(HWND w,TextureFilter requested){
@@ -73,18 +95,19 @@ struct ModelWindow {
         pose_dirty=true;render(w);
     }
     unsigned frames=0; double fastest=0,slowest=0;
-    void stop_benchmark(HWND w,bool report){
+    void stop_benchmark(HWND /*w*/,bool report){
         if(!benchmark)return;benchmark=false;
         double seconds=std::chrono::duration<double>(Clock::now()-started).count();
-        if(report&&frames&&seconds>0){auto msg=L"Lowest FPS: "+std::to_wstring(1/slowest)+L"\nAverage FPS: "+std::to_wstring(frames/seconds)+L"\nHighest FPS: "+std::to_wstring(1/fastest)+L"\nAverage frame interval (ms): "+std::to_wstring(1000*seconds/frames)+L"\nResolution: "+std::to_wstring(width)+L" x "+std::to_wstring(height)+L"\n"+(direct?L"Direct":L"Off-screen")+L" | "+texture_filter_name(filter)+L" | VSync "+(direct?(vsync?L"On":L"Off"):L"N/A")+L"\nGPU: "+std::wstring(renderer->gpu.begin(),renderer->gpu.end());MessageBoxW(w,msg.c_str(),L"10-second Vulkan benchmark",MB_OK);}
+        if(report&&frames&&seconds>0){auto msg=L"Lowest FPS: "+std::to_wstring(1/slowest)+L"\nAverage FPS: "+std::to_wstring(frames/seconds)+L"\nHighest FPS: "+std::to_wstring(1/fastest)+L"\nAverage frame interval (ms): "+std::to_wstring(1000*seconds/frames)+L"\nResolution: "+std::to_wstring(width)+L" x "+std::to_wstring(height)+L"\n"+(direct?L"Direct":L"Off-screen")+L" | "+texture_filter_name(filter)+L" | VSync "+(direct?(vsync?L"On":L"Off"):L"N/A")+L"\nGPU: "+std::wstring(renderer->gpu.begin(),renderer->gpu.end());benchmark_result=std::move(msg);}else benchmark_result=L"Benchmark stopped. Start another run when ready.";
+        sync_settings_panels();
     }
-    void start_benchmark(HWND w){if(!renderer||benchmark)return;frames=0;fastest=slowest=0;started=previous=Clock::now();benchmark=true;SetFocus(w);}
+    void start_benchmark(HWND w){if(!renderer||benchmark)return;frames=0;fastest=slowest=0;started=previous=Clock::now();benchmark=true;benchmark_result=L"Running a 10-second benchmark...";sync_settings_panels();SetFocus(w);}
 
-    void rebuild(HWND w){stop_benchmark(w,false);pixels.clear();RECT r{};GetClientRect(w,&r);width=unsigned(std::clamp<LONG>(r.right,1,3840));height=unsigned(std::clamp<LONG>(r.bottom,1,2160));renderer.reset();pose_dirty=true;try{renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,filter,direct?w:nullptr,vsync,2,bool(model.pose_vertices));}catch(...){if(!direct)throw;direct=false;renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,filter);}}
-    void toggle_fullscreen(HWND w){if(!fullscreen){placement.length=sizeof(placement);GetWindowPlacement(w,&placement);old_style=GetWindowLongPtrW(w,GWL_STYLE);MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST),&mi);fullscreen=true;SetWindowLongPtrW(w,GWL_STYLE,old_style&~WS_OVERLAPPEDWINDOW);SetWindowPos(w,HWND_TOP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,mi.rcMonitor.bottom-mi.rcMonitor.top,SWP_FRAMECHANGED);}else{fullscreen=false;SetWindowLongPtrW(w,GWL_STYLE,old_style);SetWindowPlacement(w,&placement);SetWindowPos(w,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED);}}
+    void rebuild(HWND w){stop_benchmark(w,false);pixels.clear();RECT r{};GetClientRect(w,&r);width=unsigned(std::clamp<LONG>(r.right,1,3840));height=unsigned(std::clamp<LONG>(r.bottom,1,2160));renderer.reset();pose_dirty=true;try{renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,filter,direct?w:nullptr,vsync,2,bool(model.pose_vertices));}catch(...){if(!direct)throw;direct=false;renderer=std::make_unique<VulkanTransport>(dll,textured?mp:flat_mp,textured?ap:flat_ap,width,height,filter,nullptr,vsync,2,bool(model.pose_vertices));}sync_settings_panels();}
+    void toggle_fullscreen(HWND w){if(!fullscreen){placement.length=sizeof(placement);GetWindowPlacement(w,&placement);old_style=GetWindowLongPtrW(w,GWL_STYLE);MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST),&mi);fullscreen=true;SetWindowLongPtrW(w,GWL_STYLE,old_style&~WS_OVERLAPPEDWINDOW);SetWindowPos(w,HWND_TOP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,mi.rcMonitor.bottom-mi.rcMonitor.top,SWP_FRAMECHANGED);}else{fullscreen=false;SetWindowLongPtrW(w,GWL_STYLE,old_style);SetWindowPlacement(w,&placement);SetWindowPos(w,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED);}sync_settings_panels();}
     std::filesystem::path temp;
     std::vector<std::uint8_t> pixels;
-    ~ModelWindow(){if(filter_panel&&IsWindow(filter_panel))DestroyWindow(filter_panel);if(panel&&IsWindow(panel))DestroyWindow(panel);renderer.reset();if(!temp.empty()){std::error_code ec;std::filesystem::remove_all(temp,ec);}}
+    ~ModelWindow(){for(auto p:settings_panels)if(p&&IsWindow(p))DestroyWindow(p);if(filter_panel&&IsWindow(filter_panel))DestroyWindow(filter_panel);if(panel&&IsWindow(panel))DestroyWindow(panel);renderer.reset();if(!temp.empty()){std::error_code ec;std::filesystem::remove_all(temp,ec);}}
     void overlay(HDC dc,RECT r){
         auto m=matrix();
         auto project=[&](std::array<double,3> v){double x=m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],y=m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13];return POINT{LONG((x+1)*r.right/2),LONG((y+1)*r.bottom/2)};};
@@ -103,14 +126,14 @@ inline LRESULT CALLBACK camera_panel_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_CREATE){s=static_cast<ModelWindow*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));s->panel=w;
         auto child=[&](const wchar_t* cls,const wchar_t* name,DWORD style,int x,int y,int width,int height,int id){return CreateWindowExW(0,cls,name,WS_CHILD|WS_VISIBLE|style,x,y,width,height,w,reinterpret_cast<HMENU>(INT_PTR(id)),GetModuleHandleW(nullptr),nullptr);};
         for(int i=0;i<7;++i){int y=12+i*52;s->labels[i]=child(L"STATIC",L"",0,12,y,280,20,0);child(L"BUTTON",L"-",0,12,y+22,32,24,100+i*2);s->sliders[i]=child(L"SCROLLBAR",L"",SBS_HORZ,50,y+22,230,24,200+i);SetScrollRange(s->sliders[i],SB_CTL,i<3?-4096:i<6?0:15,i<3?4096:i<6?360:1200,FALSE);child(L"BUTTON",L"+",0,286,y+22,32,24,101+i*2);}
-        const wchar_t* dirs[]={L"Front",L"Right",L"Back",L"Left",L"Top",L"Bottom",L"Reset",L"Benchmark"};for(int i=0;i<8;++i)child(L"BUTTON",dirs[i],0,12+(i%4)*78,382+(i/4)*30,75,26,300+i);s->sync_panel();return 0;}
+        const wchar_t* dirs[]={L"Front",L"Right",L"Back",L"Left",L"Top",L"Bottom",L"Reset",L"Close"};for(int i=0;i<8;++i)child(L"BUTTON",dirs[i],0,12+(i%4)*78,382+(i/4)*30,75,26,300+i);s->sync_panel();return 0;}
     if(!s)return DefWindowProcW(w,msg,wp,lp);
     try{if(msg==WM_HSCROLL&&lp){int i=GetDlgCtrlID(reinterpret_cast<HWND>(lp))-200;if(i>=0&&i<7){int v=s->value(i),step=i<3?32:i<6?1:5;SCROLLINFO info{sizeof(info),SIF_TRACKPOS};switch(LOWORD(wp)){case SB_THUMBTRACK:case SB_THUMBPOSITION:GetScrollInfo(s->sliders[i],SB_CTL,&info);v=info.nTrackPos;break;case SB_LINELEFT:v-=step;break;case SB_LINERIGHT:v+=step;break;case SB_PAGELEFT:v-=step*10;break;case SB_PAGERIGHT:v+=step*10;break;default:return 0;}s->set_value(i,v);s->render(owner);}return 0;}
-    if(msg==WM_COMMAND){int id=LOWORD(wp);if(id>=100&&id<114){int i=(id-100)/2,step=i<3?32:i<6?1:5;s->set_value(i,s->value(i)+(id%2?step:-step));}else if(id>=300&&id<=305){s->yaw=(id<304?id-300:0)*std::numbers::pi/2;s->pitch=id==304?std::numbers::pi/2:id==305?-std::numbers::pi/2:0;s->roll=0;}else if(id==306){s->yaw=.4;s->pitch=.15;s->roll=s->posx=s->posy=s->posz=s->panx=s->pany=0;s->zoom=1;}else if(id==307){s->start_benchmark(owner);return 0;}else return 0;s->render(owner);return 0;}
+    if(msg==WM_COMMAND){int id=LOWORD(wp);if(id>=100&&id<114){int i=(id-100)/2,step=i<3?32:i<6?1:5;s->set_value(i,s->value(i)+(id%2?step:-step));}else if(id>=300&&id<=305){s->yaw=(id<304?id-300:0)*std::numbers::pi/2;s->pitch=id==304?std::numbers::pi/2:id==305?-std::numbers::pi/2:0;s->roll=0;}else if(id==306){s->yaw=.4;s->pitch=.15;s->roll=s->posx=s->posy=s->posz=s->panx=s->pany=0;s->zoom=1;}else if(id==307){ShowWindow(w,SW_HIDE);SetFocus(owner);return 0;}else return 0;s->render(owner);return 0;}
     if(msg==WM_CLOSE){ShowWindow(w,SW_HIDE);return 0;}if(msg==WM_NCDESTROY){s->panel=nullptr;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     }catch(const std::exception& e){MessageBoxA(w,e.what(),"Camera controls",MB_ICONERROR);}return DefWindowProcW(w,msg,wp,lp);
 }
-inline void show_camera_panel(HWND owner,ModelWindow& s){if(!s.panel){WNDCLASSW c{};c.lpfnWndProc=camera_panel_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWCameraPanel";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);RegisterClassW(&c);RECT r{};GetWindowRect(owner,&r);auto p=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"Camera controls",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU,r.right,r.top,350,490,owner,nullptr,c.hInstance,&s);if(!p)throw std::runtime_error("Cannot create camera panel");}ShowWindow(s.panel,SW_SHOW);}
+inline void show_camera_panel(HWND owner,ModelWindow& s){if(!s.panel){WNDCLASSW c{};c.lpfnWndProc=camera_panel_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWCameraPanel";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);RegisterClassW(&c);RECT r{};GetWindowRect(owner,&r);MONITORINFO monitor{sizeof(monitor)};GetMonitorInfoW(MonitorFromWindow(owner,MONITOR_DEFAULTTONEAREST),&monitor);const int x=std::clamp<int>(r.right,monitor.rcWork.left,std::max<int>(monitor.rcWork.left,monitor.rcWork.right-350));const int y=std::clamp<int>(r.top,monitor.rcWork.top,std::max<int>(monitor.rcWork.top,monitor.rcWork.bottom-490));auto p=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"Camera controls (F6)",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU,x,y,350,490,owner,nullptr,c.hInstance,&s);if(!p)throw std::runtime_error("Cannot create camera panel");}s.sync_panel();ShowWindow(s.panel,SW_SHOW);SetForegroundWindow(s.panel);}
 inline LRESULT CALLBACK filter_panel_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     auto* s=reinterpret_cast<ModelWindow*>(GetWindowLongPtrW(w,GWLP_USERDATA));
     auto owner=GetWindow(w,GW_OWNER);
@@ -155,11 +178,117 @@ inline void show_filter_panel(HWND owner,ModelWindow& s){
         const int width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
         const int x=std::clamp<int>(r.right,monitor.rcWork.left,std::max<int>(monitor.rcWork.left,monitor.rcWork.right-width));
         const int y=std::clamp<int>(r.top,monitor.rcWork.top,std::max<int>(monitor.rcWork.top,monitor.rcWork.bottom-height));
-        auto p=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"Texture filtering",style,x,y,width,height,owner,nullptr,c.hInstance,&s);
+        auto p=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"Texture filtering (F4)",style,x,y,width,height,owner,nullptr,c.hInstance,&s);
         if(!p)throw std::runtime_error("Cannot create texture filtering panel");
     }
     s.sync_filter_panel();ShowWindow(s.filter_panel,SW_SHOW);SetForegroundWindow(s.filter_panel);
 }
+
+struct ViewerSettingsCreate {ModelWindow* model;ViewerSettings kind;};
+inline LRESULT CALLBACK settings_panel_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    auto* s=reinterpret_cast<ModelWindow*>(GetWindowLongPtrW(w,GWLP_USERDATA));
+    auto owner=GetWindow(w,GW_OWNER);
+    if(msg==WM_CREATE){
+        auto* args=static_cast<ViewerSettingsCreate*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+        s=args->model;
+        SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
+        s->settings_panels[static_cast<unsigned>(args->kind)]=w;
+        auto child=[&](const wchar_t* cls,const wchar_t* name,DWORD style,int x,int y,int width,int height,int id){
+            auto ctl=CreateWindowExW(0,cls,name,WS_CHILD|WS_VISIBLE|style,x,y,width,height,w,reinterpret_cast<HMENU>(INT_PTR(id)),GetModuleHandleW(nullptr),nullptr);
+            if(ctl)SendMessageW(ctl,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);
+            return ctl;
+        };
+        const auto radio=BS_AUTORADIOBUTTON|WS_TABSTOP;
+        int close_y=152;
+        switch(args->kind){
+        case ViewerSettings::Renderer:
+            child(L"BUTTON",L"Render path",BS_GROUPBOX,12,10,330,95,0);
+            child(L"BUTTON",L"Off-screen Vulkan",radio|WS_GROUP,22,32,308,26,500);
+            child(L"BUTTON",L"Direct Vulkan (GPU presentation)",radio,22,63,308,26,501);
+            child(L"STATIC",s->model.pose_vertices?L"CAT animation currently requires off-screen rendering.":L"Direct avoids CPU readback. Grid, axes, compass, radar and wireframe require off-screen mode.",0,12,112,330,38,0);
+            break;
+        case ViewerSettings::Vsync:
+            child(L"BUTTON",L"Vertical synchronization",BS_GROUPBOX,12,10,330,95,0);
+            child(L"BUTTON",L"On",radio|WS_GROUP,22,32,308,26,510);
+            child(L"BUTTON",L"Off",radio,22,63,308,26,511);
+            child(L"STATIC",L"Applies to Direct Vulkan presentation. Off-screen rendering is not synchronized to the display.",0,12,112,330,38,0);
+            break;
+        case ViewerSettings::Benchmark:
+            child(L"BUTTON",L"Start (10 seconds)",BS_PUSHBUTTON|WS_TABSTOP,12,10,158,28,520);
+            child(L"BUTTON",L"Stop",BS_PUSHBUTTON|WS_TABSTOP,180,10,162,28,521);
+            child(L"STATIC",L"",SS_LEFT,12,48,330,180,522);
+            close_y=234;
+            break;
+        case ViewerSettings::Display:
+            child(L"BUTTON",L"Display mode",BS_GROUPBOX,12,10,330,95,0);
+            child(L"BUTTON",L"Windowed",radio|WS_GROUP,22,32,308,26,530);
+            child(L"BUTTON",L"Borderless fullscreen",radio,22,63,308,26,531);
+            child(L"STATIC",L"Switches the preview's display mode without changing the model or texture filter.",0,12,112,330,38,0);
+            break;
+        }
+        child(L"BUTTON",L"Close",BS_PUSHBUTTON|WS_GROUP|WS_TABSTOP,258,close_y,84,28,599);
+        s->sync_settings_panels();return 0;
+    }
+    if(!s)return DefWindowProcW(w,msg,wp,lp);
+    if(msg==WM_CLOSE){ShowWindow(w,SW_HIDE);SetFocus(owner);return 0;}
+    if(msg==WM_NCDESTROY){
+        for(auto& panel:s->settings_panels)if(panel==w)panel=nullptr;
+        SetWindowLongPtrW(w,GWLP_USERDATA,0);
+    }
+    if(msg==WM_COMMAND&&HIWORD(wp)==BN_CLICKED){
+        try{
+            switch(LOWORD(wp)){
+            case 500:case 501:{
+                const bool requested=LOWORD(wp)==501;
+                if(requested&&s->model.pose_vertices){s->sync_settings_panels();return 0;}
+                if(requested!=s->direct){
+                    s->direct=requested;s->rebuild(owner);
+                    if(s->direct)s->wire=s->grid=s->axes=s->compass=s->radar=false;
+                    s->last_title={};s->render(owner);
+                    if(requested&&!s->direct)MessageBoxW(w,L"Direct presentation could not be initialized. Off-screen rendering remains active.",L"Renderer",MB_ICONINFORMATION);
+                }
+                break;
+            }
+            case 510:case 511:{
+                const bool requested=LOWORD(wp)==510;
+                if(requested!=s->vsync){s->vsync=requested;if(s->direct){s->rebuild(owner);s->last_title={};s->render(owner);}}
+                break;
+            }
+            case 520:s->start_benchmark(owner);break;
+            case 521:s->stop_benchmark(owner,false);break;
+            case 530:case 531:
+                if(s->fullscreen!=(LOWORD(wp)==531))s->toggle_fullscreen(owner);
+                break;
+            case 599:ShowWindow(w,SW_HIDE);SetFocus(owner);return 0;
+            default:return DefWindowProcW(w,msg,wp,lp);
+            }
+            s->sync_settings_panels();return 0;
+        }catch(const std::exception& e){s->sync_settings_panels();MessageBoxA(w,e.what(),"Viewer settings",MB_ICONERROR);return 0;}
+    }
+    return DefWindowProcW(w,msg,wp,lp);
+}
+inline void show_settings_panel(HWND owner,ModelWindow& s,ViewerSettings kind){
+    auto p=s.settings_window(kind);
+    if(!p){
+        WNDCLASSW c{};c.lpfnWndProc=settings_panel_proc;c.hInstance=GetModuleHandleW(nullptr);
+        c.lpszClassName=L"WCWViewerSettings";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+        c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);RegisterClassW(&c);
+        constexpr DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU;
+        RECT bounds{0,0,354,kind==ViewerSettings::Benchmark?274:192};
+        AdjustWindowRectEx(&bounds,style,FALSE,WS_EX_TOOLWINDOW);
+        RECT r{};GetWindowRect(owner,&r);MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromWindow(owner,MONITOR_DEFAULTTONEAREST),&monitor);
+        const int width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
+        const int x=std::clamp<int>(r.right,monitor.rcWork.left,std::max<int>(monitor.rcWork.left,monitor.rcWork.right-width));
+        const int y=std::clamp<int>(r.top,monitor.rcWork.top,std::max<int>(monitor.rcWork.top,monitor.rcWork.bottom-height));
+        const wchar_t* titles[]={L"Renderer (F2)",L"VSync (F3)",L"Benchmark (F5)",L"Display (F11)"};
+        ViewerSettingsCreate args{&s,kind};
+        p=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,titles[static_cast<unsigned>(kind)],style,x,y,width,height,owner,nullptr,c.hInstance,&args);
+        if(!p)throw std::runtime_error("Cannot create viewer settings panel");
+    }
+    s.sync_settings_panels();ShowWindow(p,SW_SHOW);SetForegroundWindow(p);
+}
+
 inline std::filesystem::path model_pick(HWND owner,const wchar_t* filter){
     wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=owner;d.lpstrFilter=filter;d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;return GetOpenFileNameW(&d)?std::filesystem::path(path):std::filesystem::path{};
 }
@@ -176,8 +305,23 @@ inline LRESULT CALLBACK model_window_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         case WM_MOUSEWHEEL:if(s){s->zoom=std::clamp(s->zoom*std::pow(1.1,GET_WHEEL_DELTA_WPARAM(wp)/120.0),.15,12.0);s->render(w);}return 0;
         case WM_SIZE:if(s&&s->renderer&&wp!=SIZE_MINIMIZED){KillTimer(w,1);SetTimer(w,1,150,nullptr);}return 0;
         case WM_TIMER:if(s&&wp==1){KillTimer(w,1);s->rebuild(w);s->render(w);}else if(s&&wp==2&&s->playing&&!IsIconic(w))s->render(w);return 0;
-        case WM_COMMAND:if(s&&LOWORD(wp)==904){show_filter_panel(w,*s);return 0;}if(s&&LOWORD(wp)==902){show_camera_panel(w,*s);return 0;}if(s&&LOWORD(wp)==901){s->start_benchmark(w);return 0;}if(s&&LOWORD(wp)==903){s->toggle_animation(w);return 0;}break;
-        case WM_KEYDOWN:if(s){switch(wp){case VK_F7:show_filter_panel(w,*s);return 0;case VK_F6:show_camera_panel(w,*s);return 0;case VK_F5:s->start_benchmark(w);return 0;case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case VK_F11:s->toggle_fullscreen(w);return 0;case '1':s->wire=!s->wire;goto overlay_mode;case '2':s->grid=!s->grid;goto overlay_mode;case '3':s->axes=!s->axes;goto overlay_mode;case '5':s->radar=!s->radar;goto overlay_mode;case '4':s->compass=!s->compass;overlay_mode:if(s->direct){s->direct=false;s->rebuild(w);}break;case VK_SPACE:if(s->model.pose_vertices){s->toggle_animation(w);return 0;}break;case VK_HOME:if(s->model.pose_vertices){s->paused_tick=0;s->animation_start=ModelWindow::Clock::now();s->pose_dirty=true;}break;case VK_F2:if(s->model.pose_vertices){MessageBoxW(w,L"CAT playback uses persistent off-screen Vulkan buffers.",L"CAT preview",MB_OK);return 0;}s->direct=!s->direct;if(s->direct)s->wire=s->grid=s->axes=s->compass=s->radar=false;s->rebuild(w);break;case VK_F3:s->vsync=!s->vsync;s->rebuild(w);break;case VK_F4:s->set_filter(w,next_texture_filter(s->filter));return 0;case 'T':s->textured=!s->textured;s->rebuild(w);break;case VK_LEFT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::max(-4096.,s->posx-32);else s->yaw-=.05;break;case VK_RIGHT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::min(4096.,s->posx+32);else s->yaw+=.05;break;case VK_UP:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::min(4096.,s->posz+32);else s->pitch-=.05;break;case VK_DOWN:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::max(-4096.,s->posz-32);else s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->posy=std::min(4096.,s->posy+32);break;case 'S':s->posy=std::max(-4096.,s->posy-32);break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=s->posx=s->posy=s->posz=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
+        case WM_COMMAND:if(s){switch(LOWORD(wp)){
+            case 905:show_settings_panel(w,*s,ViewerSettings::Renderer);return 0;
+            case 906:show_settings_panel(w,*s,ViewerSettings::Vsync);return 0;
+            case 904:show_filter_panel(w,*s);return 0;
+            case 901:show_settings_panel(w,*s,ViewerSettings::Benchmark);return 0;
+            case 902:show_camera_panel(w,*s);return 0;
+            case 907:show_settings_panel(w,*s,ViewerSettings::Display);return 0;
+            case 903:s->toggle_animation(w);return 0;
+            default:break;}}break;
+        case WM_KEYDOWN:if(s){
+            if(wp>=VK_F1&&wp<=VK_F12){
+                if(auto command=viewer_tool_command(unsigned(wp-VK_F1+1))){
+                    if(!(lp & (1L<<30)))SendMessageW(w,WM_COMMAND,command,0);
+                    return 0;
+                }
+            }
+            switch(wp){case VK_ESCAPE:if(s->benchmark){s->stop_benchmark(w,false);return 0;}break;case '1':s->wire=!s->wire;goto overlay_mode;case '2':s->grid=!s->grid;goto overlay_mode;case '3':s->axes=!s->axes;goto overlay_mode;case '5':s->radar=!s->radar;goto overlay_mode;case '4':s->compass=!s->compass;overlay_mode:if(s->direct){s->direct=false;s->rebuild(w);}break;case VK_SPACE:if(s->model.pose_vertices){s->toggle_animation(w);return 0;}break;case VK_HOME:if(s->model.pose_vertices){s->paused_tick=0;s->animation_start=ModelWindow::Clock::now();s->pose_dirty=true;}break;case 'T':s->textured=!s->textured;s->rebuild(w);break;case VK_LEFT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::max(-4096.,s->posx-32);else s->yaw-=.05;break;case VK_RIGHT:if(GetKeyState(VK_SHIFT)&0x8000)s->posx=std::min(4096.,s->posx+32);else s->yaw+=.05;break;case VK_UP:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::min(4096.,s->posz+32);else s->pitch-=.05;break;case VK_DOWN:if(GetKeyState(VK_SHIFT)&0x8000)s->posz=std::max(-4096.,s->posz-32);else s->pitch+=.05;break;case 'A':s->roll-=3;break;case 'D':s->roll+=3;break;case 'W':s->posy=std::min(4096.,s->posy+32);break;case 'S':s->posy=std::max(-4096.,s->posy-32);break;case 'R':s->yaw=.4;s->pitch=.15;s->roll=s->panx=s->pany=s->posx=s->posy=s->posz=0;s->zoom=1;break;default:return DefWindowProcW(w,msg,wp,lp);}s->render(w);}return 0;
         case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);if(s&&s->direct){EndPaint(w,&ps);return 0;}RECT r{};GetClientRect(w,&r);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));if(s&&!s->pixels.empty()){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=s->width;bi.bmiHeader.biHeight=-static_cast<LONG>(s->height);bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;StretchDIBits(dc,0,0,r.right,r.bottom,0,0,s->width,s->height,s->pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);s->overlay(dc,r);}EndPaint(w,&ps);return 0;}
         case WM_NCDESTROY:KillTimer(w,2);SetWindowLongPtrW(w,GWLP_USERDATA,0);return DefWindowProcW(w,msg,wp,lp);
         }
@@ -223,14 +367,22 @@ inline void open_model_session_window(HWND owner,ModelSession model){
     WNDCLASSW c{};c.lpfnWndProc=model_window_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeModelPreview";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&c);
     auto w=CreateWindowExW(0,c.lpszClassName,L"Native Vulkan model preview",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,800,700,owner,nullptr,c.hInstance,s.get());if(!w)throw std::runtime_error("Cannot create model window");
     struct WindowGuard{HWND w;~WindowGuard(){if(IsWindow(w))DestroyWindow(w);}} guard{w};
-    auto menu=CreateMenu();AppendMenuW(menu,MF_STRING,901,L"Benchmark (F5)");AppendMenuW(menu,MF_STRING,902,L"Camera controls (F6)");AppendMenuW(menu,MF_STRING,904,L"Texture filtering (F7)");if(s->model.pose_vertices)AppendMenuW(menu,MF_STRING,903,L"Play / pause (Space)");SetMenu(w,menu);
+    auto menu=CreateMenu();for(auto tool:viewer_tools)AppendMenuW(menu,MF_STRING,tool.command,tool.label);if(s->model.pose_vertices)AppendMenuW(menu,MF_STRING,903,L"Play / pause (Space)");SetMenu(w,menu);
     ShowWindow(w,SW_SHOW);s->rebuild(w);s->render(w);if(s->model.pose_vertices)s->toggle_animation(w);EnableWindow(owner,FALSE);
     MSG msg{};while(IsWindow(w)){
         if(s->benchmark&&!PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE)){
             try{s->yaw+=.01;s->render(w);if(!s->direct)UpdateWindow(w);auto now=ModelWindow::Clock::now();double dt=std::chrono::duration<double>(now-s->previous).count();s->previous=now;if(dt>0){++s->frames;s->fastest=s->fastest?std::min(s->fastest,dt):dt;s->slowest=std::max(s->slowest,dt);}if(now-s->started>=std::chrono::seconds(10))s->stop_benchmark(w,true);}
             catch(const std::exception& e){s->stop_benchmark(w,false);MessageBoxA(w,e.what(),"Benchmark error",MB_ICONERROR);}continue;
         }
-        auto result=GetMessageW(&msg,nullptr,0,0);if(result<=0){if(result==0)PostQuitMessage(static_cast<int>(msg.wParam));break;}TranslateMessage(&msg);DispatchMessageW(&msg);
+        auto result=GetMessageW(&msg,nullptr,0,0);if(result<=0){if(result==0)PostQuitMessage(static_cast<int>(msg.wParam));break;}// Route assigned function keys from any owned settings panel, including child buttons.
+        if(msg.message==WM_KEYDOWN&&((msg.wParam>=VK_F1&&msg.wParam<=VK_F12&&viewer_tool_command(unsigned(msg.wParam-VK_F1+1)))||(msg.wParam==VK_ESCAPE&&s->benchmark))){
+            auto root=GetAncestor(msg.hwnd,GA_ROOT);
+            if(root==w||GetWindow(root,GW_OWNER)==w){SendMessageW(w,msg.message,msg.wParam,msg.lParam);continue;}
+        }
+        // Modeless settings windows support normal Tab/arrow/button keyboard navigation.
+        auto root=GetAncestor(msg.hwnd,GA_ROOT);
+        if(root&&((root==s->filter_panel)||std::find(s->settings_panels.begin(),s->settings_panels.end(),root)!=s->settings_panels.end())&&IsDialogMessageW(root,&msg))continue;
+        TranslateMessage(&msg);DispatchMessageW(&msg);
     }
     EnableWindow(owner,TRUE);SetActiveWindow(owner);
 }

@@ -320,7 +320,7 @@ The three multi-section CAT families are shared by many physical objects. See [a
 
 ## Live texture filtering — 14 December 2026
 
-Open **Texture filtering (F7)** in the 3D preview menu. The non-modal window
+Open **Texture filtering (F4)** in the 3D preview menu. The non-modal window
 offers three mutually exclusive radio buttons:
 
 - **Nearest Neighbour (Original / unfiltered)** — default for every newly
@@ -328,8 +328,7 @@ offers three mutually exclusive radio buttons:
 - **Bilinear** — interpolates four neighbouring texels.
 - **Bicubic** — separable 4×4 Catmull–Rom interpolation (16 texel taps).
 
-F4 cycles the same three settings, and the window title and 10-second
-benchmark identify the current mode. The selection is retained through
+The window title and 10-second benchmark identify the current mode. The selection is retained through
 viewport resize, direct/off-screen switching, and texture visibility changes.
 It does not change the disc, save file, OBJ/MTL/PNG export or 256×256 per-wrestler
 atlas. Animation and linked-clip comparison use the same draw-time mode.
@@ -351,3 +350,27 @@ To verify real GPU sampling and repeated live switches in both static and
 animated sessions, run the same script with the full path to the packaged
 `WCWVulkanRenderer.dll` instead of `--cpu-only`. This synthetic test needs
 no original game data; it compares readback to the numerical reference.
+
+
+## Separate viewer control windows — 14 December 2026
+
+Each assigned function key opens its own modeless tool window, also
+available from the preview menu. Opening a window does not change a
+setting. Existing windows are reused; closing one hides it without
+discarding settings. Shortcuts also work when an owned panel has focus.
+
+| Shortcut | Window | Controls |
+| --- | --- | --- |
+| F2 | Renderer | Off-screen or Direct Vulkan; CAT playback remains off-screen. |
+| F3 | VSync | On/off, effective in Direct Vulkan only. |
+| F4 | Texture filtering | Original nearest neighbour, bilinear, bicubic. |
+| F5 | Benchmark | Explicit start/stop, ten-second results in the same window. |
+| F6 | Camera controls | Translation, yaw, pitch, roll, zoom, compass directions, reset. |
+| F11 | Display | Windowed or borderless fullscreen. |
+
+F1, F7–F10 and F12 are unassigned. The existing camera keys, numeric overlay
+shortcuts, T for textures and Space/Home for CAT playback are unchanged.
+Direct rendering cannot display the GDI overlays; selecting an overlay
+returns to the off-screen path. An unavailable Direct renderer falls back
+to off-screen, reflected in the Renderer window. Escape cancels an active
+benchmark. F5 no longer starts a benchmark automatically.
