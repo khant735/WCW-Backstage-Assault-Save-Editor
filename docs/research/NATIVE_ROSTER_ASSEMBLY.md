@@ -188,6 +188,44 @@ pass. All three texture filters still sample the same corrected atlas.
 PS1 lighting and physical Windows GPU presentation are separate
 verification tasks.
 
+### Hair crown / interior UV gaps: 14 December 2026
+
+User screenshots of DDP and Ric Flair from directly above show repeated
+chevron-shaped slits through their crowns. The original V3O geometry is
+present: the six offending triangles in each mesh have two incident
+faces at each edge and all three V coordinates equal 127. Their common
+`hair_002.pup` supplies the atlas tile x=0–63, y=64–127. In its final
+row, x=12, 13, 23, 35, 36, 51 are transparent, whereas row 125 is opaque
+throughout. The original mesh projects continuously when alpha testing
+is disabled, and enabling alpha recreates the supplied slits. This is
+not a missing V3O polygon or failed joint link.
+
+The preview now detects interior hair triangles with UVs collapsed
+onto that last row and a transparent texel anywhere in their U interval.
+It moves the face's V samples to the nearest fully opaque interior
+source row, within the observed eight-texel edge band. Geometry,
+U coordinates, texture pixels, original disc files and noncollapsed
+UVs are unchanged. Open-edge triangles (including Daffney's hair
+strands), fringe, scalp, and other texture regions retain their
+existing sampling. This is a guarded preview UV correction, not
+evidence that the PS1 loader performs this exact adjustment.
+All three filter modes share the same binary cutout sample, so the fix
+also applies to bilinear and bicubic, without disabling transparency.
+
+The original-disc audit found 332 corrected interior triangles in 58
+of 256 costume slots at runtime slot zero, including `hair20.v3o`,
+`hair30.v3o`, `hair230.v3o`, `hair250.v3o` and `hair260.v3o`. The
+six collapsed crown triangles of DDP and Flair are corrected in
+each costume; Madusa has the analogous fault with `hair_001.pup`.
+All 768 runtime slot/costume combinations check the complete
+affected UV intervals against source opacity and preserve geometry,
+U coordinates, open-edge and noncollapsed UVs; 996 triangles are
+corrected across these combinations. The correction occurs once in
+native roster assembly, so direct Vulkan static models, CAT animation
+and OBJ exports all consume the same face-local UVs and unchanged
+256×256 atlas. These checks do not certify every possible intentional
+hair cutout, PS1-specific sampling, or physical Windows GPU rendering.
+
 ## Animation
 
 Opening the disc loads the CAT catalogue automatically; the **Load CAT

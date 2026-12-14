@@ -45,6 +45,32 @@ static void synthetic(){
     bool rejected_merge=false;try{merge_pup_colour_masks(merged,incompatible);}catch(const std::runtime_error&){rejected_merge=true;}
     check(rejected_merge,"incompatible shared palette rejected");
 
+    // A closed-shell triangle samples a collapsed last row, while a
+    // separate open fringe and a body triangle sample precisely the same UVs.
+    // Only the interior hair face may move, with original pixels untouched.
+    Image edge_atlas{256,256,std::vector<Pixel>(256*256,Pixel{17,23,31,255})};
+    edge_atlas.pixels[127*256+6][3]=0;
+    edge_atlas.pixels[126*256+7][3]=0;
+    Mesh shell;
+    for(unsigned x:{4u,8u,10u})shell.uv.push_back({(x+.5)/256.,1.-127.5/256.});
+    shell.uv.push_back({4.5/256.,1.-124.5/256.});
+    shell.faces={
+        {{{0,0},{1,1},{2,2}},"hair","roster"},
+        {{{0,0},{3,3},{1,1}},"hair","roster"},
+        {{{1,1},{3,3},{2,2}},"hair","roster"},
+        {{{2,2},{3,3},{0,0}},"hair","roster"},
+        {{{4,0},{5,1},{6,2}},"hair","roster"},
+        {{{7,0},{8,1},{9,2}},"body","roster"}};
+    auto original_uv=shell.uv;auto original_texels=edge_atlas.pixels;
+    check(repair_roster_hair_edge_uvs(shell,edge_atlas)==1,"only closed shell edge-row triangle repaired");
+    check(edge_atlas.pixels==original_texels,"hair repair changes no source texels");
+    for(unsigned k=0;k<3;++k){
+        auto uv=shell.uv.at(shell.faces[0].corners[k].uv);
+        check(uv[0]==original_uv[k][0]&&uv[1]==1.-125.5/256.,"nearest opaque source hair row");
+        check(shell.faces[4].corners[k].uv==k&&shell.faces[5].corners[k].uv==k,"open fringe and body unchanged");
+    }
+    check(std::equal(original_uv.begin(),original_uv.end(),shell.uv.begin()),"shared original UV records unchanged");
+    check(repair_roster_hair_edge_uvs(shell,edge_atlas)==0,"hair edge UV repair idempotent");
     auto names=roster_mesh_names({4,6,65536},1,true);
     check(names.body=="caw44.v3o"&&names.hair=="hair61.v3o","native names");
     bool rejected=false;try{roster_mesh_names({1,19,65536});}catch(const std::invalid_argument&){rejected=true;}check(rejected,"invalid hair");
@@ -229,6 +255,39 @@ static void audit_shared_colours(const CostumeResources& c,SharedColourAudit& au
     }
     audit.changed_costumes+=changed;
 }
+// Compare the corrected model to unmodified original packet assembly,
+// accounting for the entire interval, not only the three UV corners.
+static size_t audit_hair_edges(const RosterModel& original,const RosterModel& model){
+    check(original.mesh.vertices==model.mesh.vertices&&original.mesh.faces.size()==model.mesh.faces.size(),
+          "hair edge repair changed geometry");
+    std::map<std::pair<size_t,size_t>,unsigned> edges;
+    for(const auto& f:original.mesh.faces)if(f.group=="hair")for(unsigned k=0;k<3;++k)
+        ++edges[std::minmax(f.corners[k].vertex,f.corners[(k+1)%3].vertex)];
+    size_t changed=0;
+    for(size_t i=0;i<original.mesh.faces.size();++i){
+        auto& a=original.mesh.faces[i];auto& b=model.mesh.faces[i];
+        bool valid=a.group=="hair";int lo=64,hi=-1;bool different=false;
+        for(unsigned k=0;k<3;++k){
+            auto u=original.mesh.uv.at(a.corners[k].uv),v=model.mesh.uv.at(b.corners[k].uv);
+            int x=int(u[0]*256),y=int((1.-u[1])*256);
+            check(a.corners[k].vertex==b.corners[k].vertex&&u[0]==v[0],"hair repair touched vertex or U");
+            if(x<0||x>=64||y!=127)valid=false;
+            if(a.group=="hair"&&edges.at(std::minmax(a.corners[k].vertex,a.corners[(k+1)%3].vertex))!=2)valid=false;
+            lo=std::min(lo,x);hi=std::max(hi,x);different|=u!=v;
+        }
+        auto opaque=[&](int row){for(int x=lo;x<=hi;++x)if(!model.atlas.pixels.at(row*256+x)[3])return false;return true;};
+        int target=127;
+        if(valid&&!opaque(127))for(int y=126;y>=119;--y)if(opaque(y)){target=y;break;}
+        check(different==(target!=127),"unexpected/missing hair repair");
+        if(different){
+            check(opaque(target),"hair UV interval still samples cutout");
+            for(auto c:b.corners)check(model.mesh.uv.at(c.uv)[1]==1.-(target+.5)/256.,"incorrect hair row");
+            ++changed;
+        }
+    }
+    check(changed==model.hair_edge_uv_repairs,"hair repair counter");
+    return changed;
+}
 static void disc_test(const char* path){
     PSXDisc disc(path);RosterModelBuilder b(disc);unsigned count=0;
     unsigned meshes_with_links=0,duplicate_triangles=0,total_links=0;
@@ -260,6 +319,7 @@ static void disc_test(const char* path){
     std::cout<<count<<" native body/hair/slot combinations verified\n";
     RosterResources resources(disc);
     unsigned good=0,shared=0,scalps=0,bangs=0;
+    size_t repaired_costumes=0,repaired_faces=0,all_slot_repairs=0;
     SharedColourAudit colour_audit;unsigned camo_texels=0;unsigned skin_texels=0;std::set<std::string> skin_palettes;
     // Check actual geometry coverage and the source texture selected by each
     // costume, not just whether the Vulkan payload is nonempty.
@@ -267,6 +327,16 @@ static void disc_test(const char* path){
         auto c=resources.costume(w,s);auto ids=c.appearance_ids();
         audit_shared_colours(c,colour_audit);
         auto m=b.build(w,s);
+        const auto original=assemble_roster_model(b.member(m.names.body),b.member(m.names.hair),m.names,ids,0,b.bind,{});
+        const auto repairs=audit_hair_edges(original,m);
+        repaired_costumes+=repairs>0;repaired_faces+=repairs;all_slot_repairs+=repairs;
+        if(w==20||w==48)check(repairs==6,"DDP/Flair crown must not stretch cutouts");
+        for(unsigned slot=1;slot<3;++slot){
+            auto names=roster_mesh_names(ids,slot);
+            auto raw=assemble_roster_model(b.member(names.body),b.member(names.hair),names,ids,slot,b.bind,{});
+            auto corrected=assemble_roster_model(b.member(names.body),b.member(names.hair),names,ids,slot,b.bind,m.atlas);
+            all_slot_repairs+=audit_hair_edges(raw,corrected);
+        }
         if(w==4&&s<2)camo_texels+=check_booker_camo(c,m.atlas);
         auto skin=resources.skin(c.preset);skin_palettes.insert(skin.palette_name);
         auto checked=check_skin_details(c,skin,m.atlas);
@@ -337,6 +407,8 @@ static void disc_test(const char* path){
         ++good;
     }
     check(good==256,"full roster");
+    check(repaired_costumes==58&&repaired_faces==332,"hair edge repair inventory");
+    std::cout<<repaired_faces<<" interior edge-row hair triangles in "<<repaired_costumes<<" costumes repaired; "<<all_slot_repairs<<" across all 768 runtime slot/costume combinations\n";
     check(colour_audit.layers>1000&&colour_audit.changed_costumes>0,"shared palette audit coverage");
     std::cout<<colour_audit.layers<<" recoloured layers checked; "<<colour_audit.changed_layers<<" layers in "<<colour_audit.changed_costumes<<" costumes / "<<colour_audit.changed_texels<<" source texels changed by sharing\n";
     std::cout<<camo_texels<<" formerly unmasked visible rear camouflage texels verified\n";

@@ -97,11 +97,59 @@ struct RosterModel {
     Mesh mesh;
     Image atlas;
     size_t secondary_packets{};
+    size_t hair_edge_uv_repairs{};
     std::array<size_t,2> primary_packets{};
     void pose(const SkeletonTransforms& transforms){
         mesh.vertices=roster_pose_vertices(local,ids,transforms,links);
     }
 };
+// Preview sampling correction: the separate 64x64 hair tile occupies
+// atlas x=0..63, y=64..127. Some original V3O triangles on the *interior*
+// of a hair shell have all three V coordinates on its last row. Green
+// cutout texels on that row then stretch across an entire polygon, rather
+// than remaining small feathered fringe pixels. Use the nearest wholly
+// opaque interior row over that triangle's U interval. Keep original mesh,
+// atlas, U coordinates, and open-edge / noncollapsed fringe UVs intact.
+// This is a preview correction, not a claim of original PS1 UV adjustment.
+inline size_t repair_roster_hair_edge_uvs(Mesh& mesh,const Image& atlas){
+    if(atlas.width!=256||atlas.height!=256||atlas.pixels.size()!=256*256)return 0;
+    using Edge=std::pair<size_t,size_t>;
+    std::map<Edge,unsigned> edges;
+    for(const auto& f:mesh.faces)if(f.group=="hair"&&f.corners.size()==3)
+        for(unsigned k=0;k<3;++k)
+            ++edges[std::minmax(f.corners[k].vertex,f.corners[(k+1)%3].vertex)];
+    size_t changed=0;
+    for(auto& f:mesh.faces){
+        if(f.group!="hair"||f.corners.size()!=3)continue;
+        bool interior=true;int lo=64,hi=-1;
+        for(unsigned k=0;k<3;++k){
+            if(edges.at(std::minmax(f.corners[k].vertex,f.corners[(k+1)%3].vertex))!=2)
+                interior=false;
+            const auto uv=mesh.uv.at(f.corners[k].uv);
+            const auto x=int(uv[0]*256),y=int((1.-uv[1])*256);
+            if(x<0||x>=64||y!=127)interior=false;
+            lo=std::min(lo,x);hi=std::max(hi,x);
+        }
+        if(!interior)continue;
+        auto opaque=[&](int y){
+            for(int x=lo;x<=hi;++x)if(!atlas.pixels[y*256+x][3])return false;
+            return true;
+        };
+        if(opaque(127))continue;
+        // Never jump beyond the measured edge band of the original hair
+        // tiles (max 8 texels); leave unknown/empty tiles unchanged.
+        for(int y=126;y>=119;--y)if(opaque(y)){
+            for(auto& c:f.corners){
+                // Keep the remap face-local even for callers sharing UVs.
+                auto uv=mesh.uv.at(c.uv);uv[1]=1.-(y+.5)/256.;
+                c.uv=static_cast<long long>(mesh.uv.size());
+                mesh.uv.push_back(uv);
+            }
+            ++changed;break;
+        }
+    }
+    return changed;
+}
 // SLUS 80019FE8 merges body and hair vertices within each of 26 groups.
 // Primary packet connectivity is retained. The raw-index secondary triangles
 // duplicate primary topology in the USA roster assets and are not drawn twice.
@@ -139,6 +187,7 @@ inline RosterModel assemble_roster_model(const V3OModel& body,const V3OModel& ha
         ++out.primary_packets[m];triangle(0,1,2);if(p.count==4)triangle(2,1,3);
     }
     if(out.mesh.faces.empty())throw std::runtime_error("Empty roster geometry");
+    out.hair_edge_uv_repairs=repair_roster_hair_edge_uvs(out.mesh,out.atlas);
     return out;
 }
 class RosterModelBuilder {
