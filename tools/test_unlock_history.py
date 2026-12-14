@@ -40,6 +40,20 @@ def check(path):
     expect('SELECT animation_family,count(*),count(DISTINCT object_id) FROM weapon_placements GROUP BY animation_family ORDER BY animation_family',
            [('Bat',18,11),('Box',72,36),('Chair',9,5)])
     expect('SELECT count(*),count(DISTINCT object_id) FROM door_placements',[(30,30)])
+    expect("SELECT count(*),sum(type='Between arenas'),sum(type='Within arena') FROM doorways",[(15,8,7)])
+    expect('SELECT count(*),sum(raw_link_matches),sum(paired_door_id=nearest_spawn_side) FROM doors WHERE object_id<>0',[(30,23,30)])
+    expect("SELECT object_id,paired_door_id FROM doors WHERE object_id<>0 AND raw_link_matches=0 ORDER BY row_id",
+           [(125,31),(150,81),(151,152),(152,151),(153,63),(32,102),(106,124)])
+    expect("SELECT arena_id,game_arena_id,bse FROM arenas WHERE name IN ('LOADING BAY','LOCKER ROOMS') ORDER BY game_arena_id",
+           [(5,4,'Level5.bse'),(4,5,'Level6.bse')])
+    expect("SELECT arena_id,game_arena_id,count(*) FROM arena_rooms WHERE game_arena_id IN (4,5) GROUP BY game_arena_id ORDER BY game_arena_id",
+           [(5,4,2),(4,5,2)])
+    expect("SELECT object_id,source_arena,destination,destination_room_index,runtime_mask FROM doors WHERE object_id IN (31,32,103,106) ORDER BY object_id",
+           [(31,'TRUCK ARENA','LOCKER ROOMS',1,'0x10'),(32,'TRUCK ARENA','LOADING BAY',0,'0x20'),
+            (103,'LOADING BAY','LOADING BAY',1,None),(106,'LOADING BAY','LOCKER ROOMS',1,'0x10')])
+    expect('SELECT count(*) FROM doors a JOIN doors b ON a.paired_door_id=b.object_id WHERE a.object_id<>b.paired_door_id',[(0,)])
+    expect('SELECT count(*) FROM doors WHERE object_id<>0 AND (runtime_mask IS NOT NULL)<>cross_arena',[(0,)])
+
     expect("SELECT move_id FROM weapon_animation_dispatch WHERE action='Pick up' ORDER BY animation_class",
            [(37,),(118,),(141,),(130,)])
     expect("SELECT move_id FROM weapon_animation_dispatch WHERE action='Wall pickup' ORDER BY animation_class",
@@ -49,6 +63,7 @@ def check(path):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='arena_bse_models'").fetchone():
         expect('SELECT count(*),count(DISTINCT model_id),count(base_ordinal) FROM arena_bse_models',[(363,132,151)])
         expect("SELECT count(*) FROM weapon_placements WHERE bse_ordinals IS NULL OR bse_ordinals=''",[(0,)])
+        expect("SELECT DISTINCT arena_id,game_arena_id,arena,archive FROM arena_bse_models WHERE game_arena_id IN (4,5) ORDER BY game_arena_id",[(5,4,'LOADING BAY','Level5.bse'),(4,5,'LOCKER ROOMS','Level6.bse')])
     else:
         expect('SELECT count(bse_ordinals) FROM arena_placements',[(0,)])
     db.close()

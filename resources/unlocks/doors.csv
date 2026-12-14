@@ -1,32 +1,32 @@
-row_id,object_id,linked_id,destination_raw,arena_id,destination,runtime_address,runtime_mask,status
-0,31,125,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition"
-1,38,121,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition"
-2,39,43,-1,,,,,No arena destination
-3,40,42,-1,,,,,No arena destination
-4,41,78,3,3,MEDIA CENTER,0x80095E3C,0x08,"Destination gate, set blocks transition"
-5,42,40,-1,,,,,No arena destination
-6,43,39,-1,,,,,No arena destination
-7,60,62,-1,,,,,No arena destination
-8,61,104,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition"
-9,62,60,-1,,,,,No arena destination
-10,63,153,6,6,PARKING GARAGE,0x80095E3C,0x40,"Destination gate, set blocks transition"
-11,78,41,1,1,BATHROOMS,0x80095E3C,0x02,"Destination gate, set blocks transition"
-12,79,80,-1,,,,,No arena destination
-13,80,79,-1,,,,,No arena destination
-14,81,150,6,6,PARKING GARAGE,0x80095E3C,0x40,"Destination gate, set blocks transition"
-15,102,32,0,0,TRUCK ARENA,0x80095E3C,0x01,"Destination gate, set blocks transition"
-16,103,105,-1,,,,,No arena destination
-17,104,61,2,2,BLOCK,0x80095E3C,0x04,"Destination gate, set blocks transition"
-18,105,103,-1,,,,,No arena destination
-19,121,38,1,1,BATHROOMS,0x80095E3C,0x02,"Destination gate, set blocks transition"
-20,122,123,-1,,,,,No arena destination
-21,123,122,-1,,,,,No arena destination
-22,124,106,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition"
-23,125,124,0,0,TRUCK ARENA,0x80095E3C,0x01,"Destination gate, set blocks transition"
-24,150,31,3,3,MEDIA CENTER,0x80095E3C,0x08,"Destination gate, set blocks transition"
-25,151,81,-1,,,,,No arena destination
-26,152,152,-1,,,,,No arena destination
-27,153,151,2,2,BLOCK,0x80095E3C,0x04,"Destination gate, set blocks transition"
-28,32,63,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition"
-29,106,32,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition"
-30,0,106,0,,,,,"Zero ID, unclassified"
+row_id,object_id,linked_id,destination_raw,arena_id,destination,runtime_address,runtime_mask,status,source_game_arena_id,source_arena_id,source_arena,source_room_index,destination_game_arena_id,destination_arena_id,destination_room_index,raw_room,cross_arena,spawn_a_x,spawn_a_z,spawn_b_x,spawn_b_z,paired_door_id,doorway_id,raw_link_matches,nearest_spawn_side,spawn_distance_sq_x4
+0,31,125,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition",0,0,TRUCK ARENA,0,5,4,1,1,1,-1267,-830,-797,-990,125,31-125,1,125,367760
+1,38,121,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition",1,1,BATHROOMS,0,5,4,0,0,1,-1292,-3,-1258,490,121,38-121,1,121,534421
+2,39,43,-1,,BATHROOMS,,,Same-arena room transition; no destination arena bit,1,1,BATHROOMS,0,1,1,2,2,0,-948,-162,-1008,-539,43,39-43,1,43,248185
+3,40,42,-1,,BATHROOMS,,,Same-arena room transition; no destination arena bit,1,1,BATHROOMS,1,1,1,2,2,0,504,638,-49,600,42,40-42,1,42,557045
+4,41,78,3,3,MEDIA CENTER,0x80095E3C,0x08,"Destination gate, set blocks transition",1,1,BATHROOMS,1,3,3,0,0,1,-1691,825,-1467,1266,78,41-78,1,78,1305405
+5,42,40,-1,,BATHROOMS,,,Same-arena room transition; no destination arena bit,1,1,BATHROOMS,2,1,1,1,1,0,-560,712,-1154,605,40,40-42,1,40,466813
+6,43,39,-1,,BATHROOMS,,,Same-arena room transition; no destination arena bit,1,1,BATHROOMS,2,1,1,0,0,0,-1862,-339,-1656,-908,39,39-43,1,39,628389
+7,60,62,-1,,BLOCK,,,Same-arena room transition; no destination arena bit,2,2,BLOCK,0,2,2,1,1,0,-1153,411,-839,910,62,60-62,1,62,297425
+8,61,104,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition",2,2,BLOCK,0,4,5,1,1,1,-579,190,-538,228,104,61-104,1,104,314541
+9,62,60,-1,,BLOCK,,,Same-arena room transition; no destination arena bit,2,2,BLOCK,1,2,2,0,0,0,676,659,1245,493,60,60-62,1,60,2652449
+10,63,153,6,6,PARKING GARAGE,0x80095E3C,0x40,"Destination gate, set blocks transition",2,2,BLOCK,1,6,6,1,1,1,-1031,-110,-929,433,153,63-153,1,153,219817
+11,78,41,1,1,BATHROOMS,0x80095E3C,0x02,"Destination gate, set blocks transition",3,3,MEDIA CENTER,0,1,1,1,1,1,-1181,-142,-1212,-711,41,41-78,1,41,221962
+12,79,80,-1,,MEDIA CENTER,,,Same-arena room transition; no destination arena bit,3,3,MEDIA CENTER,0,3,3,1,1,0,1457,-736,1653,-342,80,79-80,1,80,1512712
+13,80,79,-1,,MEDIA CENTER,,,Same-arena room transition; no destination arena bit,3,3,MEDIA CENTER,1,3,3,0,0,0,947,866,1189,1321,79,79-80,1,79,4237273
+14,81,150,6,6,PARKING GARAGE,0x80095E3C,0x40,"Destination gate, set blocks transition",3,3,MEDIA CENTER,1,6,6,0,0,1,-256,653,144,925,150,81-150,1,150,714788
+15,102,32,0,0,TRUCK ARENA,0x80095E3C,0x01,"Destination gate, set blocks transition",4,5,LOADING BAY,0,0,0,0,0,1,595,1236,1218,1324,32,32-102,1,32,2401145
+16,103,105,-1,,LOADING BAY,,,Same-arena room transition; no destination arena bit,4,5,LOADING BAY,0,4,5,1,1,0,414,793,51,789,105,103-105,1,105,164005
+17,104,61,2,2,BLOCK,0x80095E3C,0x04,"Destination gate, set blocks transition",4,5,LOADING BAY,1,2,2,0,0,1,-1440,669,-909,698,61,61-104,1,61,1367514
+18,105,103,-1,,LOADING BAY,,,Same-arena room transition; no destination arena bit,4,5,LOADING BAY,1,4,5,0,0,0,1716,697,1535,1125,103,103-105,1,103,929965
+19,121,38,1,1,BATHROOMS,0x80095E3C,0x02,"Destination gate, set blocks transition",5,4,LOCKER ROOMS,0,1,1,0,0,1,1150,577,740,645,38,38-121,1,38,662440
+20,122,123,-1,,LOCKER ROOMS,,,Same-arena room transition; no destination arena bit,5,4,LOCKER ROOMS,0,5,4,1,1,0,1344,431,1441,937,123,122-123,1,123,263521
+21,123,122,-1,,LOCKER ROOMS,,,Same-arena room transition; no destination arena bit,5,4,LOCKER ROOMS,1,5,4,0,0,0,1201,-121,1275,275,122,122-123,1,122,732852
+22,124,106,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition",5,4,LOCKER ROOMS,1,4,5,1,1,1,500,156,450,-364,106,106-124,1,106,388004
+23,125,124,0,0,TRUCK ARENA,0x80095E3C,0x01,"Destination gate, set blocks transition",5,4,LOCKER ROOMS,1,0,0,0,0,1,-536,1647,56,1768,31,31-125,0,31,523601
+24,150,31,3,3,MEDIA CENTER,0x80095E3C,0x08,"Destination gate, set blocks transition",6,6,PARKING GARAGE,0,3,3,1,1,1,-1830,-323,-1527,-772,81,81-150,0,81,1040570
+25,151,81,-1,,PARKING GARAGE,,,Same-arena room transition; no destination arena bit,6,6,PARKING GARAGE,0,6,6,1,1,0,468,-665,26,-519,152,151-152,0,152,151300
+26,152,152,-1,,PARKING GARAGE,,,Same-arena room transition; no destination arena bit,6,6,PARKING GARAGE,1,6,6,0,0,0,-1639,-345,-1684,-805,151,151-152,0,151,690941
+27,153,151,2,2,BLOCK,0x80095E3C,0x04,"Destination gate, set blocks transition",6,6,PARKING GARAGE,1,2,2,1,1,1,884,863,624,437,63,63-153,0,63,956960
+28,32,63,4,5,LOADING BAY,0x80095E3C,0x20,"Destination gate, set blocks transition",0,0,TRUCK ARENA,0,4,5,0,0,1,-1909,361,-1696,790,102,32-102,0,102,345274
+29,106,32,5,4,LOCKER ROOMS,0x80095E3C,0x10,"Destination gate, set blocks transition",4,5,LOADING BAY,1,5,4,1,1,1,726,-884,1151,-943,124,106-124,0,124,402146
+30,0,106,0,,,,,"Zero ID, unclassified",,,,,,,,0,,,,,,,,,,

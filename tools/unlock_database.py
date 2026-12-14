@@ -398,12 +398,14 @@ def build(folder):
                            save_offset='0x292', mask=bit(0x292,i)[1], alternate_offset='0x42B',
                            progress_offset='0x3BA', reward_masks=' / '.join(f'0x{x:02X}' for x in masks),
                            condition='Initially available' if i==0 else 'Win here (in-game hint)'))
+    from doorways import arena_order
+    game_arenas = arena_order(arenas, game)
     doors = tables['doors'] = []
     for i in range(31):
         obj = struct.unpack_from('<H',game,0x800E9F80-BASE+2*i)[0]
         link = struct.unpack_from('<H',game,0x800E9FC0-BASE+2*i)[0]
         dest = struct.unpack_from('<b',game,0x800EA118-BASE+i)[0]
-        target = {4:5, 5:4}.get(dest,dest) if obj and dest>=0 else None
+        target = game_arenas[dest]['arena_id'] if obj and dest>=0 else None
         doors.append(dict(row_id=i, object_id=obj, linked_id=link, destination_raw=dest,
                           arena_id=target, destination=arenas[target]['name'] if target is not None else None,
                           runtime_address='0x80095E3C' if target is not None else None,
@@ -458,6 +460,8 @@ def build(folder):
     model_members = big_members(checked(folder/'MOD3D.BIG',
         'b43e5f559290088a0062ba566b6e57a3fa5dbfac65afa0000b8ec018124061bb')) if (folder/'MOD3D.BIG').exists() else None
     decode(tables, game, model_members, f)
+    from doorways import decode as decode_doorways
+    decode_doorways(tables, game)
     return tables
 
 
@@ -478,6 +482,8 @@ def write(tables, out):
         db.execute('CREATE UNIQUE INDEX outfit ON costumes(roster_index,slot)')
         db.execute('CREATE INDEX part_usage ON preset_links(group_id,menu_index)')
         db.executescript("""
+            CREATE UNIQUE INDEX doorway_key ON doorways(doorway_id);
+            CREATE UNIQUE INDEX door_side_key ON doors(object_id);
             CREATE UNIQUE INDEX object_key ON arena_objects(object_id);
             CREATE UNIQUE INDEX room_key ON arena_rooms(arena_id,room_index);
             CREATE UNIQUE INDEX placement_key ON arena_placements(arena_id,room_index,ordinal);
@@ -490,7 +496,10 @@ def write(tables, out):
                 SELECT o.object_id,o.model_id,o.animation_family,o.placements,d.action,d.move_id,d.move_name,d.animation
                 FROM weapon_objects o JOIN weapon_animation_dispatch d USING(animation_class);
             CREATE VIEW door_placements AS
-                SELECT p.*,d.row_id,d.destination_raw,d.arena_id AS destination_arena_id,d.runtime_address,d.runtime_mask
+                SELECT p.*,d.row_id,d.destination_raw,d.destination_arena_id,d.destination_game_arena_id,
+                       d.destination_room_index,d.cross_arena,d.raw_link_matches,d.nearest_spawn_side,
+                       d.spawn_a_x,d.spawn_a_z,d.spawn_b_x,d.spawn_b_z,
+                       d.runtime_address,d.runtime_mask,d.spawn_distance_sq_x4
                 FROM arena_placements p JOIN doors d USING(object_id) WHERE d.object_id<>0;
             CREATE UNIQUE INDEX roster_row ON roster(roster_index);
             CREATE UNIQUE INDEX character_id ON roster(internal_id);

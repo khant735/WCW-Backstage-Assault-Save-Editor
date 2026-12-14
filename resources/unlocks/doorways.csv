@@ -1,0 +1,16 @@
+doorway_id,side_a,side_b,arena_a,arena_a_id,game_arena_a_id,room_a,arena_b,arena_b_id,game_arena_b_id,room_b,type,a_to_b_runtime_mask,b_to_a_runtime_mask,raw_link_a,raw_link_b,raw_link_a_matches,raw_link_b_matches,evidence
+31-125,31,125,TRUCK ARENA,0,0,0,LOCKER ROOMS,4,5,1,Between arenas,0x10,0x01,125,124,1,0,Unique reverse room route; both spawn midpoints nearest matching side
+32-102,32,102,TRUCK ARENA,0,0,0,LOADING BAY,5,4,0,Between arenas,0x20,0x01,63,32,0,1,Unique reverse room route; both spawn midpoints nearest matching side
+38-121,38,121,BATHROOMS,1,1,0,LOCKER ROOMS,4,5,0,Between arenas,0x10,0x02,121,38,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+39-43,39,43,BATHROOMS,1,1,0,BATHROOMS,1,1,2,Within arena,,,43,39,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+40-42,40,42,BATHROOMS,1,1,1,BATHROOMS,1,1,2,Within arena,,,42,40,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+41-78,41,78,BATHROOMS,1,1,1,MEDIA CENTER,3,3,0,Between arenas,0x08,0x02,78,41,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+60-62,60,62,BLOCK,2,2,0,BLOCK,2,2,1,Within arena,,,62,60,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+61-104,61,104,BLOCK,2,2,0,LOADING BAY,5,4,1,Between arenas,0x20,0x04,104,61,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+63-153,63,153,BLOCK,2,2,1,PARKING GARAGE,6,6,1,Between arenas,0x40,0x04,153,151,1,0,Unique reverse room route; both spawn midpoints nearest matching side
+79-80,79,80,MEDIA CENTER,3,3,0,MEDIA CENTER,3,3,1,Within arena,,,80,79,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+81-150,81,150,MEDIA CENTER,3,3,1,PARKING GARAGE,6,6,0,Between arenas,0x40,0x08,150,31,1,0,Unique reverse room route; both spawn midpoints nearest matching side
+103-105,103,105,LOADING BAY,5,4,0,LOADING BAY,5,4,1,Within arena,,,105,103,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+106-124,106,124,LOADING BAY,5,4,1,LOCKER ROOMS,4,5,1,Between arenas,0x10,0x20,32,106,0,1,Unique reverse room route; both spawn midpoints nearest matching side
+122-123,122,123,LOCKER ROOMS,4,5,0,LOCKER ROOMS,4,5,1,Within arena,,,123,122,1,1,Unique reverse room route; both spawn midpoints nearest matching side
+151-152,151,152,PARKING GARAGE,6,6,0,PARKING GARAGE,6,6,1,Within arena,,,81,152,0,0,Unique reverse room route; both spawn midpoints nearest matching side

@@ -51,7 +51,10 @@ in the full object table, not counted as interactive weapons.
   once in the room table. Their existing destination and transition mask
   have been joined to exact arena, room and placement coordinates. The
   unclassified zero row is deliberately excluded. A separate persistent
-  door bit is still not established.
+  door bit is still not established. The destination room and two arrival
+  positions now establish [15 physical doorway connections](DOORWAY_CONNECTIONS.md),
+  8 between arenas and 7 within arenas. GAME IDs 4/5 differ from menu/save
+  IDs 5/4 respectively; the source labels below follow the GAME order.
 
 ## BSE model directories
 
@@ -76,8 +79,8 @@ present, not a claim of exact isolated model length.
 | Bathrooms | Level2.bse | 3 | 37 |
 | Block | Level3.bse | 2 | 44 |
 | Media Center | Level4.bse | 2 | 51 |
-| Locker Rooms | Level5.bse | 2 | 42 |
-| Loading Bay | Level6.bse | 2 | 43 |
+| Loading Bay | Level5.bse | 2 | 42 |
+| Locker Rooms | Level6.bse | 2 | 43 |
 | Parking Garage | Level7.bse | 2 | 35 |
 
 Some ordinary placements lack a direct original BSE ID match (e.g. doors

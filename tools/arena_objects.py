@@ -58,6 +58,7 @@ def decode(tables, game, model_members=None, fluff=None):
     areas = defaultdict(set)
     door_ids = {r['object_id']: r for r in tables['doors'] if r['object_id']}
     meshes = defaultdict(list)
+    by_game = {a['game_arena_id']: a for a in tables['arenas']}
     if model_members is not None:
         bse_rows = tables['arena_bse_models'] = []
         for _, name, blob in model_members:
@@ -76,7 +77,7 @@ def decode(tables, game, model_members=None, fluff=None):
                 require(not reference or (reference <= i and records[reference-1][0] == model
                                           and records[reference-1][1] == 0), f'{name} reference {i}')
                 triangles, quads, vertices, flags = struct.unpack_from('<4H', blob, offset+4)
-                row = dict(arena_id=level-1, archive=name, model_id=model, ordinal=i,
+                row = dict(arena_id=by_game[level-1]['arena_id'], game_arena_id=level-1, arena=by_game[level-1]['name'], archive=name, model_id=model, ordinal=i,
                            table_offset=start+i*12, data_offset=offset, span_bytes=end-offset,
                            base_ordinal=reference-1 if reference else None,
                            tag=f'0x{struct.unpack_from("<I", blob, offset)[0]:08X}',
@@ -87,9 +88,9 @@ def decode(tables, game, model_members=None, fluff=None):
         require(len(bse_rows) == 363 and len({r['model_id'] for r in bse_rows}) == 132
                 and len({r['archive'] for r in bse_rows}) == 7, 'BSE count')
 
-    for arena in tables['arenas']:
+    for gi, arena in sorted(by_game.items()):
         ai = arena['arena_id']
-        root = ROOMS + ai * 16
+        root = ROOMS + gi * 16
         count = unpack(root)[0]
         require(1 <= count <= 3, 'Room count')
         for room in range(count):
@@ -98,12 +99,12 @@ def decode(tables, game, model_members=None, fluff=None):
             first_count, first_ptr, object_count, object_ptr, extra_count, extra_ptr = unpack(p+8, '<6I')
             require(mesh == 237 + len(room_rows) and model == 168 and
                     first_count == extra_count == 0 and object_count > 0, 'Room descriptor')
-            room_rows.append(dict(arena_id=ai, arena=arena['name'], room_index=room,
+            room_rows.append(dict(arena_id=ai, game_arena_id=gi, arena=arena['name'], room_index=room,
                                   room_address=f'0x{p:08X}', room_model_id=mesh,
-                                  bse=f'Level{ai+1}.bse', object_count=object_count,
+                                  bse=f'Level{gi+1}.bse', object_count=object_count,
                                   placement_address=f'0x{object_ptr:08X}'))
             if model_members is not None:
-                require((ai, mesh) in meshes, 'Room model missing')
+                require((gi, mesh) in meshes, 'Room model missing')
             for j in range(object_count):
                 address = object_ptr+14*j
                 oid, raw1, x, y, z, r8, r10, r12 = unpack(address, '<BB6h')
@@ -112,10 +113,10 @@ def decode(tables, game, model_members=None, fluff=None):
                 occurrence[oid] += 1
                 areas[oid].add(ai)
                 door = door_ids.get(oid)
-                found = meshes.get((ai, obj['model_id']), [])
+                found = meshes.get((gi, obj['model_id']), [])
                 if obj['animation_class'] and model_members is not None:
-                    require(found, f'Missing weapon-family model {oid} in Level{ai+1}')
-                placements.append(dict(arena_id=ai, arena=arena['name'], room_index=room, ordinal=j,
+                    require(found, f'Missing weapon-family model {oid} in Level{gi+1}')
+                placements.append(dict(arena_id=ai, game_arena_id=gi, arena=arena['name'], room_index=room, ordinal=j,
                                        placement_address=f'0x{address:08X}', object_id=oid,
                                        model_id=obj['model_id'], animation_class=obj['animation_class'],
                                        animation_family=obj['animation_family'], object_kind=obj['object_kind'],

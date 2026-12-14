@@ -20,14 +20,15 @@ Three held-object motion families are reused by 60 interactive definitions,
 including 52 with static placements (99 placement records / 50 model IDs).
 The full database now identifies all 170 object definitions, 306 placements,
 14 rooms, and (with MOD3D.BIG) 363 BSE directory entries. The 30 nonzero
-door IDs now join to their exact rooms and placement coordinates; no new
-save bits are assumed. The offline viewer includes the new tables.
+door IDs resolve to 15 physical doorway connections, with exact source and
+destination rooms and two arrival positions per direction; no new save bits
+are assumed. The offline viewer includes the new tables.
 
 ## Arenas and doors
 
 FLUFF 0x800DF214 selects 0x292 or 0x42B under mode mask 0x00080000. The progress field 0x3BA is separate, with set bits recording progress at 0x800DF4E4. Reward masks come from three rows at 0x800B91C4. At 0x800DF730 the current bit is cleared in the permanent field only if included in that row. The alternate field is updated separately. Arena hints describe wins, without proving every mode grants the same result.
 
-FLUFF 0x800BBEB0 builds the runtime mask. GAME 0x800CB130 reads IDs at 0x800E9F80 and signed destinations at 0x800EA118. 0x800CB294 uses the parallel link table at 0x800E9FC0. 0x800D5770–0x800D57B4 swaps destinations 4 and 5 and tests RAM 0x80095E3C. Sixteen nonzero object IDs have arena destinations. Fourteen have destination -1. The zero ID is unclassified. A clear bit allows further checks. Independent persistent door flags remain unverified; the exact room placements are now in door_placements.
+FLUFF 0x800BBEB0 builds the runtime mask. GAME 0x800CB130 reads IDs at 0x800E9F80 and signed destinations at 0x800EA118. 0x800CB294 uses the parallel link table at 0x800E9FC0. 0x800D5770–0x800D57B4 swaps destinations 4 and 5 and tests RAM 0x80095E3C. Sixteen sides have cross-arena destinations and use the destination arena mask. Fourteen sides use -1 for a same-arena room transition and do not have a separate destination mask. The zero ID is unclassified. A clear bit allows further checks. Independent persistent door flags remain unverified. [Doorway connections](../../docs/research/DOORWAY_CONNECTIONS.md) documents all 15 pairs, both arrival positions for each direction, and the seven raw linked-ID discrepancies. GAME arena IDs 4 and 5 correspond to Loading Bay (menu ID 5, Level5.bse) and Locker Rooms (menu ID 4, Level6.bse), respectively.
 
 ## Costumes and Create a Superstar
 
