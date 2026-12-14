@@ -20,7 +20,13 @@ static void synthetic(){
     check(atlas.width==256&&atlas.height==256,"atlas dimensions");
     check(pixel(0,16)==1&&pixel(64,16)==42&&pixel(128,16)==42&&pixel(192,16)==42,"head transfers");
     check(pixel(0,64)==2&&pixel(64,64)==3&&pixel(192,64)==4&&pixel(128,64)==11,"upper atlas");
-    check(pixel(0,128)==10&&pixel(64,128)==9&&pixel(128,128)==6&&pixel(160,128)==8&&pixel(192,128)==5&&pixel(224,128)==7,"lower atlas");
+    check(pixel(0,128)==10&&pixel(64,128)==9&&pixel(128,128)==5&&pixel(160,128)==7&&pixel(192,128)==6&&pixel(224,128)==8,"lower atlas and arm side routing");
+    Image asym{4,1,{{1,2,3,255},{4,5,6,255},{7,8,9,0},{10,11,12,0}}};
+    check(!roster_layer_mirrored(8,"kneep0",ColourSpec{36,7})&&roster_layer_mirrored(8,"kneep0",ColourSpec{37,7}),"kneepad mirror flag");
+    check(roster_layer_mirrored(9,"tatle1",ColourSpec{35,3})&&!roster_layer_mirrored(9,"tatle1",ColourSpec{34,3}),"tattoo mirror flag");
+    check(roster_layer_mirrored(3,"lgoch0",ColourSpec{18,16})&&!roster_layer_mirrored(2,"lgoch0",ColourSpec{18,16}),"rear logo mirror flag");
+    mirror_roster_layer(asym);
+    check(asym.pixels[0][0]==10&&asym.pixels[3][0]==1,"mirror preserves RGBA");
     V3OModel body,hair;
     body.vertices={{{1,2,3},0},{{2,4,6},1},{{3,6,9},1},{{4,8,12},1}};
     hair.vertices={{{8,9,10},0},{{4,5,6},0},{{1,2,3},1}};
@@ -86,9 +92,61 @@ static void disc_test(const char* path){
     }
     check(count==875,"native combinations");
     std::cout<<count<<" native body/hair/slot combinations verified\n";
-    unsigned good=0;
+    RosterResources resources(disc);
+    unsigned good=0,shared=0,scalps=0,bangs=0;
+    // Check actual geometry coverage and the source texture selected by each
+    // costume, not just whether the Vulkan payload is nonempty.
     for(unsigned w=0;w<64;++w)for(unsigned s=0;s<4;++s){
-        auto m=b.build(w,s);auto payload=make_vulkan_mesh(m.mesh,{{"roster",m.atlas}});
+        auto c=resources.costume(w,s);auto ids=c.appearance_ids();
+        auto m=b.build(w,s);
+        if(c.preset[39]&&c.preset[39]!=255){
+            auto fringe=std::find_if(c.textures.begin(),c.textures.end(),[](const auto& r){return r.name.starts_with("bangs0");});
+            check(fringe!=c.textures.end(),"selected bangs missing");
+            if(w==51&&s==0)check(fringe->name=="bangs006.pup","Scott Hall selected fringe");
+            ++bangs;
+        }
+        auto hair=std::find_if(c.textures.begin(),c.textures.end(),[](const auto& r){return r.name.starts_with("hair_0");});
+        if(ids.hair!=0&&ids.hair!=20){
+            check(hair!=c.textures.end(),"non-bald costume missing shared hair");
+            check(std::any_of(m.atlas.pixels.begin()+64*256,m.atlas.pixels.begin()+128*256,[](Pixel p){return p[3]!=0;}),"empty hair atlas region");
+            unsigned opaque=0,covered=0;
+            for(unsigned y=64;y<128;++y)for(unsigned x=0;x<64;++x)opaque+=m.atlas.pixels[y*256+x][3]!=0;
+            for(auto& f:m.mesh.faces)if(f.group=="hair")for(auto k:f.corners){
+                auto uv=m.mesh.uv.at(k.uv);unsigned x=unsigned(uv[0]*256),y=unsigned((1.-uv[1])*256);
+                if(x<64&&y>=64&&y<128)covered+=m.atlas.pixels[y*256+x][3]!=0;
+            }
+            check(opaque>0&&covered>0,"shared hair not sampled by actual hair geometry");
+            if(w==51&&s==0)check(hair->name=="hair_006.pup"&&m.names.hair=="hair130.v3o","Scott Hall selected shared hair");
+            ++shared;
+        }else{
+            check(hair==c.textures.end(),"bald/scalp model has invented shared hair");
+            for(auto& f:m.mesh.faces)if(f.group=="hair")for(auto k:f.corners){
+                auto uv=m.mesh.uv.at(k.uv);unsigned x=unsigned(uv[0]*256),y=unsigned((1.-uv[1])*256);
+                check(m.atlas.pixels.at(y*256+x)[3]!=0,"scalp vertex samples transparent atlas");
+            }
+            ++scalps;
+        }
+        if((w==28||w==51)&&s==0){
+            check(c.preset[36]&&c.preset[37],"both knee selectors populated");
+            auto it=std::find_if(c.textures.begin(),c.textures.end(),[](const auto& r){return r.name.starts_with("kneep0");});
+            check(it!=c.textures.end(),"missing kneepad source");
+            auto raw=RosterResources::decoded(it->data);
+            for(unsigned side=0;side<2;++side){
+                auto palette=masked_palette(raw,colour_parameters(c.preset,36+side),7);
+                auto knee=render_pup(raw,palette,true,!palette.empty());
+                if(side)mirror_roster_layer(knee);
+                unsigned checked=0;
+                for(unsigned y=0;y<128;++y)for(unsigned x=0;x<64;++x){
+                    auto pixel=knee.pixels[y*64+x];
+                    if(pixel[3]){
+                        check(m.atlas.pixels[(128+y)*256+64+x]==pixel,"paired kneepad texel mismatch");
+                        ++checked;
+                    }
+                }
+                check(checked>0,"empty kneepad layer");
+            }
+        }
+        auto payload=make_vulkan_mesh(m.mesh,{{"roster",m.atlas}});
         check(payload.atlas.image.width==256&&!payload.payload.empty(),"disc render payload");
         check(std::any_of(m.atlas.pixels.begin(),m.atlas.pixels.end(),[](auto p){return p[3]!=0;}),"empty texture atlas");
         if(w==0&&s==0){
@@ -105,6 +163,6 @@ static void disc_test(const char* path){
         ++good;
     }
     check(good==256,"full roster");
-    std::cout<<good<<" original costume geometry + atlas + Vulkan payload checks passed\n";
+    std::cout<<good<<" original costume geometry + atlas + Vulkan payload checks passed; "<<shared<<" shared hair and "<<scalps<<" scalp and "<<bangs<<" fringe selections verified\n";
 }
 int main(int argc,char** argv){try{synthetic();if(argc>1)disc_test(argv[1]);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

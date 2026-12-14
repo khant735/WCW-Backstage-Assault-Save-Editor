@@ -42,6 +42,43 @@ public:
         for(auto& r:all)if(r.name==lower(name)){if(found)throw std::runtime_error("Ambiguous member: "+name);found=std::move(r);}
         if(!found)throw std::runtime_error("Missing member: "+name);return std::move(*found);
     }
+    // FLUFF 800E8A68 uses the hair menu index minus one (except zero)
+    // to look up the shared PUP texture ID at 8010FB50. 800E792C
+    // selects descriptor 2:0 only when the native mesh is not 0 or 20.
+    void shared_hair(CostumeResources& c){
+        unsigned menu=c.preset.at(3);
+        auto ids=c.appearance_ids();
+        if(ids.hair==0||ids.hair==20)return;
+        auto& fluff=archive("FLUFF.OVR");
+        constexpr unsigned offset=0x8010fb50-0x800b1b20;
+        if(menu>31||fluff.size()<offset+31)throw std::runtime_error("Hair texture table bounds");
+        unsigned selector=fluff[offset+(menu?menu-1:0)];
+        if(!selector||selector>9)throw std::runtime_error("Unsupported native hair texture selector");
+        auto name=lower("hair_0"+number(selector,2,true)+".pup");
+        std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+        auto span=partition_costume_layers(names,c.preset).at(1);
+        if(span.first!=span.second){
+            if(span.second!=span.first+1||names[span.first]!=name)
+                throw std::runtime_error("Shared hair override mismatch");
+            return;
+        }
+        c.textures.insert(c.textures.begin()+span.first,member(archive("CAW_PSX.BIG"),"CAW_PSX.BIG",name));
+    }
+    // FLUFF 800E7908 writes the fringe/bangs selector into head
+    // descriptor 14. Preset selector 39 is separate from the hair mesh.
+    void shared_bangs(CostumeResources& c){
+        unsigned selector=c.preset.at(39);
+        if(!selector||selector==255)return;
+        if(selector>6)throw std::runtime_error("Unsupported bangs selector");
+        auto name=lower("bangs0"+number(selector,2,true)+".pup");
+        std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+        auto [first,end]=partition_costume_layers(names,c.preset).front();
+        for(auto i=first;i<end;++i)if(names[i].starts_with("bangs0")){
+            if(names[i]!=name)throw std::runtime_error("Bangs override mismatch");
+            return;
+        }
+        c.textures.insert(c.textures.begin()+end,member(archive("CAW_PSX.BIG"),"CAW_PSX.BIG",name));
+    }
     void face_paint(CostumeResources& c){
         unsigned selector=c.preset.at(5);if(!selector||selector==255)return;if(selector>38)throw std::runtime_error("Face paint selector");
         auto name="masks"+number(selector,3,true)+".pup";std::vector<std::string> names;
@@ -62,7 +99,7 @@ public:
         auto p=member(archive("CAW_DATA.BIG"),"CAW_DATA.BIG","cawbin.big");
         p=member(p.data,p.path,"cawcobin.big");p=member(p.data,p.path,"cawco"+number(wrestler,3)+".bin");
         auto preset=decoded(p.data);if(preset.size()!=984)throw std::runtime_error("Costume preset size");
-        c.preset.assign(preset.begin()+slot*246,preset.begin()+(slot+1)*246);face_paint(c);return c;
+        c.preset.assign(preset.begin()+slot*246,preset.begin()+(slot+1)*246);face_paint(c);shared_hair(c);shared_bangs(c);return c;
     }
     SkinResources skin(std::span<const std::uint8_t> preset){
         auto [bank,name]=skin_selection(preset);auto& data=archive("CAW_DATA.BIG");

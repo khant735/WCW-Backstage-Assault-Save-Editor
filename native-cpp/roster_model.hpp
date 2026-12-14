@@ -35,7 +35,12 @@ inline Image roster_atlas(const std::vector<CompositedRegion>& regions){
     Image atlas{256,256,std::vector<Pixel>(256*256)};
     for(unsigned r=0;r<captured_caw_layout.size();++r){
         const auto& layout=captured_caw_layout[r];
-        auto name=regions_layout[r<2?0:r-1].name;
+        // The costume archive orders the two arm sides opposite the
+        // V3O atlas columns (Goldberg asymmetric tattoo reference).
+        // Swap both side pairs together; do not mirror the entire body.
+        unsigned source=r<2?0:r-1;
+        if(r>=5&&r<=8)source=4+((r-5)^1u);
+        auto name=regions_layout[source].name;
         auto it=std::find_if(regions.begin(),regions.end(),[&](const auto& x){return x.name==name;});
         if(it==regions.end()){if(r==2)continue;throw std::runtime_error("Missing roster texture region");}
         const auto& im=it->image;

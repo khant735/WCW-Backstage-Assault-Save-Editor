@@ -49,9 +49,56 @@ bc/bd), independent CLUT pairs (4020/4060, 40a0/40e0, 4120/4160), and their UVs.
 A page-relative offset of 128 pixels maps the second page to the same 256-wide
 atlas. The RGBA compositor uses original skin PAL and costume PUP sources and
 the twelve captured CAW upload rectangles, including the split head uploads.
-The secondary head uses the available head composite. This is **not** a
-bit-identical reconstruction of the original indexed shared CLUT, clothing
-length/mirror/recolor/secondary-head, or match VRAM upload state. The preview
+The secondary head uses the available head composite.
+
+### Appearance regression: 14 December 2026
+
+In-game comparison screenshots for Goldberg and Scott Hall exposed a common
+texture reconstruction error: the second kneepad disappeared, Hall had
+missing hair, and Goldberg's shoulder tattoo was on the opposite side.
+Three independent corrections apply to every preset, not named wrestler
+exceptions:
+
+- **Shared hair:** FLUFF.OVR 800E8A68 reads the hair texture selector at
+  8010FB50 (menu index minus one, except zero). 800E792C–800E7990 writes it
+  to the head descriptor and the separate hair descriptor when the native
+  mesh ID is neither 0 nor 20. The latter PUP is in CAW_PSX.BIG, not the
+  costume BIG. The resolver inserts the original shared `hair_0xx.pup`
+  into region 2, decoding the original PUP palette and applying the preset recolour.
+  Scott Hall's menu 14 -> native hair 13 -> texture 6:
+  `hair130.v3o` + `hair_006.pup`. Native hair 0/20 do not receive invented
+  separate hair textures; their scalp meshes are retained.
+  The separate preset selector 39 also selects `bangs0xx.pup` at head
+  descriptor 14 (800E7908). The shared source is loaded from CAW_PSX.BIG;
+  Hall uses `bangs006.pup`, with the hair colour parameters.
+- **Paired layers:** the original region 9/10/11 descriptors use flag
+  0x80 on the second leg tattoo/kneepad. FLUFF 800EBC44–800EBC70 calls the
+  horizontal reversal at 800E9A78. The RGBA candidate reverses the source,
+  including alpha, before compositing; the preset selectors and colour
+  parameters remain independent. The rear chest logo has flag 0x81 and
+  is also reversed. This does not implement every special descriptor mode.
+- **Arm routing:** the preview's two front-arm and two back-arm atlas
+  destinations are swapped within their respective pairs, based on the
+  supplied original-game Goldberg tattoo comparison. The texture pixels
+  themselves are not globally mirrored; this is an empirical side-routing
+  correction against the original front view, not a verified match-VRAM
+  dump of every asymmetric costume.
+
+The portable CPU diagnostic renderer shows Goldberg's tattoo on his
+anatomical left, both wrestlers' kneepads and Hall's original hair from
+front, side, top and back. Goldberg's unmodified bald scalp geometry is
+opaque in the top and rear diagnostics; Rey Mysterio also uses the original
+scalp mesh for his bald selection. The prior viewport-specific rear-head
+report is not independently reproduced on the physical Windows GPU.
+All 256 costumes pass the atlas/geometry/Vulkan-payload regression,
+including 211 shared-hair selections, 45 scalp selections and 27 fringe selections. Hair UVs
+are checked against populated source texels; scalp UV corners are opaque.
+Both reported kneepad layers are verified against their own palette and
+mirror operation. The atlas is still 256×256.
+
+This is **not** a bit-identical reconstruction of the original indexed
+shared CLUT, clothing length, remaining special descriptor operations,
+secondary-head, or match VRAM upload state. The preview
 labels this as candidate geometry and textures. No missing textures are
 replaced by fictional artwork.
 
