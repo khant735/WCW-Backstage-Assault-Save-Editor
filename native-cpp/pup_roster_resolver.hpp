@@ -40,7 +40,8 @@ public:
   auto index=cursor++;
   auto raw=RosterResources::decoded(costume_.textures[index].data);
   std::vector<std::uint8_t> palette;
-  if(auto spec=specs_.at(l).at(index-first))
+  if(is_skin_detail(d.family))palette=skin_detail_palette(raw,skin_.palette);
+  else if(auto spec=specs_.at(l).at(index-first))
    palette=masked_palette(raw,colour_parameters(costume_.preset,spec->first),spec->second);
   return decode_indexed_pup(raw,palette);
  }

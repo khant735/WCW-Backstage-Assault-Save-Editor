@@ -2,6 +2,9 @@
 #include "roster_resources.hpp"
 namespace wcw {
 using ColourSpec=std::pair<int,unsigned>;
+inline bool is_skin_detail(const std::string& family){
+    return family=="heads0"||family=="abs__0"||family=="abs__1";
+}
 inline std::optional<ColourSpec> family_colour(const std::string& f){
     static const std::map<std::string,ColourSpec> m={
     {"face_1",{2,12}},{"hair_0",{3,20}},{"hair_1",{3,20}},{"bangs0",{3,20}},{"headb0",{4,15}},{"masks0",{5,25}},{"tatne0",{6,2}},{"glass0",{7,10}},{"tatba0",{9,8}},{"tatch0",{10,8}},{"faceh0",{11,10}},{"earri0",{12,5}},{"neck20",{15,10}},{"neckt0",{16,10}},{"neckt1",{16,10}},{"glove0",{22,22}},{"glove1",{22,22}},{"elbwp0",{24,15}},{"elbwp1",{24,15}},{"armba0",{25,22}},{"armba1",{25,22}},{"belts0",{29,15}},{"belts1",{29,15}},{"pantp0",{30,25}},{"pantp1",{30,25}}};
@@ -61,8 +64,10 @@ inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c
         if(layout.base>=0){image=bases[layout.base];sources.push_back(skin.layers[layout.base].path);}
         auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
         for(auto i=first;i<end;++i){auto& r=c.textures[i];auto raw=RosterResources::decoded(r.data);std::vector<std::uint8_t> pal;
-            if(auto spec=specs[i-first])pal=masked_palette(raw,colour_parameters(c.preset,spec->first),spec->second);
-            auto layer=render_pup(raw,pal,true,!pal.empty());
+            const bool detail=is_skin_detail(r.name.substr(0,6));
+            if(detail)pal=skin_detail_palette(raw,skin.palette);
+            else if(auto spec=specs[i-first])pal=masked_palette(raw,colour_parameters(c.preset,spec->first),spec->second);
+            auto layer=render_pup(raw,pal,true,!detail&&!pal.empty());
             if(roster_layer_mirrored(region,r.name.substr(0,6),specs[i-first]))mirror_roster_layer(layer);
             if(image)composite_overlay(*image,layer);else image=std::move(layer);sources.push_back(r.path);}
         out.push_back({layout.name,std::move(*image),std::move(sources)});

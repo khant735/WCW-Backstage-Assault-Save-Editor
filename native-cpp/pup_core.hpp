@@ -11,6 +11,23 @@ inline Pup pup_pixels(std::span<const std::uint8_t> b){
 }
 inline bool near_black(unsigned v){return (v&0x7fff&~0x421u)==0;}
 inline bool green(unsigned v){return v==0x03e0||v==0x83e0;}
+// The head and abdominal detail descriptors share the first 32 skin
+// shades with the corresponding skint layers. Their embedded palettes are
+// authoring defaults, not the selected costume skin palette. Retain source
+// transparency and any extra detail colour (index 32 on some original PUPs).
+inline std::vector<std::uint8_t> skin_detail_palette(std::span<const std::uint8_t> b,
+                                                     std::span<const std::uint8_t> skin){
+    auto p=pup_pixels(b);
+    if(skin.size()!=512)throw std::runtime_error("Skin PAL size");
+    if(*std::max_element(p.indices.begin(),p.indices.end())>32)
+        throw std::runtime_error("Skin detail index range");
+    std::vector<std::uint8_t> out(p.palette.begin(),p.palette.end());
+    for(unsigned i=0;i<32;++i)
+        if(!green(tex_le(p.palette,2*i,2))) {
+            out[2*i]=skin[2*i];out[2*i+1]=skin[2*i+1];
+        }
+    return out;
+}
 inline Image render_pup(std::span<const std::uint8_t> b,std::span<const std::uint8_t> pal={},bool overlay=false,bool recoloured=false){
     auto p=pup_pixels(b);bool external=!pal.empty();if(!external)pal=p.palette;
     if(pal.size()!=512)throw std::runtime_error("PAL size");

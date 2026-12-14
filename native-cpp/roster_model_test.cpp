@@ -4,6 +4,27 @@
 using namespace wcw;
 static void check(bool v,const char* why){if(!v)throw std::runtime_error(why);}
 static void synthetic(){
+    // A tiny indexed PUP with local default skin shades, a green cutout,
+    // and the observed extra detail colour at index 32.
+    constexpr unsigned n=6;
+    Bytes raw(0x550+n),pal(512);
+    auto put=[](Bytes& b,unsigned pos,unsigned word,unsigned count=2){
+        for(unsigned k=0;k<count;++k)b.at(pos+k)=uint8_t(word>>(8*k));
+    };
+    put(raw,0x310,0x50504853,4);put(raw,0x330,((n+16)<<8)|0x41,4);
+    put(raw,0x334,n);put(raw,0x336,1);raw[0x340+n]=0x23;
+    std::array<uint8_t,n> indices={0,7,15,30,31,32};
+    std::copy(indices.begin(),indices.end(),raw.begin()+0x340);
+    auto offset=0x350+n;
+    for(unsigned i=0;i<32;++i){put(raw,offset+2*i,0x4a9e);put(pal,2*i,0x1d93);}
+    put(raw,offset+2*15,0x83e0);put(pal,2*30,0);put(raw,offset+2*32,0x400);put(pal,2*32,0x7c00);
+    auto selected=skin_detail_palette(raw,pal);
+    auto detail=render_pup(raw,selected,true);
+    check(detail.pixels[0]==psx_color(0x1d93)&&detail.pixels[1]==psx_color(0x1d93)&&detail.pixels[4]==psx_color(0x1d93),"selected skin shades");
+    check(detail.pixels[2][3]==0&&detail.pixels[3]==psx_color(0x421),"skin detail transparency and near-black");
+    check(tex_le(selected,64,2)==0x400&&detail.pixels[5]==psx_color(0x421),"extra skin detail entry");
+    check(is_skin_detail("heads0")&&is_skin_detail("abs__0")&&is_skin_detail("abs__1")&&!is_skin_detail("masks0")&&!is_skin_detail("pants0")&&!is_skin_detail("hair_0"),"skin-only palette families");
+
     auto names=roster_mesh_names({4,6,65536},1,true);
     check(names.body=="caw44.v3o"&&names.hair=="hair61.v3o","native names");
     bool rejected=false;try{roster_mesh_names({1,19,65536});}catch(const std::invalid_argument&){rejected=true;}check(rejected,"invalid hair");
@@ -63,6 +84,51 @@ static void synthetic(){
     check(roster_pose_vertices(linked,{1,0,65536},rest,links)[0][0]==20,"full source weight");
     std::cout<<"Synthetic native geometry, transfer, UV, pose and scale checks passed\n";
 }
+// Verify the final atlas against the original selected PAL (not the
+// production recolour routine). Skip only pixels covered by later overlays.
+static unsigned check_skin_details(const CostumeResources& c,const SkinResources& skin,const Image& atlas){
+    std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
+    auto spans=partition_costume_layers(names,c.preset);
+    unsigned checked=0;
+    for(unsigned region:{0u,2u,3u}){
+        auto [first,end]=spans[region];
+        auto family=region==0?"heads0":region==2?"abs__0":"abs__1";
+        auto source=first;
+        while(source<end&&!names[source].starts_with(family))++source;
+        if(source==end)continue;
+        auto raw=RosterResources::decoded(c.textures[source].data);
+        auto detail=pup_pixels(raw);
+        auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
+        std::vector<bool> covered(detail.indices.size());
+        for(auto j=source+1;j<end;++j){
+            auto next=RosterResources::decoded(c.textures[j].data);auto p=pup_pixels(next);
+            check(p.w==detail.w&&p.h==detail.h,"skin detail overlay dimensions");
+            bool mirrored=roster_layer_mirrored(region,names[j].substr(0,6),specs[j-first]);
+            for(unsigned y=0;y<p.h;++y)for(unsigned x=0;x<p.w;++x){
+                auto i=p.indices[y*p.w+(mirrored?p.w-1-x:x)];
+                if(!green(tex_le(p.palette,2*i,2)))covered[y*p.w+x]=true;
+            }
+        }
+        for(unsigned r=0;r<captured_caw_layout.size();++r){
+            if((r<2?0:r-1)!=region)continue;
+            for(auto t:pup_upload_transfers(r,captured_caw_layout[r])){
+                unsigned x=(t.x-896)*2,y=t.y-256,w=t.wordWidth*2;
+                for(unsigned j=0;j<t.height;++j)for(unsigned k=0;k<w;++k){
+                    auto pos=t.byteOffset+j*w+k;
+                    if(covered[pos])continue;
+                    auto i=detail.indices[pos];auto original=tex_le(detail.palette,2*i,2);
+                    if(green(original))continue;
+                    auto word=i<32?tex_le(skin.palette,2*i,2):original;
+                    if(near_black(word))word=0x421;
+                    auto expected=psx_color(word);expected[3]=255;
+                    check(atlas.pixels.at((y+j)*256+x+k)==expected,"skin detail atlas palette mismatch");
+                    ++checked;
+                }
+            }
+        }
+    }
+    return checked;
+}
 static void disc_test(const char* path){
     PSXDisc disc(path);RosterModelBuilder b(disc);unsigned count=0;
     unsigned meshes_with_links=0,duplicate_triangles=0,total_links=0;
@@ -94,11 +160,17 @@ static void disc_test(const char* path){
     std::cout<<count<<" native body/hair/slot combinations verified\n";
     RosterResources resources(disc);
     unsigned good=0,shared=0,scalps=0,bangs=0;
+    unsigned skin_texels=0;std::set<std::string> skin_palettes;
     // Check actual geometry coverage and the source texture selected by each
     // costume, not just whether the Vulkan payload is nonempty.
     for(unsigned w=0;w<64;++w)for(unsigned s=0;s<4;++s){
         auto c=resources.costume(w,s);auto ids=c.appearance_ids();
         auto m=b.build(w,s);
+        auto skin=resources.skin(c.preset);skin_palettes.insert(skin.palette_name);
+        auto checked=check_skin_details(c,skin,m.atlas);
+        check(checked>0,"costume has no checked skin detail texels");
+        if(w==4)check(skin.palette_name=="SKINT106.pal","Booker T skin selection");
+        skin_texels+=checked;
         if(c.preset[39]&&c.preset[39]!=255){
             auto fringe=std::find_if(c.textures.begin(),c.textures.end(),[](const auto& r){return r.name.starts_with("bangs0");});
             check(fringe!=c.textures.end(),"selected bangs missing");
@@ -163,6 +235,8 @@ static void disc_test(const char* path){
         ++good;
     }
     check(good==256,"full roster");
+    check(skin_palettes.size()==10&&skin_texels>0,"skin palette inventory");
+    std::cout<<skin_texels<<" visible skin-detail atlas texels verified across "<<skin_palettes.size()<<" selected palettes\n";
     std::cout<<good<<" original costume geometry + atlas + Vulkan payload checks passed; "<<shared<<" shared hair and "<<scalps<<" scalp and "<<bangs<<" fringe selections verified\n";
 }
 int main(int argc,char** argv){try{synthetic();if(argc>1)disc_test(argv[1]);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

@@ -102,6 +102,42 @@ secondary-head, or match VRAM upload state. The preview
 labels this as candidate geometry and textures. No missing textures are
 replaced by fictional artwork.
 
+### Skin-tone regression: 14 December 2026
+
+Booker T's original in-game red and white flame costumes have a consistent
+skin tone. The earlier RGBA preview instead used light face and torso
+textures with darker arms and hands. This is a palette-selection error,
+not a Vulkan filtering or geometry fault.
+
+- The original costume skin selector is preset byte 1. It selects an
+  original 512-byte PAL in `CAW_DATA.BIG/skinpals.big`; Booker T (roster
+  row 4) uses selector 6, `SKINT106.pal`, in all four costume slots.
+- The `heads0`, `abs__0` and `abs__1` families share their primary 32
+  indexed skin shades with `skint0`, `skint1` and `skint2`. Original
+  descriptor offsets in FLUFF.OVR are 0x5d138, 0x5d2b0, 0x5d444 and
+  0x5d558 (head, second head, front torso, back torso). Each pair
+  targets palette start 1 with inclusive end 0x20. FLUFF
+  800E8FB0–800E90F0 loads the selected PAL; 800EA198–800EA1AC
+  copies that PAL during the skin-source processing before index remap.
+- The original Booker T files `heads002.pup`, `abs__01a.pup` and
+  `abs__11a.pup` have default embedded skin shades rather than the
+  selected PAL. For example, local index 31 contains 0x4a9e in the
+  source head palette but 0x1d93 in SKINT106. Applying the embedded
+  palette to the detail layer previously overwrote the selected skin.
+- The RGBA compositor and indexed diagnostic resolver now use the
+  selected palette for the first 32 skin-detail entries. Preserve
+  embedded green cutouts and entry 32 (0x0400 in the original sources
+  using it), rather than copying unrelated PAL entries. Keep the
+  existing near-black normalization. Do not change garment, tattoo,
+  makeup, facial hair, or hair palette selection. This is not a
+  wrestler-specific RGB tint and does not alter the source files.
+
+This reproduces the selected skin shades within the existing RGBA
+reconstruction; it is not a claim of bit-exact reconstruction of the
+entire original shared CLUT, PS1 lighting, or all descriptor operations.
+The regression validates the final atlas against original PAL words at
+uncovered head and torso texels, including the extra detail index.
+
 ## Animation
 
 Opening the disc loads the CAT catalogue automatically; the **Load CAT
