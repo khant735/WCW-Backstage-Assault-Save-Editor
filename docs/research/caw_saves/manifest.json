@@ -1,0 +1,1115 @@
+{
+  "status": "STRUCTURALLY VERIFIED; IN-GAME UNTESTED",
+  "base_sha256": "c3e14964fb54f0fbae5c7d9f304e63e20f9a89d3e4fbeab243c3e7cd5bf8fa98",
+  "recipes": 42,
+  "files": [
+    {
+      "name": "chris_jericho",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Chris Jericho"
+        }
+      ],
+      "sav_sha256": "6f3a80546caea437169cd1a2f271c98f8f0413c834c861882a647f50c7a2f5ef",
+      "mcd_sha256": "93dffbe036a44ae05cb2ede70e64bb39fa7785264a1ea983b39275c87efcf243",
+      "crc_0200": "ee42",
+      "crc_0500": "f466"
+    },
+    {
+      "name": "rick_steiner",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Rick Steiner"
+        }
+      ],
+      "sav_sha256": "be49ec2d982a5cebfeab5a9cce4b512dde7efa6fcedcc093661e74b616465f5c",
+      "mcd_sha256": "d0b8afb1747a5e0860247f2984f21b1c04131ae1502b9e8660b1164c7b7f471b",
+      "crc_0200": "ee42",
+      "crc_0500": "1f54"
+    },
+    {
+      "name": "juventud_guerrera",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Juventud Guerrera"
+        }
+      ],
+      "sav_sha256": "48d0134747e4a65cd4ab25e9e38c3308af780853a4d27da842ac3485f28af9e9",
+      "mcd_sha256": "564d0709082ca705e9bd7a8e710d6370acf1ce0972fb4eccc95e062c972afc85",
+      "crc_0200": "ee42",
+      "crc_0500": "5da9"
+    },
+    {
+      "name": "curt_hennig",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Curt Hennig"
+        }
+      ],
+      "sav_sha256": "b5ea995e3d1b9455eaabf1980eaa7228479f7ae33daa6c1e770fcfe758ab9871",
+      "mcd_sha256": "5754dc9dded72ddfc6372ac1b3172bbef85cbd77fa97860f548a34c6e9a63f42",
+      "crc_0200": "ee42",
+      "crc_0500": "87f2"
+    },
+    {
+      "name": "chris_benoit",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Chris Benoit"
+        }
+      ],
+      "sav_sha256": "e7f605893a217e75e83e82212aaf023006b0995016775d885e7ef81be822a38c",
+      "mcd_sha256": "19e2b3a1025726365de55f1753b136d205d8d650f89a6762b9609ecfe3cb8325",
+      "crc_0200": "ee42",
+      "crc_0500": "9161"
+    },
+    {
+      "name": "arn_anderson",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Arn Anderson"
+        }
+      ],
+      "sav_sha256": "a60f282bf9d1699771a2b87cbfeb7122dec548098a32e98c263d8a7f49a2d8da",
+      "mcd_sha256": "ff45a680794d94299332bfb6ebb120528f6f3cc2d6a43142513f2d3ca2074c0b",
+      "crc_0200": "ee42",
+      "crc_0500": "dc55"
+    },
+    {
+      "name": "steve_mcmichael",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Steve McMichael"
+        }
+      ],
+      "sav_sha256": "10c3758f13458759707529d64985d9dd3766ab34538947992736be035b9b57d0",
+      "mcd_sha256": "d4164fae06d0dfd27961aa06f72c61eaf8dccd76fabfd15daf9487d26cec2e25",
+      "crc_0200": "ee42",
+      "crc_0500": "34cf"
+    },
+    {
+      "name": "eddie_guerrero",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Eddie Guerrero"
+        }
+      ],
+      "sav_sha256": "6bae94cf8d6d7ad4ea3aecbc455ce89eda9339057731a0ec19ef5c68741cb71f",
+      "mcd_sha256": "8af0065290ab3ac1bb3be8c533d3eabfe947d8a6fb9fd0135460ba4a91be5542",
+      "crc_0200": "ee42",
+      "crc_0500": "fb9b"
+    },
+    {
+      "name": "dean_malenko",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Dean Malenko"
+        }
+      ],
+      "sav_sha256": "991b80d0339d15ccd0b4ffc90d9b03ae0c2eb0775940b72116159682bce39bac",
+      "mcd_sha256": "331735d0d63c704dbe59f3d40b76e7e9ff3a6dac9021b63496919f20ce005971",
+      "crc_0200": "ee42",
+      "crc_0500": "0f72"
+    },
+    {
+      "name": "perry_saturn",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Perry Saturn"
+        }
+      ],
+      "sav_sha256": "dae649d7d433f6d147fd25a1ae1c6972aeedea0ec7a61dba1d9305ed1d0f8ab3",
+      "mcd_sha256": "ac8e93a62c437f05a2bc7ffd809b8574b5bac689dc8a1e5df453704d198c72c1",
+      "crc_0200": "ee42",
+      "crc_0500": "b55f"
+    },
+    {
+      "name": "randy_savage",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Randy Savage"
+        }
+      ],
+      "sav_sha256": "46b287b08f155d2481c928ad28c598ea9139e821c6b853399f5c73779ae752dc",
+      "mcd_sha256": "dc19c7e452a10d5a10af62a8aed28f69beb8dae30d365e692452c48cefae596d",
+      "crc_0200": "ee42",
+      "crc_0500": "0aba"
+    },
+    {
+      "name": "raven",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Raven"
+        }
+      ],
+      "sav_sha256": "fa96ee9fbb8df4aca7c9b5379a736d6b08aca38216174c8f7011014d314fe1f7",
+      "mcd_sha256": "d330ba8e2d5aa67ce50831c49eee135f9c5f75d8c1a096ef861f94a52ff2db0b",
+      "crc_0200": "ee42",
+      "crc_0500": "bc5b"
+    },
+    {
+      "name": "alex_wright",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Alex Wright"
+        }
+      ],
+      "sav_sha256": "af6b0fa685f25b54b5dec893fa2854b71a21c62d96e37a4d81353f2805368df5",
+      "mcd_sha256": "6468f4af8ba85465c43040a2d151e10aff28dd370e4a31e213ebea20914d55ad",
+      "crc_0200": "ee42",
+      "crc_0500": "0ba6"
+    },
+    {
+      "name": "berlyn",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Berlyn"
+        }
+      ],
+      "sav_sha256": "57af3cb1b46275cc2f789707791f2ce867b397ab5fd4bb712119a0e8eee5887c",
+      "mcd_sha256": "8ee486f8984e0ee8f621fbd766e25bbe07ccf7dde038a76c8c9647394381c7b0",
+      "crc_0200": "ee42",
+      "crc_0500": "203b"
+    },
+    {
+      "name": "ernest_miller",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Ernest Miller"
+        }
+      ],
+      "sav_sha256": "a8fdaf1dd0d167f22952893710199e52aadc0c46b8083359f0af70090e940d78",
+      "mcd_sha256": "594e926733cc4dd40b12a98328dfb949456f2db993c9d66b5061e3546e5f295c",
+      "crc_0200": "ee42",
+      "crc_0500": "47d2"
+    },
+    {
+      "name": "psychosis",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Psychosis"
+        }
+      ],
+      "sav_sha256": "38a238208cabdb342bb48349aa7281e2323b47e835cdb02634d759a88459d9c4",
+      "mcd_sha256": "d9aa26c51329f87abbefc9db3376c432081e0e37e77b4bf6db7217d1a796dcfc",
+      "crc_0200": "ee42",
+      "crc_0500": "9982"
+    },
+    {
+      "name": "lizmark_jr",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Lizmark Jr"
+        }
+      ],
+      "sav_sha256": "f30d3bd6d4a692b1439e3eb6c5b437c7064079ee1b26fc70636cea8e9ad057b8",
+      "mcd_sha256": "e3cd019dac2991ed73af70c60a81ed108a15be2ddcfa888a6ddb4e01373f0463",
+      "crc_0200": "ee42",
+      "crc_0500": "0c85"
+    },
+    {
+      "name": "kaz_hayashi",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Kaz Hayashi"
+        }
+      ],
+      "sav_sha256": "28c54654db25f28f7812ab7e4c812a86241238acbf9c4b6164cc1b84aa6b7f63",
+      "mcd_sha256": "7f7602561bcf4229a5ccfefb12a288f9aeb1e70fba965cdbcbe89e2741436f4c",
+      "crc_0200": "ee42",
+      "crc_0500": "dc03"
+    },
+    {
+      "name": "bobby_eaton",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Bobby Eaton"
+        }
+      ],
+      "sav_sha256": "39f37fce36ddbb1bb31ef25c58ceb5a880b6de42116bda4e7fd14c76754de8ae",
+      "mcd_sha256": "b8105f6b1e113201904ba5d702311b61d884ce7e430999cfb2474bfab65c2ab7",
+      "crc_0200": "ee42",
+      "crc_0500": "941d"
+    },
+    {
+      "name": "barry_windham",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Barry Windham"
+        }
+      ],
+      "sav_sha256": "19d52630e126f5f21fdba874d6583f71dbace95d03fbe6c65c00edba654eb7a2",
+      "mcd_sha256": "4aec81a3c944db1e245d8a0a31a54614a0c3fefb5cdb1b5cec03460a64dcfe48",
+      "crc_0200": "ee42",
+      "crc_0500": "8f46"
+    },
+    {
+      "name": "bobby_duncum_jr",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Bobby Duncum Jr"
+        }
+      ],
+      "sav_sha256": "9a70bf245e683efb6b707e58fb9a330f533ede0256cd6b805714f4b59a1bfb51",
+      "mcd_sha256": "a6c5c71ea97aecea6723238f764416dd39696075cdb6e6deb53af46275222bd6",
+      "crc_0200": "ee42",
+      "crc_0500": "7549"
+    },
+    {
+      "name": "bobby_blaze",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Bobby Blaze"
+        }
+      ],
+      "sav_sha256": "4e0ac294c4876ed6d4989501d81e4746f3994442a2df8226eb17a2c8c40440e1",
+      "mcd_sha256": "f6895cb088e9d406a20fcd9668b81c3e15d624feb35d84fb11dd6a3931066503",
+      "crc_0200": "ee42",
+      "crc_0500": "4325"
+    },
+    {
+      "name": "horace_hogan",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Horace Hogan"
+        }
+      ],
+      "sav_sha256": "63d3273699fea9d025facfeabdc30f89275c90cc80b7a70af99b8d92d422efa1",
+      "mcd_sha256": "376bbe45d8b38c7b67e465aeee353516f75b59ca84258731988e4767251460c1",
+      "crc_0200": "ee42",
+      "crc_0500": "954f"
+    },
+    {
+      "name": "kenny_kaos",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Kenny Kaos"
+        }
+      ],
+      "sav_sha256": "e193af3fb220093bac5b00fea6626e13b2837cd54280b3627581aaed9a2b9de9",
+      "mcd_sha256": "e77a84943548949bcd485e62cee48994f29f8d8f0fa105e08a587369e17f011b",
+      "crc_0200": "ee42",
+      "crc_0500": "403f"
+    },
+    {
+      "name": "mean_gene_okerlund",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Mean Gene Okerlund"
+        }
+      ],
+      "sav_sha256": "815c273692507a68a0c7be6ef0820a35551847f97511f71272e99e0b55dc4cb9",
+      "mcd_sha256": "8d63a9c8bde9db3dc54e2f1dc4746cd9b4ff5f1f4244b967986aaa1568f09aa7",
+      "crc_0200": "ee42",
+      "crc_0500": "011d"
+    },
+    {
+      "name": "prince_iaukea",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Prince Iaukea"
+        }
+      ],
+      "sav_sha256": "85eb0c0c997a73c9f9deb750f980d425ff195732cb6ecab54634c61d38eb6241",
+      "mcd_sha256": "766d11efd1e3bc2fc6d7b2c13cdd425e2c61dd290a127fee01f21a8cb2a41cb6",
+      "crc_0200": "ee42",
+      "crc_0500": "2a7a"
+    },
+    {
+      "name": "scott_norton",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Scott Norton"
+        }
+      ],
+      "sav_sha256": "288159ec9f9f9ae0948c83858e16598103c84ab36610f78650402b98f8d81fe2",
+      "mcd_sha256": "df4a9b3059e1913a40bffcba429ed8b81082bd233e74ab6b61a0b070f889032f",
+      "crc_0200": "ee42",
+      "crc_0500": "2259"
+    },
+    {
+      "name": "sonny_onoo",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Sonny Onoo"
+        }
+      ],
+      "sav_sha256": "ab39c57816c967ea6583f363b3672ea3a0a7a9a41a576c2ed707a3fe1c187169",
+      "mcd_sha256": "7c781aaf7f2747e218a388661a8673530468d582afa5f922e5e79fb5f5d60f93",
+      "crc_0200": "ee42",
+      "crc_0500": "f1da"
+    },
+    {
+      "name": "great_muta",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Great Muta"
+        }
+      ],
+      "sav_sha256": "0546a26e85388e53a43e296d100e5e5ac1c4d7365c9153148023b5c4abc25749",
+      "mcd_sha256": "1948789545a59a9b80651d7a7729d48d71f17c7ca45d33d331fb10dd3f4393c6",
+      "crc_0200": "ee42",
+      "crc_0500": "bf40"
+    },
+    {
+      "name": "the_demon",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "The Demon"
+        }
+      ],
+      "sav_sha256": "ade77c06e3442a7a80e72022c45b1e0c8682b5ae24a08249ae0f029fab58f3e1",
+      "mcd_sha256": "d64fa04896b95b2cfb13c19a46fdb0a1319a3a55204524fa1dc62d98c9bbfdb4",
+      "crc_0200": "ee42",
+      "crc_0500": "1441"
+    },
+    {
+      "name": "chuck_palumbo",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Chuck Palumbo"
+        }
+      ],
+      "sav_sha256": "c8837d9c5e9e0e9c95e9ac0367165046f9955421a6c90ce40de43b8c7b15fbbc",
+      "mcd_sha256": "86c4ca939949174173ca5fb9f5af0072a4bd9d0b753e9247e5ecb80aa1054230",
+      "crc_0200": "ee42",
+      "crc_0500": "9dbf"
+    },
+    {
+      "name": "shawn_stasiak",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Shawn Stasiak"
+        }
+      ],
+      "sav_sha256": "a462f8a1ce66ca619550933f12a43bc39a6a2faf54681c1b26742c39397fa018",
+      "mcd_sha256": "6a9e4f753e800e09b40645549c49fd317c1373a095d59698d6376620b1276aaa",
+      "crc_0200": "ee42",
+      "crc_0500": "7aad"
+    },
+    {
+      "name": "sean_o_haire",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Sean O Haire"
+        }
+      ],
+      "sav_sha256": "6a08654c4693030bdb67d26af3f0e238d2cfca7b79482cf3916f0a696689b5ff",
+      "mcd_sha256": "289e7df89efc1fbef6976c1ee58421ba2dec989c45d2ff812b41f8de51874b80",
+      "crc_0200": "ee42",
+      "crc_0500": "99d8"
+    },
+    {
+      "name": "mark_jindrak",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Mark Jindrak"
+        }
+      ],
+      "sav_sha256": "3d406bab1408ff4440b081ced542fd21cd39c98c0bff0ddc1ac619b30e42f8db",
+      "mcd_sha256": "204014744f99772a0096ae9a9075ff5f0dab368d6f7ca03f77239188e5b88142",
+      "crc_0200": "ee42",
+      "crc_0500": "94d4"
+    },
+    {
+      "name": "mike_sanders",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Mike Sanders"
+        }
+      ],
+      "sav_sha256": "df1991555aa4f016409a82f413816706d0d56952006c65ef6b3065c6788db098",
+      "mcd_sha256": "d410662be7441741bcde263dad905fb0bea45209d5f5aeb0f0d04ce26ee90d74",
+      "crc_0200": "ee42",
+      "crc_0500": "cb7c"
+    },
+    {
+      "name": "reno",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Reno"
+        }
+      ],
+      "sav_sha256": "8bda6a236fbd65df07b6bcc14b1c3c112dcce4bd63b19f36f11c89dbe296d7aa",
+      "mcd_sha256": "204d740954b4db40ed866003f196166b57c903964dfbc9ec648fcc583f8ad499",
+      "crc_0200": "ee42",
+      "crc_0500": "acf1"
+    },
+    {
+      "name": "kwee_wee",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Kwee Wee"
+        }
+      ],
+      "sav_sha256": "119412c151cd6fe12c46624ae1ae5c7d7dbe7829fb5b725c36ee605bd1468189",
+      "mcd_sha256": "ad5dbfde5367821aa5addf66b686d27a145f9ccdd1635e4fe69b8cd8beec8b40",
+      "crc_0200": "ee42",
+      "crc_0500": "3164"
+    },
+    {
+      "name": "elix_skipper",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Elix Skipper"
+        }
+      ],
+      "sav_sha256": "098ea95e414cdc4d7e57f73f92ca624418c18ff04cc89ea339a1576291efc169",
+      "mcd_sha256": "1549545050eea77cc17b851d18ec77d6fd100faf1ab835641c4a1ce657733ded",
+      "crc_0200": "ee42",
+      "crc_0500": "6e10"
+    },
+    {
+      "name": "jimmy_yang",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Jimmy Yang"
+        }
+      ],
+      "sav_sha256": "cf702ca489baeab2fdb17515f0d846bd6872fbdaedd31d528e81b5898044e6f1",
+      "mcd_sha256": "6d3b3e30ea498a4aa0aae1ef3b3fd947860dd8b353aebfdc3a9f4109405ebfa2",
+      "crc_0200": "ee42",
+      "crc_0500": "a0fb"
+    },
+    {
+      "name": "jamie_san",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Jamie-San"
+        }
+      ],
+      "sav_sha256": "c329326a603c083fbfb8df82a956837bd6e932c8b789631911f3684ec25478d1",
+      "mcd_sha256": "b8026ea83aa29275e5b9d81a144a74dd27510d96a50c79450db3e7c23118a11f",
+      "crc_0200": "ee42",
+      "crc_0500": "57c5"
+    },
+    {
+      "name": "tygress",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM B",
+          "template_id": 60,
+          "costume": 0,
+          "name": "Tygress"
+        }
+      ],
+      "sav_sha256": "d8b158f82d16a5a011a5a7ac3ec800e9581377451741dc681aabd77e48b96502",
+      "mcd_sha256": "7f41c6673e26b748bf25b0bf5444d72cad919badb44424e04a4b154e95541219",
+      "crc_0200": "ee42",
+      "crc_0500": "f670"
+    },
+    {
+      "name": "paisley",
+      "folder": "individual",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM B",
+          "template_id": 60,
+          "costume": 0,
+          "name": "Paisley"
+        }
+      ],
+      "sav_sha256": "7de742446f66309942a77343d9f1e61b6c12251e379920f06455664ad79e7abf",
+      "mcd_sha256": "2838b4c6daefbbaf95c4c9acbd2c8cf05fb86cbdf1f37989a99d06b961b62e14",
+      "crc_0200": "ee42",
+      "crc_0500": "6946"
+    },
+    {
+      "name": "pack_01",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Chris Jericho"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Rick Steiner"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Juventud Guerrera"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Curt Hennig"
+        }
+      ],
+      "sav_sha256": "3aa29ae1669f0f06eaa2b4154bcc270ca2dc3f8511f74c6cea0156609baee207",
+      "mcd_sha256": "d066feab4b777c21ed1fa27712e67ab4b9f5126c7c7eb372f929bb974b5e0e80",
+      "crc_0200": "ee42",
+      "crc_0500": "9187"
+    },
+    {
+      "name": "pack_02",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Chris Benoit"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Arn Anderson"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Steve McMichael"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Eddie Guerrero"
+        }
+      ],
+      "sav_sha256": "f54cd3281ab1d2e6624cd0177608f67b05fdb3979a4c5601803363cb13ed1c04",
+      "mcd_sha256": "d7fa01b9dc71a27947ace909fc65f5a76f52c6f6afe736c02df149b108bbf36f",
+      "crc_0200": "ee42",
+      "crc_0500": "17b2"
+    },
+    {
+      "name": "pack_03",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Dean Malenko"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Perry Saturn"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Randy Savage"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Raven"
+        }
+      ],
+      "sav_sha256": "89005820b9ddc1ea430cf8109bc9fde71652249b2b35ec74e26b85598506d538",
+      "mcd_sha256": "ba61b2320d7997289e09a8fc1eba62120a335d04bb190b848545d634a7146dc8",
+      "crc_0200": "ee42",
+      "crc_0500": "88a0"
+    },
+    {
+      "name": "pack_04",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Alex Wright"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Berlyn"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Ernest Miller"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Psychosis"
+        }
+      ],
+      "sav_sha256": "919afbfbd3d5a2fc06b3cf817ff0b6e0ce373c4506396136a65c879b9362a6d7",
+      "mcd_sha256": "2c43cf17d6bb8d2eeca38e5004c12cb3c3d64599b45308f136e56892120344d7",
+      "crc_0200": "ee42",
+      "crc_0500": "4a47"
+    },
+    {
+      "name": "pack_05",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Lizmark Jr"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Kaz Hayashi"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Bobby Eaton"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Barry Windham"
+        }
+      ],
+      "sav_sha256": "a82004d565d6b3f927dbaea0dbca8986169aaf0be69d56555d3e1c6ad5c6dcf0",
+      "mcd_sha256": "1058c09e44c9c1d319298c844741905ef837df6077a17c9e3bf0a8316516b9d4",
+      "crc_0200": "ee42",
+      "crc_0500": "5b2d"
+    },
+    {
+      "name": "pack_06",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Bobby Duncum Jr"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Bobby Blaze"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Horace Hogan"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Kenny Kaos"
+        }
+      ],
+      "sav_sha256": "7805e57f6f1e579f2a03bebf4bc17bb73e158fa06cc9fc10999d4c7c27a6b12b",
+      "mcd_sha256": "44dcb64f40948460312ca6a59ddd6d8093fa012d4d70612122363780cf30010b",
+      "crc_0200": "ee42",
+      "crc_0500": "1f9e"
+    },
+    {
+      "name": "pack_07",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Mean Gene Okerlund"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Prince Iaukea"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Scott Norton"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Sonny Onoo"
+        }
+      ],
+      "sav_sha256": "ab25d0ef63acfbda52f4423ad34fddfa8fd4696a65eb0246885d571943134c03",
+      "mcd_sha256": "29279280900f3288b76b3e8539a9b07d29210a26dc93c5526f431f12ad823a78",
+      "crc_0200": "ee42",
+      "crc_0500": "da77"
+    },
+    {
+      "name": "pack_08",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Great Muta"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "The Demon"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Chuck Palumbo"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Shawn Stasiak"
+        }
+      ],
+      "sav_sha256": "f27567ba9906f651a3135693f39d14cd5e00bce0eb3b2b1db02e31204b9397f0",
+      "mcd_sha256": "91d95f50020814b4172608ea540cf613fcb31b42b5305d8969413bea80e5c60c",
+      "crc_0200": "ee42",
+      "crc_0500": "a5b4"
+    },
+    {
+      "name": "pack_09",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Sean O Haire"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Mark Jindrak"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Mike Sanders"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Reno"
+        }
+      ],
+      "sav_sha256": "104342a5be1d613ba84968a9d6b0b0716336f57dbcf90b1193e5c8bea13f5203",
+      "mcd_sha256": "e9c10714263b1cbcd3435c1103c79cabb4268c50b968459a1448749a253bc364",
+      "crc_0200": "ee42",
+      "crc_0500": "a798"
+    },
+    {
+      "name": "pack_10",
+      "folder": "packs",
+      "slots": [
+        {
+          "slot": 1,
+          "template": "CUSTOM A",
+          "template_id": 59,
+          "costume": 0,
+          "name": "Kwee Wee"
+        },
+        {
+          "slot": 2,
+          "template": "CUSTOM C",
+          "template_id": 61,
+          "costume": 0,
+          "name": "Elix Skipper"
+        },
+        {
+          "slot": 3,
+          "template": "CUSTOM E",
+          "template_id": 63,
+          "costume": 0,
+          "name": "Jimmy Yang"
+        },
+        {
+          "slot": 4,
+          "template": "CUSTOM F",
+          "template_id": 2,
+          "costume": 0,
+          "name": "Jamie-San"
+        },
+        {
+          "slot": 5,
+          "template": "CUSTOM B",
+          "template_id": 60,
+          "costume": 0,
+          "name": "Tygress"
+        },
+        {
+          "slot": 6,
+          "template": "CUSTOM D",
+          "template_id": 62,
+          "costume": 0,
+          "name": "Paisley"
+        }
+      ],
+      "sav_sha256": "654f1935f10f1383789e4c1e06c8b7823f1093dd269d9476c61d0f81990c5c74",
+      "mcd_sha256": "69d3877556a167c1ce152681edcc6685e418a033efeca4ff2c17f11663b6593c",
+      "crc_0200": "ee42",
+      "crc_0500": "f3af"
+    }
+  ]
+}
