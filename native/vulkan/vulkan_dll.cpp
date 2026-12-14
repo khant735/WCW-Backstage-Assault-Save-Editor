@@ -87,6 +87,8 @@ struct Session {
  uint32_t frameSlot=0;
  std::string gpu;
  uint32_t w,h;
+ bool shaderFiltering=false;
+ wcw::TextureFilter filter=wcw::TextureFilter::Nearest;
  Session(const char* meshPath,const char* atlasPath,const char* shaders,uint32_t width,uint32_t height,int linear,void* window=nullptr,bool vsync=true,uint32_t frames=2,bool animated=false):w(width),h(height){
   if(frames<1||frames>3)throw std::runtime_error("Invalid frames in flight");frameCount=frames;
   if(!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid dimensions");
@@ -114,8 +116,12 @@ struct Session {
    for(auto image:swapchain->colorImages())presentTargets.push_back(std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,extent.width,extent.height,image,swapchain->colorFormat()));
    if(presentTargets.empty())throw std::runtime_error("No swapchain images");
   }else target=std::make_unique<wcw::OffscreenTarget>(c.gpu,c.device,w,h);
-  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,renderPass(),shaders,lineList?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
-  binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
+  // A separate shader filename prevents old SPIR-V from interpreting the
+  // new filter bits as object picking. Existing callers retain 0/1 support.
+  shaderFiltering=std::filesystem::is_regular_file(std::filesystem::path(shaders)/"mesh_filter.frag.spv");
+  filter=linear?wcw::TextureFilter::Bilinear:wcw::TextureFilter::Nearest;
+  pipeline=std::make_unique<wcw::MeshPipeline>(c.device,renderPass(),shaders,lineList?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,shaderFiltering);
+  binding=std::make_unique<wcw::MeshTextureBinding>(c.device,pipeline->descriptors,atlas->view,!shaderFiltering&&linear?VK_FILTER_LINEAR:VK_FILTER_NEAREST);
   if(!window)read=std::make_unique<wcw::FrameReadback>(c.gpu,c.device,*target);
   VkCommandBufferAllocateInfo a{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};a.commandPool=c.pool;a.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;a.commandBufferCount=1;Context::check(vkAllocateCommandBuffers(c.device,&a,&cmd));
   if(window)for(uint32_t i=0;i+1<frameCount;++i){Context::check(vkAllocateCommandBuffers(c.device,&a,&extraCmd[i]));}
@@ -147,6 +153,14 @@ struct Session {
   lineBinding.reset();linePipeline.reset();lineAtlas.reset();lines.reset();
   lineAtlas=std::move(a);lines=std::move(mBuffer);linePipeline=std::move(p);lineBinding=std::move(b);
  }
+ void setTextureFilter(unsigned mode){
+  auto requested=wcw::texture_filter_from(mode);
+  if(!shaderFiltering){if(requested==filter)return;throw std::runtime_error("Install the updated Vulkan filtering shader with the renderer DLL");}
+  // The mode is recorded with each draw. No sampler mutation, re-upload,
+  // animation reset, command-buffer race or device recreation is needed.
+  filter=requested;
+ }
+ wcw::TextureFilter drawFilter()const{return shaderFiltering?filter:wcw::TextureFilter::Nearest;}
  void updatePositions(const float* xyz,size_t count){
   if(animatedVertices.empty()||!xyz||count!=animatedVertices.size())throw std::runtime_error("Animated position count mismatch");
   for(size_t i=0;i<count*3;++i)if(!std::isfinite(xyz[i]))throw std::runtime_error("Invalid animated position");
@@ -167,7 +181,7 @@ struct Session {
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   Context::check(vkBeginCommandBuffer(command,&bi));
   output.begin(command,false,true);
-  pipeline->draw(command,*mesh,binding->set,matrix,output.width,output.height,false);
+  pipeline->draw(command,*mesh,binding->set,matrix,output.width,output.height,false,drawFilter());
   if(lines)linePipeline->draw(command,*lines,lineBinding->set,matrix,output.width,output.height,false);
   output.end(command);
   Context::check(vkEndCommandBuffer(command));
@@ -178,13 +192,16 @@ struct Session {
   if(!read)throw std::runtime_error("Readback unavailable in presentation session");
   if(!matrix||!out||size!=size_t(w)*h*4)throw std::runtime_error("Invalid frame buffer");
   for(int i=0;i<16;++i)if(!std::isfinite(matrix[i]))throw std::runtime_error("Invalid matrix");
-  begin();target->begin(cmd,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,pick);target->end(cmd);read->record(cmd,*target);submit();
+  begin();target->begin(cmd,true);pipeline->draw(cmd,*mesh,binding->set,matrix,w,h,pick,drawFilter());target->end(cmd);read->record(cmd,*target);submit();
   auto pixels=read->pixels();std::memcpy(out,pixels.data(),size);
  }
 };
 }
 WCW_API unsigned wcw_vk_abi(){return 1;}
 WCW_API const char* wcw_vk_error(){return last_error.c_str();}
+WCW_API int wcw_vk_set_texture_filter(void* handle,unsigned mode){
+ try{last_error.clear();if(!handle)throw std::runtime_error("Invalid session");static_cast<Session*>(handle)->setTextureFilter(mode);return 1;}catch(const std::exception& e){last_error=e.what();return 0;}catch(...){last_error="Unknown Vulkan error";return 0;}
+}
 WCW_API void* wcw_vk_create(const char* mesh,const char* atlas,const char* shaders,uint32_t w,uint32_t h,int linear){
  try{last_error.clear();if(!mesh||!atlas||!shaders)throw std::runtime_error("Missing asset path");return new Session(mesh,atlas,shaders,w,h,linear);}catch(const std::exception& e){last_error=e.what();return nullptr;}catch(...){last_error="Unknown Vulkan error";return nullptr;}
 }

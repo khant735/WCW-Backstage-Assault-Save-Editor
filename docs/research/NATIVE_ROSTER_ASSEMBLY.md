@@ -317,3 +317,37 @@ key/event bounds, CSV output and timing-reference classifications.
 ### Weapon object lookup
 
 The three multi-section CAT families are shared by many physical objects. See [arena and weapon object cross-reference](ARENA_WEAPON_OBJECTS.md) for the 170 gameplay definitions, 14 rooms, 52 placed interactive definitions and direct animation dispatch. This static mapping is not yet integrated into the native roster renderer.
+
+## Live texture filtering — 14 December 2026
+
+Open **Texture filtering (F7)** in the 3D preview menu. The non-modal window
+offers three mutually exclusive radio buttons:
+
+- **Nearest Neighbour (Original / unfiltered)** — default for every newly
+  opened preview; samples the original texel without smoothing.
+- **Bilinear** — interpolates four neighbouring texels.
+- **Bicubic** — separable 4×4 Catmull–Rom interpolation (16 texel taps).
+
+F4 cycles the same three settings, and the window title and 10-second
+benchmark identify the current mode. The selection is retained through
+viewport resize, direct/off-screen switching, and texture visibility changes.
+It does not change the disc, save file, OBJ/MTL/PNG export or 256×256 per-wrestler
+atlas. Animation and linked-clip comparison use the same draw-time mode.
+The new DLL records filter bits alongside the picking flag in the existing
+68-byte push constant; switching does not re-upload texture/geometry or
+restart playback. Every filter tap is clamped to the selected atlas material
+rectangle, and the shader preserves the original nearest alpha mask while
+interpolating premultiplied colour to avoid transparent-pixel colour fringes.
+Bicubic may cost more GPU time than the other modes.
+
+The updated full Windows package includes `mesh_filter.frag.spv`, deliberately
+separate from the legacy shader, and the DLL export
+`wcw_vk_set_texture_filter`. Old packages retain nearest and bilinear through
+the previous rebuild path; Bicubic requires the updated DLL and shader.
+The portable `texture_filter_test` checks enum, cycle and flag wiring.
+`python native/vulkan/filter_smoke_test.py --cpu-only` checks cubic
+coefficients, distinct modes and material-edge/cutout behaviour.
+To verify real GPU sampling and repeated live switches in both static and
+animated sessions, run the same script with the full path to the packaged
+`WCWVulkanRenderer.dll` instead of `--cpu-only`. This synthetic test needs
+no original game data; it compares readback to the numerical reference.

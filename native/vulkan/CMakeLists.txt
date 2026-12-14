@@ -33,9 +33,9 @@ add_executable(WCWShaderCompiler shader_compiler.cpp)
 target_compile_features(WCWShaderCompiler PRIVATE cxx_std_17)
 target_link_libraries(WCWShaderCompiler PRIVATE glslang::glslang glslang::SPIRV glslang::glslang-default-resource-limits)
 set(WCW_SHADER_COMPILER "$<TARGET_FILE:WCWShaderCompiler>")
-foreach(stage vert frag)
- set(src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/mesh.${stage}")
- set(out "${CMAKE_CURRENT_BINARY_DIR}/shaders/mesh.${stage}.spv")
+foreach(shader mesh.vert mesh.frag mesh_filter.frag)
+ set(src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}")
+ set(out "${CMAKE_CURRENT_BINARY_DIR}/shaders/${shader}.spv")
  add_custom_command(OUTPUT "${out}"
  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
  COMMAND ${WCW_SHADER_COMPILER} "${src}" "${out}"

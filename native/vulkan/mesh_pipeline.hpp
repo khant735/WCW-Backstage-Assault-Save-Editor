@@ -1,5 +1,6 @@
 #pragma once
 #include "mesh_buffers.hpp"
+#include "texture_filter.hpp"
 #include <cstddef>
 #include <fstream>
 #include <string>
@@ -28,7 +29,7 @@ public:
  VkPipelineLayout layout=VK_NULL_HANDLE;
  VkPipeline pipeline=VK_NULL_HANDLE;
  // Caller supplies a compatible render pass with one color and one depth attachment.
- MeshPipeline(VkDevice device,VkRenderPass pass,const std::string& directory,VkPrimitiveTopology topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST):dev(device){
+ MeshPipeline(VkDevice device,VkRenderPass pass,const std::string& directory,VkPrimitiveTopology topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,bool filtered=false):dev(device){
   VkShaderModule vs=VK_NULL_HANDLE,fs=VK_NULL_HANDLE;
   try{
    VkDescriptorSetLayoutBinding binding{0,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr};
@@ -37,7 +38,7 @@ public:
    VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,68};
    VkPipelineLayoutCreateInfo l{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};l.setLayoutCount=1;l.pSetLayouts=&descriptors;l.pushConstantRangeCount=1;l.pPushConstantRanges=&push;
    if(vkCreatePipelineLayout(dev,&l,nullptr,&layout)!=VK_SUCCESS)throw std::runtime_error("Pipeline layout");
-   vs=load(directory+"/mesh.vert.spv");fs=load(directory+"/mesh.frag.spv");
+   vs=load(directory+"/mesh.vert.spv");fs=load(directory+(filtered?"/mesh_filter.frag.spv":"/mesh.frag.spv"));
    VkPipelineShaderStageCreateInfo stages[2]{};
    stages[0].sType=stages[1].sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
    stages[0].stage=VK_SHADER_STAGE_VERTEX_BIT;stages[0].module=vs;stages[0].pName="main";
@@ -63,13 +64,13 @@ public:
  MeshPipeline(const MeshPipeline&)=delete;
  MeshPipeline& operator=(const MeshPipeline&)=delete;
  // Call inside compatible render pass; caller owns synchronization and descriptor lifetime.
- void draw(VkCommandBuffer cmd,const MeshBuffers& mesh,VkDescriptorSet texture,const float* mvp,uint32_t width,uint32_t height,bool picking=false)const{
+ void draw(VkCommandBuffer cmd,const MeshBuffers& mesh,VkDescriptorSet texture,const float* mvp,uint32_t width,uint32_t height,bool picking=false,TextureFilter filter=TextureFilter::Nearest)const{
   VkViewport vp{0,0,float(width),float(height),0,1};VkRect2D sc{{0,0},{width,height}};
   vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);
   vkCmdSetViewport(cmd,0,1,&vp);vkCmdSetScissor(cmd,0,1,&sc);
   vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&texture,0,nullptr);
   vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,64,mvp);
-  uint32_t pick=picking?1u:0u;vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,64,4,&pick);
+  uint32_t pick=texture_filter_flags(picking,filter);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,64,4,&pick);
   mesh.bind(cmd);vkCmdDrawIndexed(cmd,mesh.indexCount,1,0,0,0);
  }
 };
