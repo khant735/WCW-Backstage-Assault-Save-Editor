@@ -210,7 +210,7 @@ public:
     RosterModel build(unsigned wrestler,unsigned costume,std::uint32_t flags=0,unsigned slot=0,bool alternate=false){
         auto c=resources.costume(wrestler,costume);auto ids=c.appearance_ids(flags);
         auto names=roster_mesh_names(ids,slot,alternate);
-        auto atlas=roster_atlas(composite_costume(c,resources.skin(c.preset)));
+        auto atlas=roster_atlas(composite_costume(c,resources.skin(c.preset),resources.archive("FLUFF.OVR")));
         return assemble_roster_model(member(names.body),member(names.hair),names,ids,slot,bind,std::move(atlas));
     }
     void sample(RosterModel& model,const CatNative& cat,uint32_t tick)const{

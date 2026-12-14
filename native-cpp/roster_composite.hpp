@@ -1,5 +1,6 @@
 #pragma once
 #include "roster_resources.hpp"
+#include "pup_clothing_length.hpp"
 namespace wcw {
 using ColourSpec=std::pair<int,unsigned>;
 inline bool is_skin_detail(const std::string& family){
@@ -82,8 +83,22 @@ inline void mirror_roster_layer(Image& image){
         std::reverse(image.pixels.begin()+size_t(y)*image.width,
                      image.pixels.begin()+size_t(y+1)*image.width);
 }
+// FLUFF 800EB460 (torso, flag 2) and 800EB624/800EB584 (sleeve,
+// flag 3) clear garment pixels where the mask is nonzero; the mask's
+// white palette is not a display colour. In the RGBA preview reveal the
+// pre-shirt composite rather than clearing skin to transparent.
+inline void reveal_ragged_shirt(Image& garment,const Image& underlying,const Image& mask,unsigned start_row){
+    if(garment.width!=underlying.width||garment.height!=underlying.height||
+       garment.pixels.size()!=underlying.pixels.size()||garment.width!=mask.width||
+       mask.pixels.size()!=size_t(mask.width)*mask.height)
+        throw std::runtime_error("Ragged shirt dimensions");
+    if(start_row>=garment.height)return;
+    auto offset=size_t(start_row)*garment.width,count=garment.pixels.size()-offset;
+    if(mask.pixels.size()<count)throw std::runtime_error("Ragged shirt mask bounds");
+    for(size_t i=0;i<count;++i)if(mask.pixels[i][3])garment.pixels[offset+i]=underlying.pixels[offset+i];
+}
 struct CompositedRegion {std::string name;Image image;std::vector<std::string> sources;};
-inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c,const SkinResources& skin){
+inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c,const SkinResources& skin,std::span<const uint8_t> fluff){
     if(skin.layers.size()!=8)throw std::runtime_error("Skin layer count");
     std::vector<Image> bases;for(auto& r:skin.layers)bases.push_back(render_pup(RosterResources::decoded(r.data),skin.palette));
     std::vector<std::string> names;for(auto& r:c.textures)names.push_back(r.name);
@@ -91,7 +106,7 @@ inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c
     for(unsigned region=0;region<spans.size();++region){
         auto [first,end]=spans[region];auto layout=regions_layout[region];
         if(layout.base<0&&first==end)continue;
-        std::optional<Image> image;std::vector<std::string> sources;
+        std::optional<Image> image,before_shirt;std::vector<std::string> sources;
         if(layout.base>=0){image=bases[layout.base];sources.push_back(skin.layers[layout.base].path);}
         auto specs=region_specs(region,std::vector<std::string>(names.begin()+first,names.begin()+end),c.preset);
         for(auto i=first;i<end;++i){auto& r=c.textures[i];auto raw=RosterResources::decoded(r.data);std::vector<std::uint8_t> pal;
@@ -99,6 +114,20 @@ inline std::vector<CompositedRegion> composite_costume(const CostumeResources& c
             if(detail)pal=skin_detail_palette(raw,skin.palette);
             else pal=std::move(palettes[i]);
             auto layer=render_pup(raw,pal,true,!detail&&!pal.empty());
+            auto family=r.name.substr(0,6);
+            if(family.starts_with("tshir")&&region>=2&&region<=7)before_shirt=image;
+            if(family.starts_with("ripsh")){
+                if(before_shirt&&image){
+                    unsigned start=0;
+                    if(region>=4&&region<=7){
+                        auto boundary=clothing_row_boundary(fluff,clothing_length_selector(fluff,c.preset.at(13)));
+                        if(boundary<20)throw std::runtime_error("Ragged sleeve boundary");
+                        start=boundary-20;
+                    }
+                    reveal_ragged_shirt(*image,*before_shirt,layer,start);
+                }
+                sources.push_back(r.path);continue;
+            }
             if(roster_layer_mirrored(region,r.name.substr(0,6),specs[i-first]))mirror_roster_layer(layer);
             if(image)composite_overlay(*image,layer);else image=std::move(layer);sources.push_back(r.path);}
         out.push_back({layout.name,std::move(*image),std::move(sources)});

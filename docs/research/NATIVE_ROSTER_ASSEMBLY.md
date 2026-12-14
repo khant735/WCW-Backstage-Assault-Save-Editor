@@ -245,12 +245,13 @@ BASE.CAT. Every matching record is shown, rather than choosing an arbitrary
 payload from a different wrestler's bank.
 
 Choose **Preview CAT** for one wrestler or choose a linked clip, opponent and
-costume and select **Compare linked clips**. This uses the two original clip
+costume and select **Preview linked move**. This uses the two original clip
 records, independent body/hair models and separate 256×256 source atlases,
-one common playback clock and a fixed side-by-side layout. The shorter clip
-holds its final frame until the comparison restarts. It is explicitly a
-diagnostic comparison, **not** a reconstruction of the original grapple's
-contact offsets, event synchronization or role dispatch.
+one common playback clock and the original decoded root tracks in shared
+clip coordinates. The shorter clip holds its final frame until playback
+restarts. No bounding-box separation is added. This is an authored-space
+preview, not a reconstruction of runtime event synchronization, additional
+contact constraints or role dispatch.
 
 The files in DATA.BIG are collections: count, count 32-bit relative
 record offsets, then records {ID, payload size, payload}. Native formats 5
@@ -263,10 +264,10 @@ the selected wrestler's actual bound vertices at the native
 to the beginning. It loops using a monotonic clock and a persistent
 host-visible off-screen Vulkan vertex buffer. Original UVs, triangle indices
 and atlas are retained; no renderer or texture recreation per animation
-frame. Direct presentation remains available for static previews only.
-CAT event data, applying root translation in match space, exact PS1
-screen-space link rendering, runtime offsets, collision, and original
-paired-opponent positioning remain to be reconstructed.
+frame. Direct presentation is also available for animated previews (see
+the Direct Vulkan section). CAT event dispatch, match-space transformations,
+exact PS1 screen-space link rendering, runtime offsets and collision remain
+to be reconstructed.
 
 ### Root translation track
 
@@ -276,7 +277,8 @@ SLUS_012.74 80047F38–80047F40 stores the arithmetic (sample >> 5) and
 80048B20–80048B70 multiplies by 0xA1999, shifts right by 16, and stores
 signed halfwords. The viewer exposes those three decoded original numeric
 coordinates for each active clip in the animation window title. The
-source/root decoding is separate from the fixed in-place candidate pose.
+decoded XYZ positions are added to the candidate skeletal vertices after
+local transforms and body scaling.
 
 The complete-track audit verified 4,710 full root tracks, 388,845 readable
 frame samples and 247 out-of-bounds frames in 43 mode-1 axis-2 streams that
@@ -285,9 +287,9 @@ frames. For example, JJ.CAT entry 489 has a native extent of 1,974
 bytes and its Z stream needs 1,976 bytes for all 59 frames. Those
 extra bytes belong to the following payload area, which is not
 established as skeletal key data. The preview reports the root
-coordinate as unavailable at any affected frame without stopping
-valid rotation playback or interpreting trailing event bytes as
-translation keys.
+coordinate as unavailable at any affected frame while retaining the last
+readable position (zero only if no sample has yet been decoded), without
+stopping rotation playback or interpreting trailing event bytes as keys.
 
 The converted GAME.OVR code calls 80047454 at 800B4CE4, 800C8DBC,
 and 800D7C54. The latter two callers use the decoded translation in
@@ -295,9 +297,10 @@ opponent-relative calculations; 800D7C70 rotates the output by the
 opponent's orientation before the following position adjustment.
 This confirms the root track's use in relative placement, but the
 complete role dispatch, coordinate conventions, facing, state transitions,
-and application rules still need runtime verification. The comparison
-therefore displays both root tracks and retains a deliberate side-by-side
-layout instead of claiming authentic contact placement.
+and application rules still need runtime verification. The preview uses
+authored XYZ (not the match-space query's actor-relative rotation/sign
+convention) because the two clips already encode their initial facing and
+separation. See the 14 December regression below.
 
 ## Verification
 
@@ -543,3 +546,68 @@ This synthetic test exercises 1–3 slots, VSync on/off, repeated/changed
 poses, all three texture filters and the lack of image readback. It must
 be run on a Windows Vulkan GPU; build and CPU tests alone do not establish
 visual correctness or frame rate on the target machine.
+
+## 14 December 2026: linked placement and Southern Thunder texture regression
+
+User comparison recordings of Rocker Dropper exposed two independently
+decoded wrestlers that never grappled. The earlier preview deliberately
+ignored root translations and injected an X separation equal to the two
+animation envelopes plus 15% of their height. This made genuine links
+look disconnected. The new preview removes this offset, preflights each
+bounded root stream, applies each clip's decoded X/Y/Z to its posed
+vertices, and takes the union of the translated envelopes. Its single
+and dual-character Direct/off-screen paths share the same pose source.
+Pause, seek and loop use the same frame table; missing tail coordinates
+are explicitly marked unavailable and held.
+
+Evidence from the original USA disc, Custom E (row 16), ZE.CAT IDs
+236/237 (Rocker Dropper), both 169 frames:
+
+| Frame | Attacker root XYZ | Defender root XYZ |
+|---|---|---|
+| 0 | -11,302,0 | 0,302,323 |
+| 112 | 50,313,121 | -31,302,333 |
+| 126 | 50,50,50 | 30,80,313 |
+
+At frame zero the translated feet share approximately Y=-33 and the
+front/rear extents overlap; all 169 paired frames match independently
+decoded local geometry plus the original root vectors. No arbitrary
+distance, desired-contact adjustment, or opponent rotation is injected.
+This verifies the available coordinate data and initial spatial envelope,
+not every hand/body contact or original PS1 gameplay event. Jarrett
+Stroke 266/267 is also tested with different costumes/body models.
+
+Southern Thunder row 16 slots 0 and 2 select SHIRT=NONE and SHIRT EDGE=RAGGED.
+Their actual costume inventories contain ripsh001/101/201/301 PUPs.
+White source entries are masks, not apparel: FLUFF descriptor flags 2
+(torso) and 3 (sleeves) dispatch to 800EB460 and 800EB624/800EB584,
+which clear index pixels rather than painting white. The old RGBA
+overlay exposed white mask pixels on waist and fingertips. The new
+preview retains the composite before the shirt and reveals that
+underlayer wherever the original mask cuts the shirt. Sleeve start row
+uses the native clothing length/boundary tables (boundary minus 20).
+With no shirt there is nothing to cut. Slot 1 actually selects a plain
+tank (selector 13), so a white back garment visible in the original
+recording is not an error by itself. It is kept outside mask cuts.
+This RGBA approximation is not a complete shared indexed CLUT pipeline.
+
+Regression evidence: the previous code fails both the synthetic
+linked-position equality and the real shirtless Southern Thunder
+atlas-equality tests. Corrected code checks both shirtless presets and
+the tank (1,506 restored and 4,270 retained garment pixels). All 256
+original costumes pass visual-data structural tests, including the
+prior hair, kneepad and skin palette regressions; 28,380 assigned
+animation poses and 4,459 linked references pass. All 4,753 root tracks
+are audited (4,710 complete). 4,744 skeletal clips decode, including
+383,993 additional frame samples. Direct upload regression exercises
+519,006 native triangle corners across 256 costumes, 768 samples,
+plus 3,930 corners/3 samples for a linked pair. This is CPU-side
+verification; physical Windows Vulkan playback and match-event
+dispatch are still outstanding.
+
+Custom D (row 15), all four costumes use FACE selector 98 (GIRL NEXT
+DOOR), FACE source face_162.pup, female skin selector 11 (SKINT10B.pal);
+hair varies between menu 28 (LONG PONY F) and 22. The supplied recordings
+do not show Custom D. A perceived resemblance to a screen actress
+does not establish the identity of the face source or an intended
+character attribution. No such attribution is encoded in these selectors.

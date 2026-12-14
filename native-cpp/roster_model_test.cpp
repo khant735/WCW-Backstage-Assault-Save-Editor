@@ -45,6 +45,13 @@ static void synthetic(){
     bool rejected_merge=false;try{merge_pup_colour_masks(merged,incompatible);}catch(const std::runtime_error&){rejected_merge=true;}
     check(rejected_merge,"incompatible shared palette rejected");
 
+    // Ragged mask is applied at the native start row; a white mask pixel
+    // restores the underlying skin and never becomes a white garment texel.
+    Image garment{2,3,std::vector<Pixel>(6,Pixel{10,20,30,255})};
+    Image under{2,3,std::vector<Pixel>(6,Pixel{90,80,70,255})};
+    Image mask{2,2,{Pixel{255,255,255,255},Pixel{0,255,0,0},Pixel{0,255,0,0},Pixel{255,255,255,255}}};
+    reveal_ragged_shirt(garment,under,mask,1);
+    check(garment.pixels==std::vector<Pixel>{Pixel{10,20,30,255},Pixel{10,20,30,255},Pixel{90,80,70,255},Pixel{10,20,30,255},Pixel{10,20,30,255},Pixel{90,80,70,255}},"ragged sleeve restores only mapped underlying pixels");
     // A closed-shell triangle samples a collapsed last row, while a
     // separate open fringe and a body triangle sample precisely the same UVs.
     // Only the interior hair face may move, with original pixels untouched.
@@ -318,6 +325,44 @@ static void disc_test(const char* path){
     check(count==875,"native combinations");
     std::cout<<count<<" native body/hair/slot combinations verified\n";
     RosterResources resources(disc);
+    // Southern Thunder without a shirt: ragged-edge inputs are cut masks,
+    // not white clothing. They cannot recolour the exposed waist or hands.
+    for(unsigned slot:{0u,2u}){
+        auto c=resources.costume(16,slot);check(c.preset[13]==0&&c.preset[20]==1,"Southern Thunder ragged shirtless preset");
+        auto no_rip=c;
+        std::erase_if(no_rip.textures,[](const auto& t){return t.name.starts_with("ripsh");});
+        auto skin=resources.skin(c.preset);
+        auto expected=roster_atlas(composite_costume(no_rip,skin,resources.archive("FLUFF.OVR")));
+        check(b.build(16,slot).atlas.pixels==expected.pixels,"shirtless ragged-edge masks must not paint skin white");
+    }
+    // The alternate Southern Thunder preset really has a plain tank.
+    // Keep its original garment pixels outside the rip mask and reveal
+    // underlying skin only where that original cut mask requests it.
+    {
+        auto c=resources.costume(16,1);check(c.preset[13]==13&&c.preset[20]==1,"Southern Thunder tank preset");
+        auto skin=resources.skin(c.preset);
+        const auto& fluff=resources.archive("FLUFF.OVR");
+        auto uncut=c,bare=c;
+        std::erase_if(uncut.textures,[](const auto& t){return t.name.starts_with("ripsh");});
+        std::erase_if(bare.textures,[](const auto& t){return t.name.starts_with("ripsh")||t.name.starts_with("tshir");});
+        auto final=composite_costume(c,skin,fluff),original=composite_costume(uncut,skin,fluff),under=composite_costume(bare,skin,fluff);
+        unsigned changed=0,retained=0;
+        for(unsigned r=0;r<final.size();++r){
+            auto& region=final[r];if(region.name!="Torso front"&&region.name!="Torso back")continue;
+            auto family=region.name=="Torso front"?"ripsh0":"ripsh1";
+            auto it=std::find_if(c.textures.begin(),c.textures.end(),[&](const auto& t){return t.name.starts_with(family);});
+            check(it!=c.textures.end(),"Tank rip mask");
+            auto p=render_pup(RosterResources::decoded(it->data),{},true);
+            for(size_t i=0;i<p.pixels.size();++i){
+                auto expected=p.pixels[i][3]?under[r].image.pixels[i]:original[r].image.pixels[i];
+                check(region.image.pixels[i]==expected,"ragged tank cut / retain");
+                changed+=expected!=original[r].image.pixels[i];
+                retained+=expected==original[r].image.pixels[i]&&expected!=under[r].image.pixels[i];
+            }
+        }
+        check(changed&&retained,"tank cut must expose skin and preserve garment");
+        std::cout<<"Southern Thunder: two shirtless presets and tank mask ("<<changed<<" revealed / "<<retained<<" retained) verified\n";
+    }
     unsigned good=0,shared=0,scalps=0,bangs=0;
     size_t repaired_costumes=0,repaired_faces=0,all_slot_repairs=0;
     SharedColourAudit colour_audit;unsigned camo_texels=0;unsigned skin_texels=0;std::set<std::string> skin_palettes;

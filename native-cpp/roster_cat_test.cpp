@@ -31,6 +31,16 @@ static void synthetic(){
     check(cat_world_position_query(actor,1024,0,root_delta,2184,query_trig)==CatRootPosition{130,220,290},"position query yaw");
     check(cat_world_position_query(actor,0,1024,root_delta,2184,query_trig)==CatRootPosition{130,220,290},"position query runtime yaw correction");
     check(cat_world_position_query(CatRootPosition{32767,32767,-32768},0,0,CatRootPosition{-1,1,1},2184,query_trig)==CatRootPosition{-32768,-32768,32767},"position query signed wrapping");
+    // Linked actors are composed in their authored shared coordinate system.
+    RosterPlayback pa,pb;
+    pa.ticks=pb.ticks=2184;
+    pa.mesh.vertices={{0,0,0}};pb.mesh.vertices={{0,0,323}};
+    pa.bounds.include(pa.mesh.vertices);pb.bounds.include(pb.mesh.vertices);
+    pa.textures["roster"]={};pb.textures["roster"]={};
+    pa.pose=[v=pa.mesh.vertices](uint32_t){return v;};
+    pb.pose=[v=pb.mesh.vertices](uint32_t){return v;};
+    auto authored=compare_roster_playback(std::move(pa),std::move(pb));
+    check(authored.pose(0)==RosterVertices{{0,0,0},{0,0,323}},"paired root placement must not add a bounding-box gap");
     // Three constant mode-1 root channels with distinct axes.
     Bytes root(40);root[1]=6;root[3]=1;root[4]=8;root[8]=40;root[10]=3;root[14]=2;
     for(unsigned i=0;i<3;++i){
@@ -184,11 +194,22 @@ static void disc_test(const char* path){
     check(partial.root_positions(0).at(0).has_value(),"initial root readable");
     check(!partial.root_positions(partial.ticks-2184).at(0).has_value(),"final root unavailable");
     check(partial.pose(partial.ticks-2184).size()==partial.mesh.vertices.size(),"partial root rotation still playable");
+    auto last_valid=partial.ticks-2184;
+    while(last_valid&&!partial.root_positions(last_valid).at(0))last_valid-=2184;
+    auto held=partial.root_positions(last_valid).at(0);
+    check(held.has_value(),"readable previous root");
+    auto partial_model=builder.build(30,0);
+    auto partial_cat=catalog.load(partial_indices[0]);
+    builder.sample(partial_model,partial_cat,partial.ticks-2184);
+    for(auto& v:partial_model.mesh.vertices)for(unsigned j=0;j<3;++j)v[j]+=(*held)[j];
+    check(partial.pose(partial.ticks-2184)==partial_model.mesh.vertices,"partial root holds actual last readable position");
+
     auto a=roster_playback(builder.build(30,0),catalog.load(jj[0]),builder);
     auto b=roster_playback(builder.build(1,1,0,1),catalog.load(link.index),builder);
     auto na=a.mesh.vertices.size(),nb=b.mesh.vertices.size();
     auto nfaces=a.mesh.faces.size()+b.mesh.faces.size();
     auto ticks=std::max(a.ticks,b.ticks);
+    auto pose_a=a.pose,pose_b=b.pose;
     auto pair=compare_roster_playback(std::move(a),std::move(b));
     check(pair.mesh.vertices.size()==na+nb&&pair.mesh.faces.size()==nfaces&&pair.ticks==ticks&&pair.textures.size()==2,"comparison scene");
     check(pair.pose(0)==pair.mesh.vertices,"initial comparison frame");
@@ -198,14 +219,38 @@ static void disc_test(const char* path){
         check(vertices.size()==na+nb,"comparison vertex count");
         for(auto v:vertices)for(unsigned j=0;j<3;++j)
             check(v[j]>=pair.bounds.lo[j]&&v[j]<=pair.bounds.hi[j],"comparison envelope");
-        double maxa=vertices[0][0],minb=vertices[na][0];
-        for(size_t i=0;i<na;++i)maxa=std::max(maxa,vertices[i][0]);
-        for(size_t i=na;i<vertices.size();++i)minb=std::min(minb,vertices[i][0]);
-        check(maxa<minb,"comparison separation");
+        auto va=pose_a(tick),vb=pose_b(tick);
+        va.insert(va.end(),vb.begin(),vb.end());
+        check(vertices==va,"linked pose must preserve authored positions");
     }
     check(pair.textures.at("roster").width==256&&pair.textures.at("linked_roster").width==256,"separate source atlas sizes");
     check(!make_vulkan_mesh(pair.mesh,pair.textures).payload.empty(),"two wrestler Vulkan payload");
     std::cout<<"Jarrett Stroke / linked defense: synchronized comparison and separate 256x256 textures verified\n";
+    // User's Rocker Dropper recording: Custom E attacker/defender 236/237.
+    // Compare every frame to the independent unplaced skeleton + raw root.
+    auto ra=catalog.find("ze.cat",236),rb=catalog.find("ze.cat",237);
+    check(ra.size()==1&&rb.size()==1,"Rocker Dropper source clips");
+    auto ca=catalog.load(ra[0]),cb=catalog.load(rb[0]);
+    check(ca.duration()==169&&cb.duration()==169,"Rocker Dropper duration");
+    auto ma=builder.build(16,0),mb=builder.build(16,0,0,1);
+    auto ap=roster_playback(ma,ca,builder),bp=roster_playback(mb,cb,builder);
+    check(ap.root_positions(0).at(0)==CatRootPosition{-11,302,0}
+       &&bp.root_positions(0).at(0)==CatRootPosition{0,302,323},"Rocker Dropper authored starting roots");
+    auto rd=compare_roster_playback(std::move(ap),std::move(bp));
+    for(uint32_t t=0;t<rd.ticks;t+=2184){
+        builder.sample(ma,ca,t);builder.sample(mb,cb,t);
+        auto roots=rd.root_positions(t);
+        check(roots.size()==2&&roots[0]&&roots[1],"Rocker Dropper root coverage");
+        auto expected=ma.mesh.vertices;
+        for(auto& v:expected)for(unsigned j=0;j<3;++j)v[j]+=(*roots[0])[j];
+        for(auto v:mb.mesh.vertices){for(unsigned j=0;j<3;++j)v[j]+=(*roots[1])[j];expected.push_back(v);}
+        check(rd.pose(t)==expected,"Rocker Dropper shared root pose");
+    }
+    auto first=rd.pose(0);RosterBounds ba,bb;
+    ba.include(RosterVertices(first.begin(),first.begin()+ma.local.size()));
+    bb.include(RosterVertices(first.begin()+ma.local.size(),first.end()));
+    check(std::abs(ba.lo[1]-bb.lo[1])<=2&&ba.hi[2]>=bb.lo[2]&&bb.hi[2]>=ba.lo[2],"Rocker Dropper initial ground and contact envelope");
+    std::cout<<"Rocker Dropper: 169 shared-space frames, initial ground/contact envelope verified\n";
     auto model=builder.build(0,0);unsigned good=0,motion=0;uint64_t frames=0;
     std::set<std::pair<std::string,uint32_t>> unsupported;
     unsigned root_tracks=0,partial_roots=0;uint64_t root_frames=0,missing_root_frames=0;

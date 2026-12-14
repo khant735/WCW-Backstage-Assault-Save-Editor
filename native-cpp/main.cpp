@@ -407,7 +407,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         SendMessageW(s->opponent,CB_SETCURSEL,1,0);
         s->opponent_costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,321,184,207,250,16);
         populate_named_costumes(s->opponent_costume,1,s->names);
-        s->compare=control(w,L"BUTTON",L"Compare linked clips",WS_TABSTOP,538,184,172,28,17);
+        s->compare=control(w,L"BUTTON",L"Preview linked move",WS_TABSTOP,538,184,172,28,17);
         populate_roster_links(*s);
         s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,219,700,40);
         return 0;
@@ -436,7 +436,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 wcw::RosterResources resources(*s->disc);
                 auto c=resources.costume(selection(s->wrestler),selection(s->costume));
                 auto skin=resources.skin(c.preset);
-                s->regions=wcw::composite_costume(c,skin);
+                s->regions=wcw::composite_costume(c,skin,resources.archive("FLUFF.OVR"));
                 for(auto& r:skin.layers)s->regions.push_back({"Skin: "+r.name,wcw::render_pup(wcw::RosterResources::decoded(r.data),skin.palette),{r.path}});
                 for(auto& r:c.textures)s->regions.push_back({"PUP: "+r.name,wcw::render_pup(wcw::RosterResources::decoded(r.data)),{r.path}});
                 SendMessageW(s->region,CB_RESETCONTENT,0,0);
@@ -511,7 +511,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                             auto other=builder.build(unsigned(op),unsigned(cs),0,1);
                             auto linked=wcw::roster_playback(std::move(other),s->clips->load(link.index),builder);
                             playback=wcw::compare_roster_playback(std::move(playback),std::move(linked));
-                            session.animation_label="Linked comparison: "+session.animation_label+" / "+s->clips->move_name(link.id);
+                            session.animation_label="Linked CAT (root tracks): "+session.animation_label+" / "+s->clips->move_name(link.id);
                         }
                         session.mesh=std::move(playback.mesh);
                         session.textures=std::move(playback.textures);
@@ -526,7 +526,7 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                                 if(i)text+=L" / ";
                                 text+=L"Root "+std::to_wstring(i+1);
                                 if(p)text+=L" ("+std::to_wstring((*p)[0])+L", "+std::to_wstring((*p)[1])+L", "+std::to_wstring((*p)[2])+L")";
-                                else text+=L" unavailable";
+                                else text+=L" unavailable (held)";
                             }
                             return text;
                         };
