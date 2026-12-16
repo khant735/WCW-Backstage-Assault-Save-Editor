@@ -4,6 +4,7 @@
 #include <optional>
 #include "save_io.hpp"
 #include "roster_core.hpp"
+#include "unlock_core.hpp"
 #include "roster_names.hpp"
 #include "../native/vulkan/animation/wcw_costume_names.hpp"
 #include "wrestler_costume_index.hpp"
@@ -36,7 +37,7 @@ namespace {
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 HFONT ui_font{},hex_font{};
 std::optional<wcw::Save> loaded,baseline;
-HWND status{}, volumes[4]{}, wrestler{}, costume{}, arena{}, bonus{}, bonus_value{}, options[2]{};
+HWND status{}, volumes[4]{}, bonus{}, bonus_value{}, options[2]{};
 HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_apply{};
 HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_bytes[4]{}, preset_wrestler{}, preset_costume{};
 HWND copy_source{}, copy_parameters{};
@@ -177,13 +178,7 @@ void edit(HWND window,int id) {
             auto staged=*loaded;
             for(int i=0;i<4;++i) wcw::set_setting(staged,i,selection(volumes[i]));
             *loaded=staged;
-        } else if(id==120 || id==121) wcw::set_roster_locked(*loaded,selection(wrestler),id==121);
-        else if(id==130 || id==131) {
-            int i=selection(costume);
-            if(i<0 || i>=static_cast<int>(wcw::costume_groups.size())) throw std::invalid_argument("Invalid group");
-            wcw::set_costume_locked(*loaded,wcw::costume_groups[i],id==131);
-        } else if(id==140) wcw::unlock_arena(*loaded,selection(arena));
-        else if(id==150) wcw::set_bonus(*loaded,selection(bonus),selection(bonus_value));
+        } else if(id==150) wcw::set_bonus(*loaded,selection(bonus),selection(bonus_value));
         else if(id==160) {
             for(int i=0;i<2;++i) wcw::set_option(*loaded,i,SendMessageW(options[i],BM_GETCHECK,0,0)==BST_CHECKED);
         } else if(id==170) {
@@ -1000,6 +995,116 @@ LRESULT CALLBACK audio_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     return DefWindowProcW(w,msg,wp,lp);
 }
 void open_audio(HWND owner){if(!loaded)return;for(int i=0;i<4;++i)if((*loaded)[0x208+i]>16){MessageBoxW(owner,L"Invalid volume slider in this save; no changes made.",L"Audio settings",MB_OK|MB_ICONERROR);return;}WNDCLASSW c{};c.lpfnWndProc=audio_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWAudioDialog";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&c);RECT r{};GetWindowRect(owner,&r);auto w=CreateWindowExW(WS_EX_DLGMODALFRAME,c.lpszClassName,L"Audio settings",WS_CAPTION|WS_SYSMENU,r.left+40,r.top+60,635,245,owner,nullptr,c.hInstance,nullptr);if(w){EnableWindow(owner,FALSE);ShowWindow(w,SW_SHOW);}}
+// Dedicated modal dialogs: the original Python layout, not the shared
+// prototype editor window. Only Apply commits the staged restriction flags.
+struct UnlockDialog {
+    wcw::UnlockKind kind;
+    wcw::UnlockEdit edit;
+    wcw::Save original;
+    std::vector<HWND> boxes;
+    HWND count{};
+    HFONT compact_font{};
+    ~UnlockDialog(){if(compact_font)DeleteObject(compact_font);}
+    UnlockDialog(wcw::UnlockKind k,const wcw::Save& current,const wcw::Save& base)
+        : kind(k), edit(k,current), original(base) {}
+};
+void unlock_dialog_refresh(UnlockDialog& s) {
+    for(std::size_t i=0;i<s.boxes.size();++i)
+        SendMessageW(s.boxes[i],BM_SETCHECK,s.edit.checked[i]?BST_CHECKED:BST_UNCHECKED,0);
+    auto n=std::count(s.edit.checked.begin(),s.edit.checked.end(),true);
+    auto label=std::to_wstring(n)+L" / "+std::to_wstring(s.boxes.size())+L" available or clear";
+    SetWindowTextW(s.count,label.c_str());
+}
+INT_PTR CALLBACK unlock_dialog_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
+    auto s=reinterpret_cast<UnlockDialog*>(GetWindowLongPtrW(w,DWLP_USER));
+    if(msg==WM_INITDIALOG) {
+        s=reinterpret_cast<UnlockDialog*>(lp);
+        SetWindowLongPtrW(w,DWLP_USER,reinterpret_cast<LONG_PTR>(s));
+        const bool roster=s->kind==wcw::UnlockKind::Wrestlers;
+        const bool costumes=s->kind==wcw::UnlockKind::Costumes;
+        const int width=roster?970:costumes?790:560;
+        const int rows=roster?16:static_cast<int>(s->edit.rows.size());
+        const int top=61, step=25, bottom=top+rows*step;
+        const int height=bottom+76;
+        SetWindowTextW(w,roster?L"Wrestler unlocks - USA":costumes?L"Costume unlocks - USA":L"Arena unlocks - USA");
+        RECT work{}; SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+        const double scale=std::min({1.0,double(work.right-work.left-24)/(width+16),
+            double(work.bottom-work.top-24)/(height+40)});
+        const auto px=[&](int n){return static_cast<int>(std::lround(n*scale));};
+        RECT rect{0,0,px(width),px(height)};
+        AdjustWindowRectEx(&rect,static_cast<DWORD>(GetWindowLongPtrW(w,GWL_STYLE)),FALSE,
+            static_cast<DWORD>(GetWindowLongPtrW(w,GWL_EXSTYLE)));
+        const int ww=rect.right-rect.left, wh=rect.bottom-rect.top;
+        SetWindowPos(w,nullptr,work.left+std::max(0L,(work.right-work.left-ww)/2),
+            work.top+std::max(0L,(work.bottom-work.top-wh)/2),ww,wh,SWP_NOZORDER);
+        if(scale<1.0)s->compact_font=CreateFontW(-std::max(10,px(15)),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
+            DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+        auto add=[&](const wchar_t* cls,const wchar_t* label,DWORD style,int x,int y,int cx,int cy,int id=0) {
+            auto h=control(w,cls,label,style,px(x),px(y),px(cx),px(cy),id);
+            if(h&&s->compact_font)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(s->compact_font),TRUE);
+            return h;
+        };
+        const wchar_t* hint=roster?L"Checked = available candidate. Internal ID first; [archive row]. Includes six custom templates."
+            :costumes?L"Checked = available candidate. Each wrestler group shares one bit; costume slots are zero-based."
+            :L"Checked = clear; unchecked = restricted. Alternate/progress untouched.";
+        add(L"STATIC",hint,0,12,9,width-24,21);
+        add(L"STATIC",L"Static game-code mapping; in-game reward behaviour is not fully verified.",0,12,33,width-24,22);
+        for(std::size_t i=0;i<s->edit.rows.size();++i) {
+            const int col=roster?static_cast<int>(i)/16:0;
+            const int row=roster?static_cast<int>(i)%16:static_cast<int>(i);
+            const int cell=roster?(width-24)/4:width-24;
+            auto h=add(L"BUTTON",s->edit.rows[i].label.c_str(),BS_AUTOCHECKBOX|WS_TABSTOP,
+                12+col*cell,top+row*step,cell-4,step,700+static_cast<int>(i));
+            if(!h){EndDialog(w,-1);return TRUE;}
+            s->boxes.push_back(h);
+        }
+        s->count=add(L"STATIC",L"",0,12,bottom+4,width-24,20);
+        const int x=(width-500)/2;
+        add(L"BUTTON",roster?L"Unlock all 64 IDs":costumes?L"Unlock all costumes":L"Unlock all arenas",
+            WS_TABSTOP,x,bottom+31,175,30,780);
+        add(L"BUTTON",L"Restore original",WS_TABSTOP,x+181,bottom+31,135,30,781);
+        add(L"BUTTON",L"Apply",WS_TABSTOP|BS_DEFPUSHBUTTON,x+322,bottom+31,85,30,IDOK);
+        add(L"BUTTON",L"Cancel",WS_TABSTOP,x+413,bottom+31,85,30,IDCANCEL);
+        unlock_dialog_refresh(*s);
+        return TRUE;
+    }
+    if(msg==WM_COMMAND&&s) {
+        const int id=LOWORD(wp);
+        if(id==IDCANCEL){EndDialog(w,IDCANCEL);return TRUE;}
+        if(id==IDOK){EndDialog(w,IDOK);return TRUE;}
+        if(id==780)s->edit.unlock_all();
+        else if(id==781)s->edit.restore(s->original);
+        else if(id>=700&&id<700+static_cast<int>(s->boxes.size())) {
+            auto i=static_cast<std::size_t>(id-700);
+            s->edit.checked[i]=SendMessageW(s->boxes[i],BM_GETCHECK,0,0)==BST_CHECKED;
+        } else return FALSE;
+        unlock_dialog_refresh(*s);
+        return TRUE;
+    }
+    if(msg==WM_CLOSE){EndDialog(w,IDCANCEL);return TRUE;}
+    return FALSE;
+}
+void open_unlock_dialog(HWND owner,wcw::UnlockKind kind) {
+    if(!loaded||!baseline){MessageBoxW(owner,L"Open a save first.",L"No save",MB_OK);return;}
+    UnlockDialog state(kind,*loaded,*baseline);
+    // Standard empty dialog template (no menu, class, or title). The controls
+    // are created above so the exact same native font is used as the dashboard.
+    struct alignas(DWORD) Template { DLGTEMPLATE dlg; WORD menu, cls, title; };
+    Template t{};
+    t.dlg.style=WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME;
+    t.dlg.cdit=0; t.dlg.cx=100; t.dlg.cy=100;
+    const auto result=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&t.dlg,owner,
+        unlock_dialog_proc,reinterpret_cast<LPARAM>(&state));
+    if(result==-1){MessageBoxW(owner,L"Unable to create unlock dialog.",L"Unlocks",MB_OK|MB_ICONERROR);return;}
+    if(result!=IDOK)return;
+    if(!loaded||!baseline||*baseline!=state.original){
+        MessageBoxW(owner,L"The loaded save changed. Reopen the unlock dialog.",L"Unlocks",MB_OK|MB_ICONWARNING);return;
+    }
+    if(state.edit.apply(*loaded)){
+        dirty=true;
+        SetWindowTextW(status,L"Unlock flags edited in memory. Export a new save to retain changes.");
+    }
+}
 void show_editor_section(int section){
     for(HWND h=GetWindow(editor,GW_CHILD);h;h=GetWindow(h,GW_HWNDNEXT)){RECT r{};GetWindowRect(h,&r);POINT p{r.left,r.top};ScreenToClient(editor,&p);int id=GetDlgCtrlID(h);bool visible=false;
         switch(section){case 2:visible=p.x<630&&p.y>=120&&p.y<260;break;case 3:visible=p.x<630&&p.y>=450&&p.y<490&&id!=206;break;case 4:visible=p.x<630&&p.y>=280&&p.y<320;break;case 5:visible=p.x<630&&p.y>=320&&p.y<360;break;case 6:visible=p.x<630&&p.y>=360&&p.y<400;break;case 7:visible=p.x<630&&p.y>=400&&p.y<450;break;case 8:visible=(p.x>=650&&p.y>=120)||(p.x<630&&p.y>=495&&id!=207);break;default:visible=true;}
@@ -1023,7 +1128,7 @@ LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     }
     if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);int col=std::max(200,(width-190)/2);for(int i=0;i<8;++i){int x=182+(i/4)*col,y=96+(i%4)*30;MoveWindow(metadata_labels[i],x,y,145,25,TRUE);MoveWindow(metadata_fields[i],x+145,y,std::max(50,col-150),25,TRUE);}for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
     if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));metadata_values[7]=wcw::checksums_valid(*loaded)?L"Valid":L"Needs repair on export";for(int i=0;i<8;++i)SetWindowTextW(metadata_fields[i],metadata_values[i].c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
-    if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i==2)open_audio(w);else if(i>=3&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
+    if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i==2)open_audio(w);else if(i>=4&&i<=6)open_unlock_dialog(w,static_cast<wcw::UnlockKind>(i-4));else if(i>=3&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
     if(msg==WM_CLOSE){if(dirty&&MessageBoxW(w,L"Discard unsaved changes?",L"Close",MB_YESNO)!=IDYES)return 0;DestroyWindow(w);return 0;}
     if(msg==WM_DESTROY){KillTimer(w,1);if(IsWindow(editor))DestroyWindow(editor);PostQuitMessage(0);return 0;}
     return DefWindowProcW(w,msg,wp,lp);
@@ -1060,28 +1165,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
                 populate(volumes[i],17);
             }
             control(window,L"BUTTON",L"Apply volumes",WS_TABSTOP,300,120,150,30,110);
-            control(window,L"STATIC",L"Wrestler ID",0,20,280,150,25);
-            wrestler=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,280,200,250);
-            control(window,L"STATIC",L"Costume group ID",0,20,320,150,25);
-            costume=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,320,200,250);
-            control(window,L"STATIC",L"Arena",0,20,360,150,25);
-            arena=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,360,180,250);
-            if(!wrestler||!costume||!arena) return -1;
-            for(auto name:wcw::roster_names) SendMessageW(wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-            SendMessageW(wrestler,CB_SETCURSEL,0,0);
-            for(int i:wcw::costume_groups) {
-                auto label=std::wstring(wcw::roster_names[wcw::costume_roster_index(i)]);
-                SendMessageW(costume,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
-            }
-            SendMessageW(costume,CB_SETCURSEL,0,0);
-            for(auto name:{L"Truck Arena",L"Bathrooms",L"Block",L"Media Center",L"Locker Rooms",L"Loading Bay",L"Parking Garage"})
-                SendMessageW(arena,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-            SendMessageW(arena,CB_SETCURSEL,0,0);
-            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,400,280,100,30,120);
-            control(window,L"BUTTON",L"Lock",WS_TABSTOP,510,280,100,30,121);
-            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,400,320,100,30,130);
-            control(window,L"BUTTON",L"Lock",WS_TABSTOP,510,320,100,30,131);
-            control(window,L"BUTTON",L"Unlock",WS_TABSTOP,380,360,100,30,140);
+            control(window,L"BUTTON",L"Wrestler unlocks...",WS_TABSTOP,20,280,240,30,120);
+            control(window,L"BUTTON",L"Costume unlocks...",WS_TABSTOP,20,320,240,30,130);
+            control(window,L"BUTTON",L"Arena unlocks...",WS_TABSTOP,20,360,240,30,140);
             control(window,L"STATIC",L"Bonus attributes",0,20,400,150,25);
             bonus=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,180,400,200,250,151);
             bonus_value=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,400,400,80,250);
@@ -1177,6 +1263,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(LOWORD(w)==201 && HIWORD(w)==BN_CLICKED) { open_roster_preview(window); return 0; }
         if(LOWORD(w)==200 && HIWORD(w)==BN_CLICKED) { extract_disc(window); return 0; }
         if(LOWORD(w)==100 && HIWORD(w)==BN_CLICKED) { open_save(window); return 0; }
+        if(HIWORD(w)==BN_CLICKED && (LOWORD(w)==120 || LOWORD(w)==130 || LOWORD(w)==140)) {
+            open_unlock_dialog(window,static_cast<wcw::UnlockKind>((LOWORD(w)-120)/10));return 0;
+        }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
     case WM_TIMER:
