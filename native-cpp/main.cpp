@@ -6,7 +6,7 @@
 #include "roster_core.hpp"
 #include "unlock_core.hpp"
 #include "roster_names.hpp"
-#include "../native/vulkan/animation/wcw_costume_names.hpp"
+#include "roster_costume_labels.hpp"
 #include "wrestler_costume_index.hpp"
 #include "../native/vulkan/animation/wcw_caw_menu_names.hpp"
 #include "../native/vulkan/animation/wcw_caw_candidate_families.hpp"
@@ -23,6 +23,7 @@
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
 #include "save_icon_preferences.hpp"
+#include "save_icon_filter_layout.hpp"
 #include "png_core.hpp"
 #include "model_window.hpp"
 #include "../native/vulkan/animation/wcw_v3o.hpp"
@@ -294,17 +295,19 @@ void export_png_dialog(HWND w,const wcw::Image& im){
     if(GetSaveFileNameW(&d))wcw::write_payload(path,wcw::encode_png(im));
 }
 std::optional<wcw::CostumeNames> shared_costume_names;
-void populate_named_costumes(HWND combo,int wrestler_id,const std::optional<wcw::CostumeNames>& names) {
-    int old=selection(combo);
+void populate_named_costumes(HWND combo,int roster_row,const std::optional<wcw::CostumeNames>& names) {
+    const int old=wcw::retained_costume_slot(selection(combo));
     SendMessageW(combo,CB_RESETCONTENT,0,0);
-    for(int i=0;i<4;++i){
-        std::wstring label=L"Costume "+std::to_wstring(i+1);
-        if(names && wrestler_id>=0 && wrestler_id<64){
-            const auto& n=(*names)[wrestler_id][i];label.assign(n.begin(),n.end());
-        }
+    if(roster_row<0||roster_row>=64)return;
+    // No CBS_SORT: dropdown indices must remain the original slots 0-3,
+    // including duplicate names used by some wrestlers.
+    for(int slot=0;slot<4;++slot){
+        const auto name=wcw::roster_costume_label(roster_row,slot,names);
+        const std::wstring label(name.begin(),name.end());
         SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));
     }
-    SendMessageW(combo,CB_SETCURSEL,old>=0&&old<4?old:0,0);
+    SendMessageW(combo,CB_SETDROPPEDWIDTH,330,0);
+    SendMessageW(combo,CB_SETCURSEL,old,0);
 }
 struct PreviewState {
     std::optional<wcw::CostumeNames> names;
@@ -379,12 +382,12 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_CREATE){
         s=new PreviewState;SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(s));
         control(w,L"BUTTON",L"Open disc...",WS_TABSTOP,12,12,110,28,1);
-        s->wrestler=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,132,12,210,300,7);
+        s->wrestler=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,132,12,190,300,7);
         for(auto n:wcw::roster_names)SendMessageW(s->wrestler,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         SendMessageW(s->wrestler,CB_SETCURSEL,0,0);
-        s->costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,352,12,210,250);
+        s->costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,332,12,270,250);
         populate_named_costumes(s->costume,0,s->names);
-        control(w,L"BUTTON",L"Load costume",WS_TABSTOP,572,12,120,28,2);
+        control(w,L"BUTTON",L"Load costume",WS_TABSTOP,612,12,120,28,2);
         s->region=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,12,50,210,280,3);
         s->mirror=control(w,L"BUTTON",L"Mirror horizontal",BS_AUTOCHECKBOX,232,50,180,28,4);
         control(w,L"BUTTON",L"Export BMP...",WS_TABSTOP,420,50,140,28,5);
@@ -401,12 +404,12 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         s->cat_link=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,116,152,594,300,14);
         SendMessageW(s->cat_link,CB_SETDROPPEDWIDTH,600,0);
         control(w,L"STATIC",L"Opponent:",0,12,189,90,24);
-        s->opponent=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,104,184,207,300,15);
+        s->opponent=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,104,184,185,300,15);
         for(auto n:wcw::roster_names)SendMessageW(s->opponent,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
         SendMessageW(s->opponent,CB_SETCURSEL,1,0);
-        s->opponent_costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,321,184,207,250,16);
+        s->opponent_costume=control(w,L"COMBOBOX",L"",CBS_DROPDOWNLIST,299,184,260,250,16);
         populate_named_costumes(s->opponent_costume,1,s->names);
-        s->compare=control(w,L"BUTTON",L"Preview linked move",WS_TABSTOP,538,184,172,28,17);
+        s->compare=control(w,L"BUTTON",L"Preview linked move",WS_TABSTOP,569,184,163,28,17);
         populate_roster_links(*s);
         s->info=control(w,L"STATIC",L"Select a game disc and costume.",0,12,219,700,40);
         return 0;
@@ -417,13 +420,13 @@ LRESULT CALLBACK preview_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
                 wchar_t path[32768]{};OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=w;
                 d.lpstrFilter=L"Disc images\0*.bin;*.cue;*.iso\0";d.lpstrFile=path;d.nMaxFile=32768;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
                 if(GetOpenFileNameW(&d)){s->disc=std::make_unique<wcw::PSXDisc>(path);s->regions.clear();s->names.reset();s->clips.reset();s->archives.clear();s->clip_indices.clear();SendMessageW(s->cat_archive,CB_RESETCONTENT,0,0);SendMessageW(s->cat_clip,CB_RESETCONTENT,0,0);populate_roster_links(*s);
-                    try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){auto raw=wcw::decodeCostumeNames(s->disc->read(n)); wcw::RosterResources resources(*s->disc); auto pch=wcw::RosterResources::member(resources.archive("DATA.BIG"),"DATA.BIG","wrestler.pch"); auto mapping=wrestler_pch::costume_indices(wcw::RosterResources::decoded(pch.data)); wcw::CostumeNames ordered{}; for(unsigned i=0;i<64;++i) ordered[i]=raw[mapping[i]]; s->names=std::move(ordered); break;}} }catch(const std::exception&) {s->names.reset();}
+                    try { for(const auto& entry:s->disc->entries){const auto& n=entry.first; if(n=="FLUFF.OVR" || (n.size()>10 && n.substr(n.size()-10)=="/FLUFF.OVR")){auto raw=wcw::decodeCostumeNames(s->disc->read(n)); wcw::RosterResources resources(*s->disc); auto pch=wcw::RosterResources::member(resources.archive("DATA.BIG"),"DATA.BIG","wrestler.pch"); auto mapping=wrestler_pch::costume_indices(wcw::RosterResources::decoded(pch.data)); wcw::CostumeNames ordered{}; for(unsigned i=0;i<64;++i) { if(mapping[i]!=static_cast<unsigned>(wcw::researched_costume_ids[i]))throw std::runtime_error("Unsupported roster costume mapping"); ordered[i]=raw[mapping[i]]; } s->names=std::move(ordered); break;}} }catch(const std::exception&) {s->names.reset();}
                     shared_costume_names=s->names;
                     if(preset_costume && IsWindow(preset_costume)) populate_named_costumes(preset_costume,selection(preset_wrestler),shared_costume_names);
                     populate_named_costumes(s->costume,selection(s->wrestler),s->names);
                     populate_named_costumes(s->opponent_costume,selection(s->opponent),s->names);
                     SendMessageW(s->region,CB_RESETCONTENT,0,0);
-                    std::wstring status=s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Costume names unavailable.";
+                    std::wstring status=s->names?L"Disc loaded. Original costume names available.":L"Disc loaded. Using built-in USA costume names.";
                     try{load_roster_clips(*s);status+=L" "+std::to_wstring(s->clip_indices.size())+L" assigned moves ready.";}
                     catch(const std::exception& e){std::string error=e.what();status+=L" CAT: "+std::wstring(error.begin(),error.end());}
                     SetWindowTextW(s->info,status.c_str());}
@@ -986,7 +989,8 @@ WNDPROC dashboard_icon_original{};
 HWND icon_filter_dialog{};
 constexpr int icon_filter_button_id=530;
 constexpr RECT prototype_icon_rect{1080,8,1144,72};
-constexpr RECT filter_preview_rect{14,18,142,146};
+RECT filter_preview_rect{14,18,142,146};
+HFONT filter_compact_font{};
 
 void paint_save_icon(HDC dc,const RECT& rect,wcw::TextureFilter filter) {
     FillRect(dc,&rect,GetSysColorBrush(COLOR_WINDOW));
@@ -1024,24 +1028,38 @@ INT_PTR CALLBACK save_icon_filter_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if(msg==WM_INITDIALOG) {
         icon_filter_dialog=w;
         SetWindowTextW(w,L"Save Icon Filtering");
-        RECT r{0,0,410,210};
+        using Layout=wcw::IconFilterLayout;
+        RECT work{};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+        const int scale=Layout::fit_percent(work.right-work.left,work.bottom-work.top);
+        RECT r{0,0,Layout::px(Layout::width,scale),Layout::px(Layout::height,scale)};
         AdjustWindowRectEx(&r,static_cast<DWORD>(GetWindowLongPtrW(w,GWL_STYLE)),FALSE,
             static_cast<DWORD>(GetWindowLongPtrW(w,GWL_EXSTYLE)));
-        RECT work{};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
         const int width=r.right-r.left,height=r.bottom-r.top;
         SetWindowPos(w,nullptr,work.left+std::max(0L,(work.right-work.left-width)/2),
             work.top+std::max(0L,(work.bottom-work.top-height)/2),width,height,SWP_NOZORDER);
-        control(w,L"STATIC",L"16 x 16 source / 8x preview",0,14,152,180,22);
-        control(w,L"BUTTON",L"Texture filtering",BS_GROUPBOX,160,10,236,116);
+        if(scale<100)filter_compact_font=CreateFontW(-std::max(8,Layout::px(15,scale)),0,0,0,
+            FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+        auto add=[&](const wchar_t* cls,const wchar_t* label,DWORD style,wcw::IconFilterBox box,int id=0){
+            auto b=Layout::scaled(box,scale);
+            auto h=control(w,cls,label,style,b.x,b.y,b.w,b.h,id);
+            if(h&&filter_compact_font)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(filter_compact_font),TRUE);
+            return h;
+        };
+        const auto preview=Layout::scaled(Layout::preview,scale);
+        filter_preview_rect={preview.x,preview.y,preview.x+preview.w,preview.y+preview.h};
+        add(L"BUTTON",L"Texture filtering",BS_GROUPBOX,Layout::group);
         for(int n=0;n<3;++n) {
             auto name=wcw::texture_filter_name(wcw::texture_filter_from(n));
-            control(w,L"BUTTON",name,BS_AUTORADIOBUTTON|(n==0?WS_GROUP|WS_TABSTOP:0),
-                176,34+n*27,202,24,first+n);
+            add(L"BUTTON",name,BS_AUTORADIOBUTTON|(n==0?WS_GROUP|WS_TABSTOP:0),Layout::radio(n),first+n);
         }
         CheckRadioButton(w,first,last,first+static_cast<int>(icon_display_filter));
-        control(w,L"STATIC",L"Display only. Original save bytes and palette are unchanged.",0,160,134,236,40);
-        control(w,L"BUTTON",L"Apply",WS_GROUP|WS_TABSTOP|BS_DEFPUSHBUTTON,208,176,90,28,IDOK);
-        control(w,L"BUTTON",L"Cancel",WS_TABSTOP,306,176,90,28,IDCANCEL);
+        // Separate full-width caption rows underneath both columns.
+        const auto resolution=L"16 x 16 source / "+std::to_wstring(preview.w)+L" x "+std::to_wstring(preview.h)+L" preview";
+        add(L"STATIC",resolution.c_str(),0,Layout::resolution);
+        add(L"STATIC",L"Display only; save bytes and palette unchanged.",0,Layout::explanation);
+        add(L"BUTTON",L"Apply",WS_GROUP|WS_TABSTOP|BS_DEFPUSHBUTTON,Layout::apply,IDOK);
+        add(L"BUTTON",L"Cancel",WS_TABSTOP,Layout::cancel,IDCANCEL);
         return TRUE;
     }
     if(msg==WM_PAINT) {
@@ -1080,6 +1098,7 @@ void open_save_icon_filter(HWND owner) {
     t.dlg.style=WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME;
     t.dlg.cx=100;t.dlg.cy=100;
     auto result=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&t.dlg,owner,save_icon_filter_proc,0);
+    if(filter_compact_font){DeleteObject(filter_compact_font);filter_compact_font=nullptr;}
     if(result!=IDOK)icon_display_filter=original;
     if(result==-1)MessageBoxW(owner,L"Unable to open the filtering window.",L"Save Icon Filtering",MB_OK|MB_ICONERROR);
     refresh_icon_views();
