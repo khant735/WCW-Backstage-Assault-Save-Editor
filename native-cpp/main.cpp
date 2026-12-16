@@ -22,6 +22,7 @@
 #include "pup_capture_pages.hpp"
 #include "asset_browser_core.hpp"
 #include "save_icon.hpp"
+#include "save_icon_preferences.hpp"
 #include "png_core.hpp"
 #include "model_window.hpp"
 #include "../native/vulkan/animation/wcw_v3o.hpp"
@@ -42,6 +43,9 @@ HWND caw_slot{}, caw_name[2]{}, caw_attr[8]{}, caw_points{}, caw_status{}, caw_a
 HWND appearance_group{}, appearance_value{}, appearance_param{}, appearance_bytes[4]{}, preset_wrestler{}, preset_costume{};
 HWND copy_source{}, copy_parameters{};
 bool dirty=false;
+unsigned icon_frame=0;
+HWND icon_animate{};
+wcw::TextureFilter icon_display_filter=wcw::TextureFilter::Nearest;
 std::wstring save_metadata;
 std::wstring metadata_values[8];
 HWND metadata_labels[8]{},metadata_fields[8]{};
@@ -247,7 +251,7 @@ void open_save(HWND window) {
         metadata_values[4]=size==131072?L"North America":L"North America (expected)";
         metadata_values[5]=L"16,384 bytes / "+std::to_wstring(data[3])+L" blocks (header)";
         metadata_values[6]=std::to_wstring(wcw::save_icons(data).size());
-        loaded=data; baseline=data; dirty=false;
+        loaded=data; baseline=data; dirty=false; icon_frame=0;
         refresh_caw();
         for(int i=0;i<2;++i) SendMessageW(options[i],BM_SETCHECK,(data[0x20C]&(1<<i))?BST_CHECKED:BST_UNCHECKED,0);
         { int i=selection(bonus); if(i>=0 && i<63) SendMessageW(bonus_value,CB_SETCURSEL,data[0x439+i],0); }
@@ -863,8 +867,6 @@ void open_assets(HWND owner){
     WNDCLASSW c{};c.lpfnWndProc=assets_proc;c.hInstance=GetModuleHandleW(nullptr);c.lpszClassName=L"WCWNativeAssets";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&c);
     CreateWindowExW(0,c.lpszClassName,L"Game Assets - Native",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,940,700,owner,nullptr,c.hInstance,nullptr);
 }
-static unsigned icon_frame=0;
-static HWND icon_animate{},icon_filter{};
 struct HexState {HWND list{},offset{},value{},detail{},jump{},colour{},category{},legend[13]{};std::optional<wcw::Save> snapshot;WNDPROC original{};std::size_t selected=0x204;};
 const wchar_t* hex_categories[]={L"Header",L"Icon",L"CRC",L"Settings",L"Unlocks",L"Scores",L"Progression?",L"Identity",L"Appearance",L"Moveset",L"Attributes",L"Unknown",L"Padding?"};
 constexpr unsigned hex_colours[]={0x475569,0x7e22ce,0xb91c1c,0x854d0e,0x15803d,0xc2410c,0x0f766e,0x1d4ed8,0xbe185d,0x4338ca,0x4d7c0f,0x737373,0x64748b};
@@ -981,8 +983,106 @@ void open_hex(HWND owner){
 }
 HWND dashboard{},editor{},embedded_hex{},dashboard_meta{},dashboard_status{},dashboard_icon{};
 WNDPROC dashboard_icon_original{};
+HWND icon_filter_dialog{};
+constexpr int icon_filter_button_id=530;
+constexpr RECT prototype_icon_rect{1080,8,1144,72};
+constexpr RECT filter_preview_rect{14,18,142,146};
+
+void paint_save_icon(HDC dc,const RECT& rect,wcw::TextureFilter filter) {
+    FillRect(dc,&rect,GetSysColorBrush(COLOR_WINDOW));
+    if(!loaded || rect.right<=rect.left || rect.bottom<=rect.top)return;
+    const auto frames=wcw::save_icons(*loaded);
+    if(frames.empty())return;
+    const auto& frame=frames[icon_frame%frames.size()];
+    const auto bg=GetSysColor(COLOR_WINDOW);
+    const wcw::Pixel background{GetRValue(bg),GetGValue(bg),GetBValue(bg),255};
+    const int width=rect.right-rect.left,height=rect.bottom-rect.top;
+    // Scale once in the CPU renderer and display 1:1; GDI must not apply
+    // another interpolation that would obscure the selected mode.
+    auto pixels=wcw::render_save_icon(frame,width,height,filter,background);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=width;
+    bi.bmiHeader.biHeight=-height;bi.bmiHeader.biPlanes=1;
+    bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+    SetDIBitsToDevice(dc,rect.left,rect.top,width,height,0,0,0,height,
+        pixels.data(),&bi,DIB_RGB_COLORS);
+}
+void refresh_icon_views() {
+    if(IsWindow(dashboard_icon))InvalidateRect(dashboard_icon,nullptr,FALSE);
+    if(IsWindow(editor)&&IsWindowVisible(editor))InvalidateRect(editor,&prototype_icon_rect,FALSE);
+    if(IsWindow(icon_filter_dialog))InvalidateRect(icon_filter_dialog,&filter_preview_rect,FALSE);
+}
 LRESULT CALLBACK dashboard_icon_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
-    if(msg==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);RECT rect{};GetClientRect(w,&rect);FillRect(dc,&rect,GetSysColorBrush(COLOR_WINDOW));if(loaded){auto frames=wcw::save_icons(*loaded);if(!frames.empty()){auto& im=frames[icon_frame%frames.size()];std::vector<unsigned> p;for(auto v:im.pixels)p.push_back(v[3]?(unsigned(v[0])<<16)|(unsigned(v[1])<<8)|v[2]:0xffffff);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=16;bi.bmiHeader.biHeight=-16;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(dc,HALFTONE);StretchDIBits(dc,0,0,rect.right,rect.bottom,0,0,16,16,p.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}}EndPaint(w,&ps);return 0;}return CallWindowProcW(dashboard_icon_original,w,msg,wp,lp);
+    if(msg==WM_PAINT){
+        PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);RECT rect{};GetClientRect(w,&rect);
+        paint_save_icon(dc,rect,icon_display_filter);EndPaint(w,&ps);return 0;
+    }
+    return CallWindowProcW(dashboard_icon_original,w,msg,wp,lp);
+}
+INT_PTR CALLBACK save_icon_filter_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
+    constexpr int first=810,last=812;
+    if(msg==WM_INITDIALOG) {
+        icon_filter_dialog=w;
+        SetWindowTextW(w,L"Save Icon Filtering");
+        RECT r{0,0,410,210};
+        AdjustWindowRectEx(&r,static_cast<DWORD>(GetWindowLongPtrW(w,GWL_STYLE)),FALSE,
+            static_cast<DWORD>(GetWindowLongPtrW(w,GWL_EXSTYLE)));
+        RECT work{};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+        const int width=r.right-r.left,height=r.bottom-r.top;
+        SetWindowPos(w,nullptr,work.left+std::max(0L,(work.right-work.left-width)/2),
+            work.top+std::max(0L,(work.bottom-work.top-height)/2),width,height,SWP_NOZORDER);
+        control(w,L"STATIC",L"16 x 16 source / 8x preview",0,14,152,180,22);
+        control(w,L"BUTTON",L"Texture filtering",BS_GROUPBOX,160,10,236,116);
+        for(int n=0;n<3;++n) {
+            auto name=wcw::texture_filter_name(wcw::texture_filter_from(n));
+            control(w,L"BUTTON",name,BS_AUTORADIOBUTTON|(n==0?WS_GROUP|WS_TABSTOP:0),
+                176,34+n*27,202,24,first+n);
+        }
+        CheckRadioButton(w,first,last,first+static_cast<int>(icon_display_filter));
+        control(w,L"STATIC",L"Display only. Original save bytes and palette are unchanged.",0,160,134,236,40);
+        control(w,L"BUTTON",L"Apply",WS_GROUP|WS_TABSTOP|BS_DEFPUSHBUTTON,208,176,90,28,IDOK);
+        control(w,L"BUTTON",L"Cancel",WS_TABSTOP,306,176,90,28,IDCANCEL);
+        return TRUE;
+    }
+    if(msg==WM_PAINT) {
+        PAINTSTRUCT ps{};auto dc=BeginPaint(w,&ps);
+        paint_save_icon(dc,filter_preview_rect,icon_display_filter);
+        if(!loaded||wcw::save_icons(*loaded).empty()) {
+            RECT r=filter_preview_rect;SetBkMode(dc,TRANSPARENT);
+            DrawTextW(dc,L"No save icon",-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        }
+        EndPaint(w,&ps);return TRUE;
+    }
+    if(msg==WM_COMMAND) {
+        int id=LOWORD(wp);
+        if(id>=first&&id<=last&&HIWORD(wp)==BN_CLICKED) {
+            icon_display_filter=wcw::texture_filter_from(id-first);
+            CheckRadioButton(w,first,last,id);refresh_icon_views();return TRUE;
+        }
+        if(id==IDOK) {
+            if(!wcw::store_save_icon_filter(icon_display_filter)) {
+                MessageBoxW(w,L"Could not save the filtering preference. Try again or cancel.",
+                    L"Save Icon Filtering",MB_OK|MB_ICONWARNING);return TRUE;
+            }
+            EndDialog(w,IDOK);return TRUE;
+        }
+        if(id==IDCANCEL){EndDialog(w,IDCANCEL);return TRUE;}
+    }
+    if(msg==WM_CLOSE){EndDialog(w,IDCANCEL);return TRUE;}
+    if(msg==WM_NCDESTROY)icon_filter_dialog=nullptr;
+    return FALSE;
+}
+void open_save_icon_filter(HWND owner) {
+    if(IsWindow(icon_filter_dialog)){SetForegroundWindow(icon_filter_dialog);return;}
+    const auto original=icon_display_filter;
+    struct alignas(DWORD) Template { DLGTEMPLATE dlg; WORD menu,cls,title; };
+    Template t{};
+    t.dlg.style=WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME;
+    t.dlg.cx=100;t.dlg.cy=100;
+    auto result=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&t.dlg,owner,save_icon_filter_proc,0);
+    if(result!=IDOK)icon_display_filter=original;
+    if(result==-1)MessageBoxW(owner,L"Unable to open the filtering window.",L"Save Icon Filtering",MB_OK|MB_ICONERROR);
+    refresh_icon_views();
 }
 struct AudioDialog {HWND slider[4]{},value[4]{};};
 void audio_refresh(AudioDialog& a){for(int i=0;i<4;++i){int v=int(SendMessageW(a.slider[i],SBM_GETPOS,0,0));wchar_t t[80];swprintf_s(t,L"%d/16  |  %g%%  |  %d (0x%02X)",v,v*100.0/16,v*127/16,v*127/16);SetWindowTextW(a.value[i],t);}}
@@ -1116,18 +1216,20 @@ LRESULT CALLBACK dashboard_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_CREATE){
         const wchar_t* actions[]={L"Display scale",L"Open",L"Audio settings",L"Options",L"Wrestlers",L"Costumes",L"Arenas",L"CAW bonuses",L"CAW Editor",L"Resource map",L"Game Assets",L"3D Preview",L"Roster Preview",L"Edit byte",L"Toggle bit",L"Reset",L"Diagnostics",L"Export 16 KiB",L"Compare / CSV"};
         for(int i=0;i<19;++i)control(w,L"BUTTON",actions[i],WS_TABSTOP,8+(i%10)*124,8+(i/10)*28,120,25,500+i);
-        control(w,L"BUTTON",L"Save icon",BS_GROUPBOX,8,72,150,158);
+        control(w,L"BUTTON",L"Save icon",BS_GROUPBOX,8,72,150,188);
         dashboard_icon=control(w,L"STATIC",L"",0,19,92,128,128);dashboard_icon_original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(dashboard_icon,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(dashboard_icon_proc)));
-        control(w,L"BUTTON",L"Save information",BS_GROUPBOX,168,72,1090,158);
+        control(w,L"BUTTON",L"Filtering...",WS_TABSTOP,19,225,128,26,icon_filter_button_id);
+        control(w,L"BUTTON",L"Save information",BS_GROUPBOX,168,72,1090,188);
         const wchar_t* labels[]={L"Title:",L"File:",L"Format:",L"Product / identifier:",L"Region:",L"Save size / blocks:",L"Icon frames:",L"Game CRC16:"};
         for(int i=0;i<8;++i){int x=182+(i/4)*520,y=96+(i%4)*30;metadata_labels[i]=control(w,L"STATIC",labels[i],0,x,y,150,25);metadata_fields[i]=control(w,L"STATIC",L"-",0,x+152,y,350,25);}
-        dashboard_status=control(w,L"STATIC",L"Open a WCW save or memory card",0,8,234,1240,24);
+        dashboard_status=control(w,L"STATIC",L"Open a WCW save or memory card",0,8,264,1240,24);
         WNDCLASSW h{};h.lpfnWndProc=hex_proc;h.hInstance=GetModuleHandleW(nullptr);h.lpszClassName=L"WCWEmbeddedHex";h.hCursor=LoadCursorW(nullptr,IDC_ARROW);h.hbrBackground=GetSysColorBrush(COLOR_WINDOW);RegisterClassW(&h);
-        embedded_hex=CreateWindowExW(0,h.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,260,1260,430,w,nullptr,h.hInstance,nullptr);
+        embedded_hex=CreateWindowExW(0,h.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,290,1260,400,w,nullptr,h.hInstance,nullptr);
         SetTimer(w,1,250,nullptr);return 0;
     }
-    if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);int col=std::max(200,(width-190)/2);for(int i=0;i<8;++i){int x=182+(i/4)*col,y=96+(i%4)*30;MoveWindow(metadata_labels[i],x,y,145,25,TRUE);MoveWindow(metadata_fields[i],x+145,y,std::max(50,col-150),25,TRUE);}for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,260,LOWORD(lp),std::max(1,int(HIWORD(lp))-260),TRUE);return 0;}
-    if(msg==WM_TIMER){if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));metadata_values[7]=wcw::checksums_valid(*loaded)?L"Valid":L"Needs repair on export";for(int i=0;i<8;++i)SetWindowTextW(metadata_fields[i],metadata_values[i].c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}InvalidateRect(dashboard_icon,nullptr,FALSE);return 0;}
+    if(msg==WM_SIZE&&embedded_hex){int width=LOWORD(lp);int col=std::max(200,(width-190)/2);for(int i=0;i<8;++i){int x=182+(i/4)*col,y=96+(i%4)*30;MoveWindow(metadata_labels[i],x,y,145,25,TRUE);MoveWindow(metadata_fields[i],x+145,y,std::max(50,col-150),25,TRUE);}for(int i=0;i<19;++i){int cell=std::max(1,(width-16)/10);MoveWindow(GetDlgItem(w,500+i),8+(i%10)*cell,8+(i/10)*28,std::max(1,cell-4),25,TRUE);}MoveWindow(embedded_hex,0,290,LOWORD(lp),std::max(1,int(HIWORD(lp))-290),TRUE);return 0;}
+    if(msg==WM_TIMER&&wp==1){if(SendMessageW(icon_animate,BM_GETCHECK,0,0)==BST_CHECKED)++icon_frame;else icon_frame=0;if(loaded){auto m=save_metadata+L"\nProduct / identifier: SLUS-01274 / WCWBSA   |   Region: North America (expected)\nGame CRC16: "+(wcw::checksums_valid(*loaded)?std::wstring(L"Valid"):std::wstring(L"Needs repair on export"));metadata_values[7]=wcw::checksums_valid(*loaded)?L"Valid":L"Needs repair on export";for(int i=0;i<8;++i)SetWindowTextW(metadata_fields[i],metadata_values[i].c_str());wchar_t t[1024]{};GetWindowTextW(status,t,1024);SetWindowTextW(dashboard_status,t);}refresh_icon_views();return 0;}
+    if(msg==WM_COMMAND&&LOWORD(wp)==icon_filter_button_id&&HIWORD(wp)==BN_CLICKED){open_save_icon_filter(w);return 0;}
     if(msg==WM_COMMAND){int i=LOWORD(wp)-500;try{if(i==1)open_save(w);else if(i==2)open_audio(w);else if(i>=4&&i<=6)open_unlock_dialog(w,static_cast<wcw::UnlockKind>(i-4));else if(i>=3&&i<=8)show_editor_section(i);else if(i==10)open_assets(w);else if(i==11)wcw::open_model_window(w);else if(i==12)open_roster_preview(w);else if(i==13){auto s=reinterpret_cast<HexState*>(GetWindowLongPtrW(embedded_hex,GWLP_USERDATA));if(s)SetFocus(s->offset);}else if(i==15&&baseline&&MessageBoxW(w,L"Discard all edits?",L"Reset",MB_YESNO)==IDYES){loaded=baseline;dirty=false;refresh_caw();for(int j=0;j<4;++j)SendMessageW(volumes[j],CB_SETCURSEL,(*loaded)[0x208+j],0);for(int j=0;j<2;++j)SendMessageW(options[j],BM_SETCHECK,((*loaded)[0x20c]&(1<<j))?BST_CHECKED:BST_UNCHECKED,0);int j=selection(bonus);if(j>=0&&j<63)SendMessageW(bonus_value,CB_SETCURSEL,(*loaded)[0x439+j],0);}else if(i==16)show_metadata(w);else if(i==17&&loaded)export_current(w);else if(i==0||i==9||i==14||i==18)MessageBoxW(w,L"This Python feature is not yet ported.",L"Native parity",MB_OK); }catch(const std::exception& e){MessageBoxA(w,e.what(),"Save Editor",MB_ICONERROR);}return 0;}
     if(msg==WM_CLOSE){if(dirty&&MessageBoxW(w,L"Discard unsaved changes?",L"Close",MB_YESNO)!=IDYES)return 0;DestroyWindow(w);return 0;}
     if(msg==WM_DESTROY){KillTimer(w,1);if(IsWindow(editor))DestroyWindow(editor);PostQuitMessage(0);return 0;}
@@ -1144,10 +1246,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if(!status) return -1;
         icon_animate=control(window,L"BUTTON",L"Animate icon",BS_AUTOCHECKBOX|WS_TABSTOP,790,20,125,24,203);
         SendMessageW(icon_animate,BM_SETCHECK,BST_CHECKED,0);
-        icon_filter=control(window,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,920,20,140,120,204);
-        for(auto name:{L"Nearest",L"Bilinear",L"Bicubic"})SendMessageW(icon_filter,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-        SendMessageW(icon_filter,CB_SETCURSEL,2,0);
-        SetTimer(window,250,250,nullptr);
+        control(window,L"BUTTON",L"Filtering...",WS_TABSTOP,920,20,140,27,204);
         if(!CreateWindowExW(0,L"BUTTON",L"Open save...",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,70,150,30,window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(100)),GetModuleHandleW(nullptr),nullptr)) return -1;
         control(window,L"BUTTON",L"Export edited copy...",WS_TABSTOP,180,70,180,30,101);
         control(window,L"BUTTON",L"3D Model Viewer...",WS_TABSTOP,220,565,190,30,207);
@@ -1256,6 +1355,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if(LOWORD(w)==204 && HIWORD(w)==BN_CLICKED) { open_save_icon_filter(window); return 0; }
         if(LOWORD(w)==207 && HIWORD(w)==BN_CLICKED) { try{wcw::open_model_window(window);}catch(const std::exception& e){MessageBoxA(window,e.what(),"Model preview error",MB_ICONERROR);} return 0; }
         if(LOWORD(w)==206 && HIWORD(w)==BN_CLICKED) { open_hex(window); return 0; }
         if(LOWORD(w)==205 && HIWORD(w)==BN_CLICKED) { show_metadata(window); return 0; }
@@ -1268,31 +1368,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         }
         if(HIWORD(w)==BN_CLICKED && LOWORD(w)>=101) { edit(window,LOWORD(w)); return 0; }
         break;
-    case WM_TIMER:
-        if(w==250){if(SendMessageW(icon_animate,BM_GETCHECK,0,0)==BST_CHECKED)++icon_frame;else icon_frame=0;RECT r{1080,8,1144,72};InvalidateRect(window,&r,TRUE);return 0;}
-        break;
     case WM_PAINT:{
         PAINTSTRUCT ps{};auto dc=BeginPaint(window,&ps);
-        if(loaded){auto frames=wcw::save_icons(*loaded);if(!frames.empty()){
-            auto& im=frames[icon_frame%frames.size()];std::vector<std::uint32_t> pixels;
-            int mode=selection(icon_filter);
-            auto weight=[&](double x){x=x<0?-x:x;if(mode==1)return std::max(0.0,1-x);return x<=1?1.5*x*x*x-2.5*x*x+1:x<2?-.5*x*x*x+2.5*x*x-4*x+2:0.0;};
-            for(int y=0;y<64;++y)for(int x=0;x<64;++x){
-                double rgb[3]{},sum=0;double sx=(x+.5)/4-.5,sy=(y+.5)/4-.5;
-                int ix=int(std::floor(sx)),iy=int(std::floor(sy));
-                for(int j=-1;j<=2;++j)for(int i=-1;i<=2;++i){
-                    double k=mode==0?((i==int(std::floor(sx+.5))-ix&&j==int(std::floor(sy+.5))-iy)?1:0):weight(sx-ix-i)*weight(sy-iy-j);
-                    auto p=im.pixels[std::clamp(iy+j,0,15)*16+std::clamp(ix+i,0,15)];
-                    for(int ch=0;ch<3;++ch)rgb[ch]+=k*(p[3]?p[ch]:96);sum+=k;
-                }
-                auto ch=[&](int n){return unsigned(std::clamp(rgb[n]/sum,0.0,255.0)+.5);};
-                pixels.push_back((ch(0)<<16)|(ch(1)<<8)|ch(2));
-            }
-            BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=64;bi.bmiHeader.biHeight=-64;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
-            SetDIBitsToDevice(dc,1080,8,64,64,0,0,0,64,pixels.data(),&bi,DIB_RGB_COLORS);
-        }}EndPaint(window,&ps);return 0;}
+        paint_save_icon(dc,prototype_icon_rect,icon_display_filter);
+        EndPaint(window,&ps);return 0;}
     case WM_DESTROY:
-        KillTimer(window,250);
         PostQuitMessage(0);
         return 0;
     default:
@@ -1304,6 +1384,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     // Keep logical 96-DPI coordinates and let Windows scale the complete interface consistently.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
+    icon_display_filter=wcw::load_save_icon_filter();
     ui_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
     hex_font=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,FIXED_PITCH,L"Consolas");
     WNDCLASSW wc{};
